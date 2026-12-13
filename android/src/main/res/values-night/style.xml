@@ -1,9 +1,9 @@
 <resources>
     <color name="paper">#141b1b</color>
     <color name="accent">#85d6be</color>
-    <style name="Porta" parent="@android:style/Theme.Material.NoActionBar">
+    <style name="PortaBase" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowBackground">@drawable/launch_window</item>
         <item name="android:statusBarColor">@color/paper</item>
         <item name="android:navigationBarColor">@color/paper</item>
         <item name="android:windowLightStatusBar">false</item>

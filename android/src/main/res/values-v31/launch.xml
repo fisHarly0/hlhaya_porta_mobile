@@ -1,0 +1,7 @@
+<resources>
+    <style name="Porta" parent="@style/PortaBase">
+        <item name="android:windowSplashScreenBackground">@color/paper</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_pulse</item>
+        <item name="android:windowSplashScreenAnimationDuration">580</item>
+    </style>
+</resources>

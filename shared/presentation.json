@@ -27,5 +27,6 @@
     "浅色",
     "深色"
   ],
-  "maxTurnsSent": 10
+  "maxTurnsSent": 10,
+  "launchMs": 1720
 }

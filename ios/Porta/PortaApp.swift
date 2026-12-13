@@ -12,25 +12,10 @@ import UIKit
     }
 }
 
-private extension Color {
+extension Color {
     static func ink(_ rgb: Int) -> Color {
         Color(red: Double((rgb >> 16) & 255)/255,green: Double((rgb >> 8) & 255)/255,
               blue: Double(rgb & 255)/255)
-    }
-}
-
-private struct Fold: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = min(rect.width,rect.height)/202
-        let points: [(CGFloat,CGFloat)] = [(55.6,83.8),(128,42),(200.4,83.8),
-                                            (175.9,97.95),(128,70.3),(80.1,97.95)]
-        var p = Path()
-        for (index,v) in points.enumerated() {
-            let point = CGPoint(x:rect.midX + (v.0-128)*s,y:rect.midY + (v.1-128)*s)
-            if index == 0 { p.move(to:point) } else { p.addLine(to:point) }
-        }
-        p.closeSubpath()
-        return p
     }
 }
 
@@ -44,7 +29,9 @@ private struct Home: View {
     @Environment(\.colorScheme) var scheme
     @Environment(\.accessibilityReduceMotion) var reduced
     @AppStorage("intro") var intro = true
-    @State private var appeared = false
+    @Environment(\.scenePhase) private var phase
+    @State private var first = true
+    @State private var replay = false
     @State private var sheet: Sheet?
     @FocusState private var typing: Bool
 
@@ -53,7 +40,17 @@ private struct Home: View {
     private var paper: Color { .ink(dark ? 0x141b1b : 0xfaf9f5) }
     private var surface: Color { .ink(dark ? 0x202a29 : 0xffffff) }
     private var bubble: Color { .ink(dark ? 0x23433d : 0xe3efe9) }
-    private var shown: Bool { appeared || !intro || reduced }
+    private var playing: Bool { !reduced && (first && intro || replay) }
+    private func finishOpening() {
+        first = false
+        replay = false
+    }
+
+    private func playAgain() {
+        sheet = nil
+        typing = false
+        replay = true
+    }
     private let ideas = [
         ("写点东西","pencil","帮我写一段",0x25936b),
         ("总结内容","doc.text","请总结下面的内容。\n",0x4688d2),
@@ -89,21 +86,12 @@ private struct Home: View {
 
     private var welcome: some View {
         VStack(spacing:18) {
-            ZStack {
-                ForEach(0..<3,id:\.self) { i in
-                    Fold().fill([accent,Color.ink(0x56a18a),Color.ink(0xc79662)][i])
-                        .offset(y:shown ? 0 : -12)
-                        .rotationEffect(.degrees(Double(i*120) - (shown ? 0 : 25)))
-                        .opacity(shown ? 1 : 0)
-                        .animation(reduced ? nil : .easeOut(duration:0.54).delay(Double(i)*0.09),value:shown)
-                }
-                Circle().fill(accent).frame(width:6,height:6)
-                    .scaleEffect(shown ? 1 : 0)
-                    .animation(reduced ? nil : .easeOut(duration:0.35).delay(0.36),value:shown)
-            }.frame(width:54,height:54)
+            PortaSymbol(time:1720,dock:1,paper:paper)
+                .frame(width:68,height:68)
+                .anchorPreference(key:MarkAnchor.self,value:.bounds) { $0 }
+                .opacity(playing ? 0 : 1)
+                .accessibilityHidden(true)
             Text("今天想聊点什么？").font(.title2.bold())
-                .opacity(shown ? 1 : 0).offset(y:shown ? 0 : 10)
-                .animation(reduced ? nil : .easeOut(duration:0.43).delay(0.16),value:shown)
             LazyVGrid(columns:[GridItem(.adaptive(minimum:120),spacing:10)],spacing:10) {
                 ForEach(ideas.indices,id:\.self) { index in
                     Button { use(index) } label: {
@@ -114,8 +102,6 @@ private struct Home: View {
                             .background(surface,in:Capsule())
                             .overlay(Capsule().stroke(.secondary.opacity(0.2)))
                     }
-                    .opacity(shown ? 1 : 0).offset(y:shown ? 0 : 12)
-                    .animation(reduced ? nil : .easeOut(duration:0.4).delay(0.32+Double(index)*0.054),value:shown)
                 }
             }.frame(maxWidth:258)
         }.padding(.bottom,34).padding(.horizontal)
@@ -193,17 +179,25 @@ private struct Home: View {
             composer
         }
         .background(paper.ignoresSafeArea()).tint(accent)
-        .onAppear { appeared = true }
+        .allowsHitTesting(!playing)
+        .accessibilityHidden(playing)
+        .overlayPreferenceValue(MarkAnchor.self) { target in
+            if playing { Opening(anchor:target,paper:paper,finish:finishOpening) }
+        }
+        .onAppear { if !intro || reduced { finishOpening() } }
+        .onChange(of:reduced) { _, off in if off { finishOpening() } }
+        .onChange(of:phase) { _, state in if state == .background { finishOpening() } }
         .sheet(item:$sheet) { item in
             NavigationStack {
-                if item == .history { History() }
-                else { SettingsPage() }
+                if item == .history { History(playAgain:playAgain) }
+                else { SettingsPage(playAgain:playAgain) }
             }.tint(accent)
         }
     }
 }
 
 private struct History: View {
+    let playAgain: () -> Void
     @EnvironmentObject var store: ChatStore
     @Environment(\.dismiss) var dismiss
     @State private var query = ""
@@ -217,12 +211,14 @@ private struct History: View {
                     Button { store.select(chat); dismiss() } label: { Text(chat.title).lineLimit(1) }
                 }
             }
-            NavigationLink("设置") { SettingsPage() }
+            NavigationLink("设置") { SettingsPage(playAgain:playAgain) }
         }.navigationTitle("Porta").searchable(text:$query,prompt:"搜索对话")
     }
 }
 
 private struct SettingsPage: View {
+    let playAgain: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject var store: ChatStore
     @Environment(\.dismiss) var dismiss
     @AppStorage("mode") var mode = 0
@@ -264,6 +260,7 @@ private struct SettingsPage: View {
                     Text("深色").tag(2)
                 }
                 Toggle("开场动画",isOn:$intro)
+                Button("重播开场",action:playAgain).disabled(reduced)
             }
             Button("清除本机数据",role:.destructive) { confirm = true }
         }

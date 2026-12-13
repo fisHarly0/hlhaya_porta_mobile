@@ -22,7 +22,10 @@ final class ChatPage {
 
     private static final int[] DARK = {0xff83d7bc,0xff89baff,0xfff4bd77,0xffc2a4fb};
 
-    ChatPage(Ui ui) {
+    private final Opening opening;
+
+    ChatPage(Ui ui,Opening first) {
+        opening = first;
         u = ui;
         input = new EditText(ui);
     }
@@ -43,7 +46,7 @@ final class ChatPage {
         u.place(bar,picker,-2,48,0);
         u.place(bar,new Space(u),0,1,1);
         u.place(bar,u.action("new","新建对话",create),48,48,0);
-        Motion.arrive(u,bar,75,-7);
+        if (opening!=null) opening.reveal(bar,1060,-8);
         return bar;
     }
 
@@ -68,18 +71,20 @@ final class ChatPage {
         u.place(pill,u.symbol(ICONS[index],u.dark ? DARK[index] : COLORS[index]),19,19,0);
         u.place(pill,new Space(u),8,1,0);
         pill.addView(u.centered(TITLES[index],14,u.INK,false));
-        Motion.arrive(u,pill,320+index*54,14);
+        if (opening!=null) opening.reveal(pill,1315+index*33,14);
         return pill;
     }
 
     private void welcome(LinearLayout page) {
         page.setGravity(Gravity.CENTER);
-        u.place(page,new Motion.Mark(u),54,54,0);
+        PortaMark.Home mark = new PortaMark.Home(u);
+        u.place(page,mark,54,54,0);
+        if (opening!=null) opening.logoTarget(mark);
         u.gap(page,14);
         TextView title = u.centered("今天想聊点什么？",25,u.INK,true);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         page.addView(title);
-        Motion.arrive(u,title,165,12);
+        if (opening!=null) opening.reveal(title,1290,13);
         u.gap(page,24);
         for(int i=0;i<4;i+=2) {
             LinearLayout row = u.stack(true);
@@ -130,7 +135,8 @@ final class ChatPage {
             int child = page.getChildCount();
             message(page,"user".equals(m.optString("role")),m.optString("content"));
             if (fresh && i == history.length()-1) Motion.appear(page.getChildAt(child),0,u.dp(8),225);
-            else if (i>=history.length()-2) Motion.arrive(u,page.getChildAt(child),i==history.length()-1 ? 165 : 70,9);
+            else if (opening!=null && i>=history.length()-2)
+                opening.reveal(page.getChildAt(child),i==history.length()-1 ? 1200 : 1120,9);
         }
         if (pending != null) {
             int last = page.getChildCount();
@@ -207,7 +213,7 @@ final class ChatPage {
         u.place(row,hit,48,48,0);
         u.place(holder,row,0,-2,1);
         screen.addView(holder);
-        Motion.arrive(u,holder,115,11);
+        if (opening!=null) opening.reveal(holder,1150,14);
         return input;
     }
 }

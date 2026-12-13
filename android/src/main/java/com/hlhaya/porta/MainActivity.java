@@ -19,6 +19,7 @@ public final class MainActivity extends Ui {
     private Relay request;
     private TextView busyStatus;
     private boolean newAnswer;
+    private Opening opening;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
 
     @Override protected void onCreate(Bundle b) {
@@ -28,7 +29,10 @@ public final class MainActivity extends Ui {
         try {
             state = vault.load();
             appearance(mode());
-            entrance = b == null && state.optBoolean("intro",true);
+            entrance = b == null && state.optBoolean("intro",true) && Motion.enabled();
+            if (entrance && android.os.Build.VERSION.SDK_INT >= 31) {
+                getSplashScreen().setOnExitAnimationListener(splash -> splash.remove());
+            }
             position = state.optInt("active", 0);
             render();
         } catch (Exception e) {
@@ -87,6 +91,7 @@ public final class MainActivity extends Ui {
         hideKeys(); tab = target; notice = ""; render();
     }
     @Override public void onBackPressed() {
+        if (opening != null && opening.isAttachedToWindow()) { opening.finish(); return; }
         if (drawer != null) { closeDrawer(); return; }
         if (request != null) { cancel(); return; }
         if (tab == HOME) super.onBackPressed();
@@ -160,7 +165,8 @@ public final class MainActivity extends Ui {
         screen.setBackgroundColor(PAPER);
         screen.setFocusableInTouchMode(true);
         root.addView(screen);
-        ChatPage chat = tab == HOME ? new ChatPage(this) : null;
+        opening = tab == HOME && entrance ? new Opening(this) : null;
+        ChatPage chat = tab == HOME ? new ChatPage(this,opening) : null;
         if (chat != null) {
             screen.addView(chat.bar(get("model"),this::showDrawer,this::pickModel,this::newChat));
         } else {
@@ -191,6 +197,7 @@ public final class MainActivity extends Ui {
         else if (tab == COMPUTER) Companion.show(this,page,get("bot"),bot -> {set("bot",bot); persist();});
         else preferences(page);
         if (tab != HOME) Motion.appear(page,0,dp(6),190);
+        if (opening != null) opening.attach(root,screen);
         setContentView(root);
         entrance = false;
     }
@@ -225,6 +232,13 @@ public final class MainActivity extends Ui {
         intro.setOnCheckedChangeListener((v,on) -> { set("intro",on); persist(); });
         pad(intro,12,12);
         place(page,intro,-1,-2,0);
+        TextView replay = button("重播开场",false,() -> {
+            if (!Motion.enabled()) { toast("系统已关闭动画。"); return; }
+            entrance = true;
+            change(HOME);
+        });
+        replay.setTextColor(ACCENT);
+        page.addView(replay);
         gap(page,10); line(page); gap(page,10);
         heading(page,"对话");
         LinearLayout models = option("sliders","模型服务",INK,() -> change(MODELS));
@@ -400,6 +414,10 @@ public final class MainActivity extends Ui {
         }
         notice = "已停止等待，服务端可能仍会计费。";
         render();
+    }
+    @Override protected void onPause() {
+        if (opening != null && opening.isAttachedToWindow()) opening.finish();
+        super.onPause();
     }
     @Override protected void onDestroy() {
         if (request != null) { Relay old = request; request = null; busyStatus = null; new Thread(old::stop).start(); }

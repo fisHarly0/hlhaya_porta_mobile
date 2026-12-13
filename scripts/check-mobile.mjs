@@ -29,9 +29,39 @@ const definitions = [...pbx.matchAll(/^\s*([A-F0-9]{24}) = \{/gm)].map(m => m[1]
 const ids = new Set(definitions)
 assert.equal(definitions.length, ids.size, 'duplicate project object')
 for (const m of pbx.matchAll(/\b[A-F0-9]{24}\b/g)) assert.ok(ids.has(m[0]),m[0])
-for (const filename of ['PortaApp.swift','ChatStore.swift']) {
+for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift']) {
   assert.ok(pbx.includes('path = '+filename+';') && existsSync(file('ios/Porta/' + filename)))
 }
 assert.ok(!read('android/build.ps1').includes('..\\..\\artwork'))
 assert.equal(read('android/src/main/AndroidManifest.xml').match(/<uses-permission/g)?.length, 1)
-console.log('PASS mobile presentation, home regression, Android manifest and iOS project references')
+
+// 折面须和原始图标一致。首页和开场复用同一绘制器，防止切换时标志突然变形。
+const drawing = read('artwork/06-p01.svg')
+const androidMark = read(root + 'PortaMark.java')
+const iosMark = read('ios/Porta/Opening.swift')
+const paths = [...drawing.matchAll(/<path d="([^"]+)"/g)].map(m => m[1])
+function verifyFaces(source) {
+  const compact = source.replace(/\s/g,'')
+  for (const d of paths) {
+    // V 命令沿用上一个点的 x，展开后再核对两端的坐标。
+    const coords = []
+    for (const part of d.trim().split(/\s+(?=[A-Za-z])/)) {
+      if (part === 'Z') continue
+      const values = part.slice(1).trim().split(/\s+/).map(Number)
+      if (part[0] === 'V') values.unshift(coords.at(-2))
+      else assert.match(part, /^[ML]/)
+      assert.ok(values.length === 2 && values.every(Number.isFinite))
+      coords.push(...values)
+    }
+    const points = coords.join(',')
+    assert.ok(compact.includes(points),'logo geometry mismatch')
+  }
+}
+assert.equal(paths.length,3)
+verifyFaces(androidMark)
+verifyFaces(iosMark)
+assert.throws(() => verifyFaces(androidMark.replace('128,42','130,42')),/geometry mismatch/)
+assert.ok(read(root+'Opening.java').includes('DURATION = '+spec.launchMs))
+assert.ok(iosMark.includes('.milliseconds('+spec.launchMs+')'))
+assert.ok(read('android/src/main/res/values-v31/launch.xml').includes('windowSplashScreenAnimatedIcon'))
+console.log('PASS mobile presentation, home regression, launch timing, original SVG geometry and platform references')

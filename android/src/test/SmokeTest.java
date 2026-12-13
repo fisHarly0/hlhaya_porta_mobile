@@ -102,6 +102,39 @@ public final class SmokeTest extends Instrumentation {
         check(found[0]);
     }
 
+    private void settle(MainActivity app) throws InterruptedException {
+        boolean[] ready = {false};
+        for (int i=0;i<120 && !ready[0];i++) {
+            ui(() -> ready[0] = find(app.getWindow().getDecorView(),"跳过开场动画")==null);
+            if (!ready[0]) Thread.sleep(60);
+        }
+        check(ready[0]);
+        ui(() -> check(find(app.getWindow().getDecorView(),"消息内容").isShown()));
+    }
+
+    private void checkMark(MainActivity app) {
+        android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(256,256,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(image);
+        PortaMark mark = new PortaMark(app);
+        mark.draw(c,128,128,256,0,0);
+        step="seed";
+        check(image.getPixel(128,128)!=0 && image.getPixel(128,52)==0);
+        image.eraseColor(0);
+        mark.draw(c,128,128,256,900,0);
+        step="three faces";
+        check(image.getPixel(128,52)==0xfff8fafc);
+        check(image.getPixel(186,130)==0xff94a3b8);
+        check(image.getPixel(116,192)==0xff334155);
+        step="core";
+        check(image.getPixel(128,128)==0xfff1f5f9);
+        check(image.getPixel(27,128)!=0);
+        image.eraseColor(0);
+        mark.draw(c,128,128,256,Opening.DURATION,1);
+        check(image.getPixel(27,128)==0 && image.getPixel(128,52)!=0);
+        image.recycle();
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -140,6 +173,9 @@ public final class SmokeTest extends Instrumentation {
             }
             MainActivity app = launch();
             visible(app,"今天想聊点什么？");
+            step = "launch handoff";
+            settle(app);
+            ui(() -> checkMark(app));
             step = "chat first";
             ui(() -> {
                 View root = app.getWindow().getDecorView();
@@ -186,6 +222,7 @@ public final class SmokeTest extends Instrumentation {
             waitForIdleSync();
             MainActivity second = launch();
             visible(second,"second");
+            settle(second);
             step = "drawer";
             ui(() -> {
                 click(second,"新建对话");
@@ -207,6 +244,13 @@ public final class SmokeTest extends Instrumentation {
                 click(second,"浅色");
                 check(!second.dark);
                 click(second,"开场动画");
+                if (Motion.enabled()) {
+                    click(second,"重播开场");
+                    click(second,"跳过开场动画");
+                    check(find(second.getWindow().getDecorView(),"draft two") instanceof EditText);
+                    click(second,"历史对话");
+                    click(second,"设置");
+                }
                 click(second,"连接电脑");
                 check(find(second.getWindow().getDecorView(),"前往 Telegram 配对")!=null);
                 click(second,"返回");
@@ -222,13 +266,22 @@ public final class SmokeTest extends Instrumentation {
             });
             visible(second,"更换地址必须重新填写密钥。");
             ui(second::finish);
+            waitForIdleSync();
+            step = "intro disabled";
+            MainActivity third = launch();
+            ui(() -> {
+                check(find(third.getWindow().getDecorView(),"跳过开场动画")==null);
+                check(find(third.getWindow().getDecorView(),"消息内容")!=null);
+                third.finish();
+            });
+            check(posts==3);
             vault.clear();
             check(vault.load().length()==0);
             result.putString("result","PASS checks="+checks+" mockPOSTs="+posts);
             finish(Activity.RESULT_OK,result);
         } catch(Throwable t) {
             while(t.getCause()!=null) t=t.getCause();
-            result.putString("result","FAIL "+step+" "+t.getClass().getSimpleName()+" "+t.getStackTrace()[0]);
+            result.putString("result","FAIL "+step+" after="+checks+" "+t.getClass().getSimpleName()+" "+t.getStackTrace()[0]);
             finish(Activity.RESULT_CANCELED,result);
         }
     }
