@@ -1,0 +1,31 @@
+{
+  "name": "Porta",
+  "appearance": {
+    "light": {
+      "paper": "faf9f5",
+      "surface": "ffffff",
+      "tint": "146859",
+      "bubble": "e3efe9"
+    },
+    "dark": {
+      "paper": "141b1b",
+      "surface": "202a29",
+      "tint": "85d6be",
+      "bubble": "23433d"
+    }
+  },
+  "shortcuts": [
+    "写点东西",
+    "总结内容",
+    "找找灵感",
+    "翻译文字"
+  ],
+  "title": "今天想聊点什么？",
+  "hint": "给 Porta 发消息",
+  "modeNames": [
+    "跟随系统",
+    "浅色",
+    "深色"
+  ],
+  "maxTurnsSent": 10
+}

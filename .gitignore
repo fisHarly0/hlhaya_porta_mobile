@@ -1,0 +1,19 @@
+# Local signing and IDE state
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+xcuserdata/
+*.xcuserstate
+.idea/
+.DS_Store
+*.apk
+*.aab
+*.ipa
+*.idsig
+build/
+DerivedData/
+.gradle/
+local.properties
+.env
+.env.*
