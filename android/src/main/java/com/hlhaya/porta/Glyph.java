@@ -86,6 +86,19 @@ final class Glyph extends View {
             case "translate":
                 path(c,2,6,15,6); path(c,8,3,8,6); path(c,12,6,10,11,7,14,3,17);
                 path(c,5,9,7,12,10,15); path(c,12,21,17,10,22,21); path(c,14,17,20,17); break;
+            case "share":
+                path(c,5,10,3,10,3,21,21,21,21,10,19,10); path(c,12,15,12,2);
+                path(c,7,7,12,2,17,7); break;
+            case "branch":
+                path(c,6,3,6,16); c.drawCircle(6,19,2.6f,p);
+                path(c,6,13,11,13,17,7); c.drawCircle(18,5,2.6f,p); break;
+            case "quote":
+                c.drawRoundRect(3,4,10,12,2,2,p); c.drawRoundRect(14,4,21,12,2,2,p);
+                c.drawArc(0,7,10,19,0,85,false,p); c.drawArc(11,7,21,19,0,85,false,p); break;
+            case "latest":
+                path(c,12,3,12,20); path(c,5,13,12,20,19,13); break;
+            case "pin":
+                path(c,9,3,20,14,15,14,11,18,5,12,9,8,9,3); path(c,8,15,3,20); break;
             case "more":
                 p.setStyle(Paint.Style.FILL); for(int i=5;i<=19;i+=7) c.drawCircle(i,12,1.65f,p);
                 break;

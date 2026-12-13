@@ -32,10 +32,13 @@ struct PortaSymbol: View {
     private static let outline = polygon([128,42,202.5,85,202.5,171,128,214,53.5,171,53.5,85])
     private static let vectors: [CGPoint] = [CGPoint(x:-24,y:-32),CGPoint(x:36,y:0),CGPoint(x:-12,y:34)]
 
+    private static let lightInk = [0x166b5c,0x56a18a,0xc79662]
+    private static let darkInk = [0x8cdbc2,0x5ca696,0xd8b788]
+    private static let silver = [0xf8fafc,0x94a3b8,0x334155]
+
     private func draw(_ c: inout GraphicsContext, _ size: CGSize) {
         let dark = scheme == .dark
-        let ink = dark ? [0x8cdbc2,0x5ca696,0xd8b788] : [0x166b5c,0x56a18a,0xc79662]
-        let silver = [0xf8fafc,0x94a3b8,0x334155]
+        let ink = dark ? Self.darkInk : Self.lightInk
         let shell = smooth((time-185)/330) * (1-dock)
         let scale = min(size.width,size.height)/256
         c.translateBy(x:size.width/2,y:size.height/2)
@@ -72,7 +75,7 @@ struct PortaSymbol: View {
             part.scaleBy(x:0.56+0.44*p,y:0.56+0.44*p)
             part.translateBy(x:-128,y:-128)
             part.fill(Self.faces[i],with:.color(.ink(ink[i])))
-            part.fill(Self.faces[i],with:.color(Color.ink(silver[i]).opacity(Double(shell))))
+            part.fill(Self.faces[i],with:.color(Color.ink(Self.silver[i]).opacity(Double(shell))))
             part.stroke(Self.faces[i],with:.color(paper),lineWidth:2.6)
             part.stroke(Self.faces[i],with:.color(Color.ink(0x08090c).opacity(Double(shell))),lineWidth:2.6)
         }
@@ -104,6 +107,7 @@ struct Opening: View {
     let paper: Color
     let finish: () -> Void
     @State private var start = Date()
+    private static let letters = ["P","o","r","t","a"]
 
     private func frame(_ time: CGFloat, _ geo: GeometryProxy) -> some View {
         let destination = anchor.map { geo[$0] }
@@ -128,7 +132,7 @@ struct Opening: View {
             HStack(spacing:0) {
                 ForEach(0..<5,id:\.self) { i in
                     let k = fall((time-365-CGFloat(i)*35)/260)
-                    Text(String(Array("Porta")[i])).opacity(Double(k)).offset(y:16*(1-k))
+                    Text(Self.letters[i]).opacity(Double(k)).offset(y:16*(1-k))
                 }
             }.font(.system(size:34,weight:.medium)).opacity(Double(1-fade))
                 .scaleEffect(wordScale)

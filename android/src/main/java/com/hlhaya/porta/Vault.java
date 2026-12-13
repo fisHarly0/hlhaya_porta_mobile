@@ -36,7 +36,31 @@ final class Vault {
         return gen.generateKey();
     }
 
+    // 所有实例共享写入顺序。重建页面和清空资料前等待旧写入结束。
+    private static final java.util.concurrent.ExecutorService writer =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
+    private static volatile java.util.concurrent.Future<?> pending;
+    private static void flush() throws Exception {
+        java.util.concurrent.Future<?> last=pending;
+        if(last!=null) last.get();
+    }
+    void enqueue(JSONObject state,Runnable failed) {
+        String snapshot=state.toString();
+        pending=writer.submit(() -> {
+            try { write(snapshot); } catch(Exception e) { failed.run(); }
+        });
+    }
+    void open(java.util.concurrent.Executor io,java.util.function.Consumer<JSONObject> deliver) {
+        io.execute(()->{
+            JSONObject state;
+            try { state=load(); }
+            catch(Exception e) { state=null; }
+            deliver.accept(state);
+        });
+    }
+
     JSONObject load() throws Exception {
+        flush();
         String blob = prefs.getString("state", null);
         if (blob == null) return new JSONObject();
         String[] parts = blob.split("\\.");
@@ -47,16 +71,19 @@ final class Vault {
         return new JSONObject(new String(data, StandardCharsets.UTF_8));
     }
 
-    void save(JSONObject state) throws Exception {
+    void save(JSONObject state) throws Exception { flush(); write(state.toString()); }
+
+    private void write(String snapshot) throws Exception {
         Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
         cipher.init(Cipher.ENCRYPT_MODE, key(true));
-        byte[] bytes = cipher.doFinal(state.toString().getBytes(StandardCharsets.UTF_8));
+        byte[] bytes = cipher.doFinal(snapshot.getBytes(StandardCharsets.UTF_8));
         String record = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP)
                 + "." + Base64.encodeToString(bytes, Base64.NO_WRAP);
         if (!prefs.edit().putString("state", record).commit()) throw new java.io.IOException();
     }
 
     void clear() throws Exception {
+        flush();
         if (!prefs.edit().clear().commit()) throw new java.io.IOException();
         KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
         ks.load(null);

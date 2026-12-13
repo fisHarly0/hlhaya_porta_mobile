@@ -8,10 +8,12 @@ import java.util.ArrayList;
 import static com.hlhaya.porta.PortaMark.*;
 
 /** 单一时钟驱动徽标、字标和实际聊天控件。系统启动画面退出后才推进这一段。 */
-final class Opening extends View {
+final class Opening extends FrameLayout {
     static final int DURATION = 1720;
     private final Ui ui;
     private final PortaMark logo;
+    private final View stamp;
+    private final float[] positions=new float[5];
     private final Paint letters = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final ValueAnimator clock = ValueAnimator.ofFloat(0,DURATION);
     private final ArrayList<Arrival> parts = new ArrayList<>();
@@ -25,9 +27,12 @@ final class Opening extends View {
     private static final class Arrival {
         final View view;
         final int at, lift;
+        float previous=-1;
         Arrival(View v,int at,int lift) { view=v; this.at=at; this.lift=lift; }
         void seek(float time) {
             float p=out((time-at)/305);
+            if (previous==p) return;
+            previous=p;
             view.setAlpha(p);
             view.setTranslationY(lift*(1-p));
         }
@@ -42,6 +47,12 @@ final class Opening extends View {
         letters.setTextSize(wordSize);
         letters.setColor(u.INK);
         wordWidth = letters.measureText(word);
+        for(int i=1;i<positions.length;i++) positions[i]=letters.measureText(word,0,i);
+        // 只有这一小块绘图需要逐帧更新，移动由合成器处理，整页负责接住跳过手势。
+        stamp=new View(u) {
+            @Override protected void onDraw(Canvas c) { drawStamp(c); }
+        };
+        addView(stamp,new FrameLayout.LayoutParams(u.dp(184),u.dp(214),Gravity.TOP|Gravity.LEFT));
         setContentDescription("跳过开场动画");
         setOnClickListener(v -> finish());
         clock.setDuration(DURATION);
@@ -54,7 +65,6 @@ final class Opening extends View {
 
     void attach(FrameLayout parent,View page) {
         content = page;
-        parent.setBackgroundColor(ui.PAPER);
         content.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         content.setAlpha(0);
         if (target!=null) target.setAlpha(0);
@@ -73,7 +83,7 @@ final class Opening extends View {
 
     @Override public void onWindowFocusChanged(boolean focused) {
         super.onWindowFocusChanged(focused);
-        if (focused) postOnAnimation(this::start);
+        if (focused && !started) postOnAnimation(this::start);
     }
 
     @Override protected void onLayout(boolean changed,int l,int t,int r,int b) {
@@ -91,15 +101,25 @@ final class Opening extends View {
             endY=ui.dp(29);
             endSize=ui.dp(30);
         }
+        seek(ms);
         if (!started) postOnAnimation(this::start);
     }
 
     private void seek(float time) {
         ms = time;
         // 空页面的子控件各自入场，避免整页再合成一层。历史页等标志淡出后才显示。
-        content.setAlpha(target==null ? ease((ms-1220)/285) : ms>=1040 ? 1 : 0);
+        float opacity=target==null ? ease((ms-1220)/285) : ms>=1040 ? 1 : 0;
+        if(content.getAlpha()!=opacity) content.setAlpha(opacity);
         for(int i=0;i<parts.size();i++) parts.get(i).seek(ms);
-        invalidate();
+        float fly=ease((ms-910)/445);
+        float x=mix(getWidth()*.5f,endX,fly);
+        float y=mix(getHeight()*.5f-ui.dp(31)*out(ms/470),endY,fly);
+        stamp.setTranslationX(x-stamp.getWidth()*.5f);
+        stamp.setTranslationY(y-ui.dp(82));
+        boolean settled=ms>=1355;
+        if(settled && target!=null) target.setAlpha(1);
+        stamp.setVisibility(settled || (target==null && ms>=1220) ? INVISIBLE:VISIBLE);
+        if(!settled && !(ms>=800 && ms<905)) stamp.invalidate();
     }
 
     void finish() {
@@ -118,12 +138,11 @@ final class Opening extends View {
         super.onDetachedFromWindow();
     }
 
-    @Override protected void onDraw(Canvas c) {
+    private void drawStamp(Canvas c) {
         float fly = ease((ms-910)/445);
-        float center=getWidth()*.5f;
+        float center=stamp.getWidth()*.5f;
         float size=Math.min(ui.dp(122),Math.min(getHeight()*.34f,getWidth()*.42f));
-        float y=getHeight()*.5f-ui.dp(31)*out(ms/470);
-        float xNow=mix(center,endX,fly), yNow=mix(y,endY,fly);
+        float xNow=center, yNow=ui.dp(82);
         float side=mix(size,endSize,fly);
         // 字标始终跟随图标的下沿，先让出空间，再由首页标题接上。
         if (target!=null || ms<1220) {
@@ -145,7 +164,7 @@ final class Opening extends View {
             for (int i=0;i<word.length();i++) {
                 float t=out((ms-365-i*35)/260);
                 letters.setAlpha(Math.round(255*t));
-                c.drawText(word,i,i+1,letters.measureText(word,0,i),ui.dp(16)*(1-t),letters);
+                c.drawText(word,i,i+1,positions[i],ui.dp(16)*(1-t),letters);
             }
         } else {
             letters.setAlpha(Math.round(255*(1-fade)));

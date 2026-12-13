@@ -34,11 +34,13 @@ class Ui extends Activity {
                 android.R.style.Theme_Material_Light_NoActionBar);
         getWindow().setStatusBarColor(PAPER);
         getWindow().setNavigationBarColor(PAPER);
+        // 使用不透明的窗口底色，避免系统把整扇窗口当作透明图层合成。
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(PAPER));
         getWindow().getDecorView().setSystemUiVisibility(dark ? 0 :
                 View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
     }
 
+    void toast(String text) { Toast.makeText(this,text,Toast.LENGTH_LONG).show(); }
     int dp(float x) { return Math.round(x * getResources().getDisplayMetrics().density); }
     void pad(View v, int x, int y) { v.setPadding(dp(x), dp(y), dp(x), dp(y)); }
     LinearLayout stack(boolean row) {
@@ -133,6 +135,21 @@ class Ui extends Activity {
         text.setPadding(dp(14),0,0,0);
         place(row,text,0,-2,1);
         return row;
+    }
+
+    void modePicker(LinearLayout page,int current,java.util.function.IntConsumer select) {
+        LinearLayout modes=stack(true);
+        modes.setBackground(shape(ICE,22,false));
+        pad(modes,4,4);
+        for(int i=0;i<MODES.length;i++) {
+            int index=i;
+            boolean selected=current==i;
+            TextView label=centered(MODES[i],14,selected?ON_ACCENT:INK,true);
+            label.setSelected(selected);
+            tap(label,selected?ACCENT:Color.TRANSPARENT,22,()->select.accept(index));
+            place(modes,label,0,44,1);
+        }
+        page.addView(modes);
     }
 
     void heading(LinearLayout p, String title) {

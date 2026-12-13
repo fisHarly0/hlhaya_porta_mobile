@@ -65,3 +65,38 @@ assert.ok(read(root+'Opening.java').includes('DURATION = '+spec.launchMs))
 assert.ok(iosMark.includes('.milliseconds('+spec.launchMs+')'))
 assert.ok(read('android/src/main/res/values-v31/launch.xml').includes('windowSplashScreenAnimatedIcon'))
 console.log('PASS mobile presentation, home regression, launch timing, original SVG geometry and platform references')
+
+// 契约检查覆盖两端入口。行为和旧数据兼容性由隔离包验证。
+const store = read('ios/Porta/ChatStore.swift')
+const relay = read(root+'Relay.java')
+const client = android + read(root+'HistoryDrawer.java') + read(root+'Transcript.java')
+for (const text of [...spec.historyActions,...spec.replyActions,'流式回复','搜索对话']) {
+  for (const app of [swift,client]) assert.ok(app.includes(text),text)
+}
+assert.ok(client.includes('optBoolean("stream",'+spec.streamByDefault+')'))
+assert.ok(swift.includes('var stream = '+spec.streamByDefault))
+assert.ok(relay.includes('history.length() - '+spec.maxTurnsSent*2))
+assert.ok(store.includes('previous.suffix('+spec.maxTurnsSent*2+')'))
+for (const source of [relay,store]) {
+  assert.ok(source.includes('text/event-stream') && source.includes('[DONE]'))
+}
+const assertIsolation = code => {
+  assert.ok(code.includes('request==active') && code.includes('request != active'), 'late network callback')
+  assert.ok(!code.includes('messages.put(history.getJSONObject'), 'metadata leaked to payload')
+}
+assertIsolation(client + relay)
+assert.throws(() => assertIsolation(client.replace('request==active','true') + relay),/late network callback/)
+assert.throws(() => assertIsolation(client + relay + 'messages.put(history.getJSONObject(i))'),/metadata leaked/)
+function checkDraftSwitch(source) {
+  const save = source.slice(source.indexOf('func save(_ next: Service)'), source.indexOf('func stop()'))
+  assert.ok(source.includes('!service.key.isEmpty && !newChatDraft.isEmpty') &&
+    save.includes('guard !requiresCleanup(for:next)') && !save.includes('clearHistory(') &&
+    save.indexOf('try persist()') >= 0 && save.indexOf('try persist()') < save.indexOf('try next.write()'),
+    'draft lost on service switch')
+}
+checkDraftSwitch(store)
+assert.throws(() => checkDraftSwitch(store.replace('try next.write()', 'try clearHistory()\n        try next.write()')), /draft lost/)
+assert.throws(() => checkDraftSwitch(store.replace(' && !newChatDraft.isEmpty', '')), /draft lost/)
+assert.ok(swift.includes('blank.localizedCaseInsensitiveContains(query)') && swift.includes('store.requiresCleanup(for:next)'))
+assert.ok(read('LICENSE').startsWith('MIT License'))
+console.log('PASS local history, reply actions, request isolation and streaming contract')

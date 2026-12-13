@@ -1,14 +1,14 @@
 package com.hlhaya.porta;
 
-import java.io.ByteArrayOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
+import java.io.*;
+import java.util.function.Consumer;
 import java.net.URI;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashSet;
 import javax.net.ssl.HttpsURLConnection;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 final class Relay {
@@ -73,16 +73,19 @@ final class Relay {
         return (String) content;
     }
 
-    static JSONObject payload(String model, JSONArray history, String prompt) throws Exception {
+    static JSONObject payload(String model, JSONArray history, String prompt, boolean stream) throws JSONException {
         JSONArray messages = new JSONArray();
         // 只发完整的最近十轮，未完成请求不会被当成已经回答。
         for (int i = Math.max(0, history.length() - 20); i < history.length(); i++)
-            messages.put(history.getJSONObject(i));
+            {
+                JSONObject line=history.getJSONObject(i);
+                messages.put(message(line.getString("role"),line.getString("content")));
+            }
         messages.put(message("user", prompt));
-        return new JSONObject().put("model", model).put("stream", false).put("messages", messages);
+        return new JSONObject().put("model", model).put("stream", stream).put("messages", messages);
     }
 
-    static JSONObject message(String role, String text) throws Exception {
+    static JSONObject message(String role, String text) throws JSONException {
         return new JSONObject().put("role", role).put("content", text);
     }
 
@@ -104,6 +107,9 @@ final class Relay {
     }
 
     JSONObject call(String address, String key, String route, JSONObject body) throws Exception {
+        return call(address,key,route,body,null);
+    }
+    JSONObject call(String address,String key,String route,JSONObject body,Consumer<String> progress) throws Exception {
         checkKey(key);
         URL url = new URL(base(address) + "/" + route);
         HttpsURLConnection c = (HttpsURLConnection) url.openConnection();
@@ -115,7 +121,8 @@ final class Relay {
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
             c.setRequestProperty("Authorization", "Bearer " + key);
-            c.setRequestProperty("Accept", "application/json");
+            boolean stream=body!=null && body.optBoolean("stream");
+            c.setRequestProperty("Accept", stream ? "text/event-stream, application/json" : "application/json");
             if (body != null) {
                 byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
                 c.setRequestMethod("POST");
@@ -128,6 +135,9 @@ final class Relay {
             int code = c.getResponseCode();
             if (code < 200 || code >= 300) throw status(code);
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream buf = new ByteArrayOutputStream()) {
+                String type=c.getContentType();
+                if (stream && type!=null && type.toLowerCase(java.util.Locale.ROOT).startsWith("text/event-stream"))
+                    return events(in,progress);
                 byte[] block = new byte[8192];
                 for (int n; (n = in.read(block)) != -1;) {
                     if (cancelled) throw new InterruptedException();
@@ -140,5 +150,54 @@ final class Relay {
             active = null;
             c.disconnect();
         }
+    }
+
+    // 按 SSE 空行分帧。只提交正常结束的文本，连接中断不能伪装成完整回答。
+    JSONObject events(InputStream source, Consumer<String> progress) throws Exception {
+        InputStream limited=new FilterInputStream(source) {
+            int remaining=2097152;
+            @Override public int read(byte[] b,int off,int len) throws IOException {
+                if (cancelled) throw new InterruptedIOException();
+                int n=super.read(b,off,Math.min(len,remaining+1));
+                if(n>remaining) throw new IOException("SSE size");
+                if(n>0) remaining-=n;
+                return n;
+            }
+        };
+        BufferedReader r=new BufferedReader(new InputStreamReader(limited,StandardCharsets.UTF_8));
+        StringBuilder text=new StringBuilder(), frame=new StringBuilder();
+        boolean ended=false, first=true;
+        long last=0;
+        for(String line;(line=r.readLine())!=null;) {
+            if(cancelled) throw new InterruptedException();
+            if(first && line.startsWith("\ufeff")) line=line.substring(1);
+            first=false;
+            if(line.startsWith("data:")) {
+                if(frame.length()>0) frame.append('\n');
+                frame.append(line.startsWith("data: ")?line.substring(6):line.substring(5));
+            }
+            if(!line.isEmpty() || frame.length()==0) continue;
+            String raw=frame.toString().trim(); frame.setLength(0);
+            if(raw.equals("[DONE]")) { ended=true; break; }
+            if(raw.isEmpty()) continue;
+            JSONObject part=new JSONObject(raw);
+            if(part.has("error")) throw new Problem("服务在回复过程中返回错误。");
+            JSONArray choices=part.optJSONArray("choices");
+            JSONObject choice=choices==null?null:choices.optJSONObject(0);
+            if(choice==null || choice.optInt("index",0)!=0) continue;
+            if(!choice.isNull("finish_reason")) ended=true;
+            JSONObject delta=choice.optJSONObject("delta");
+            if(delta==null || !(delta.opt("content") instanceof String)) continue;
+            text.append(delta.getString("content"));
+            if(text.length()>64000) throw new Problem("回复太长，请缩小提问范围。");
+            long now=System.nanoTime();
+            if(progress!=null && text.length()>0 && (last==0 || now-last>=64000000L)) {
+                progress.accept(text.toString());
+                last=now;
+            }
+        }
+        if(!ended) throw new Problem("回复中断，未将这次回复加入对话。");
+        return new JSONObject().put("choices",new JSONArray().put(new JSONObject()
+                .put("message",message("assistant",text.toString()))));
     }
 }

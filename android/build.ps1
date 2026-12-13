@@ -2,8 +2,8 @@
 [CmdletBinding()]
 param(
     [string]$JavaHome = 'E:\dev\jdk21\jdk-21.0.13.1+2',
-    [string]$SdkRoot = 'E:\dev\android-sdk',
-    [string]$GradleCache = 'E:\dev\cache\gradle-home\caches',
+    [string]$SdkRoot = ($env:ANDROID_HOME ?? 'E:\dev\android-sdk'),
+    [string]$GradleCache = (Join-Path ($env:GRADLE_USER_HOME ?? 'E:\dev\cache\gradle-home') 'caches'),
     [string]$R8 = 'D:\Android Studio\plugins\android\lib\r8.jar',
     [string]$KeyStore = 'E:\dev\cache\android-user\debug.keystore',
     [string]$OutputRoot = 'F:\dev\build\hlhaya_porta_mobile\android',
@@ -12,7 +12,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 $platform = Join-Path $SdkRoot 'platforms\android-34\android.jar'
-$aapt = (Get-Item -Path "$GradleCache\8.11.1\transforms\*\transformed\aapt2-8.7.2-12006047-windows\aapt2.exe" | Select-Object -First 1).FullName
+$aapt = if ($env:PORTA_AAPT2) { $env:PORTA_AAPT2 } else { (Get-Item -Path "$GradleCache\8.11.1\transforms\*\transformed\aapt2-8.7.2-12006047-windows\aapt2.exe" | Select-Object -First 1).FullName }
 $sig = (Get-Item -Path "$GradleCache\modules-2\files-2.1\com.android.tools.build\apksig\8.7.2\*\apksig-8.7.2.jar" | Select-Object -First 1).FullName
 foreach ($path in @($aapt, $sig, $platform, $R8, $KeyStore, "$JavaHome\bin\javac.exe")) {
     if (!$path -or !(Test-Path -LiteralPath $path -PathType Leaf)) { throw "Missing build input: $path" }

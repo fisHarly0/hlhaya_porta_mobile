@@ -30,6 +30,8 @@ private struct Home: View {
     @Environment(\.accessibilityReduceMotion) var reduced
     @AppStorage("intro") var intro = true
     @Environment(\.scenePhase) private var phase
+    @AppStorage("stream") private var stream = true
+    @State private var following = true
     @State private var first = true
     @State private var replay = false
     @State private var sheet: Sheet?
@@ -68,6 +70,7 @@ private struct Home: View {
             Button { sheet = .history } label: {
                 Image(systemName:"line.3.horizontal").frame(width:44,height:44)
             }.accessibilityLabel("历史对话")
+            Spacer()
             Button { sheet = .settings } label: {
                 HStack(spacing:6) {
                     Text(store.service.model.isEmpty ? "Porta" : store.service.model)
@@ -87,7 +90,7 @@ private struct Home: View {
     private var welcome: some View {
         VStack(spacing:18) {
             PortaSymbol(time:1720,dock:1,paper:paper)
-                .frame(width:68,height:68)
+                .frame(width:77,height:77)
                 .anchorPreference(key:MarkAnchor.self,value:.bounds) { $0 }
                 .opacity(playing ? 0 : 1)
                 .accessibilityHidden(true)
@@ -99,7 +102,6 @@ private struct Home: View {
                             Image(systemName:ideas[index].1).foregroundStyle(Color.ink(ideas[index].3))
                             Text(ideas[index].0).foregroundStyle(.primary)
                         }.font(.subheadline).frame(maxWidth:.infinity,minHeight:46)
-                            .background(surface,in:Capsule())
                             .overlay(Capsule().stroke(.secondary.opacity(0.2)))
                     }
                 }
@@ -114,10 +116,25 @@ private struct Home: View {
                 .frame(maxWidth:.infinity,alignment:.trailing)
         } else {
             VStack(alignment:.leading,spacing:4) {
-                Text(line.content).lineSpacing(5).textSelection(.enabled)
-                Button { UIPasteboard.general.string = line.content } label: {
-                    Image(systemName:"doc.on.doc").font(.subheadline).frame(width:44,height:44,alignment:.leading)
-                }.accessibilityLabel("复制回复").foregroundStyle(.secondary)
+                Text(line.content).lineSpacing(6).textSelection(.enabled)
+                HStack(spacing:0) {
+                    Button { UIPasteboard.general.string = line.content } label: {
+                        Image(systemName:"doc.on.doc").font(.subheadline).frame(width:44,height:44,alignment:.leading)
+                    }.accessibilityLabel("复制回复")
+                    ShareLink(item:line.content) {
+                        Image(systemName:"square.and.arrow.up").frame(width:44,height:44)
+                    }.accessibilityLabel("分享回复")
+                    Button {
+                        let draft = "> " + line.content.replacingOccurrences(of:"\n",with:"\n> ") + "\n\n" + store.draft
+                        guard draft.count <= 8000 else { store.error = "引用太长，请选择部分文字复制。"; return }
+                        store.draft = draft
+                        typing = true
+                    } label: { Image(systemName:"quote.bubble").frame(width:44,height:44) }
+                    .accessibilityLabel("引用回复")
+                    Button { store.branch(before:line); typing = true } label: {
+                        Image(systemName:"arrow.triangle.branch").frame(width:44,height:44)
+                    }.accessibilityLabel("编辑提问并新开分支")
+                }.font(.subheadline).foregroundStyle(.secondary).disabled(store.pending != nil)
             }.frame(maxWidth:.infinity,alignment:.leading)
         }
     }
@@ -129,47 +146,76 @@ private struct Home: View {
                     ForEach(store.current.messages) { line in row(line) }
                     if let pending = store.pending {
                         row(pending)
-                        ProgressView("正在回复…")
+                        if store.partial.isEmpty { ProgressView("正在回复…") }
+                        else { Text(store.partial).lineSpacing(6).frame(maxWidth:.infinity,alignment:.leading) }
+                    }
+                    if !store.interrupted.isEmpty {
+                        Text(store.interrupted).textSelection(.enabled).lineSpacing(6)
+                            .frame(maxWidth:.infinity,alignment:.leading)
+                        Button("复制未完成的回复",systemImage:"doc.on.doc") {
+                            UIPasteboard.general.string = store.interrupted
+                        }.font(.footnote)
                     }
                     Color.clear.frame(height:1).id("end")
                 }.padding(18)
             }
             .scrollDismissesKeyboard(.interactively)
-            .onChange(of:store.current.messages.last?.id,initial:true) { _, _ in proxy.scrollTo("end") }
-            .onChange(of:store.pending?.id) { _, _ in proxy.scrollTo("end") }
+            .simultaneousGesture(DragGesture(minimumDistance:9).onChanged { gesture in
+                if gesture.translation.height > 8 { following = false }
+            })
+            .overlay(alignment:.bottom) {
+                if !following {
+                    Button { following = true; proxy.scrollTo("end") } label: {
+                        Image(systemName:"arrow.down").frame(width:44,height:44)
+                            .background(surface,in:Circle()).shadow(color:.black.opacity(0.1),radius:4)
+                    }.accessibilityLabel("回到最新").padding(8)
+                }
+            }
+            .onChange(of:store.current.id,initial:true) { _, _ in
+                following = store.searchLine == nil
+                if let hit = store.searchLine { proxy.scrollTo(hit,anchor:.top) }
+                else { proxy.scrollTo("end") }
+            }
+            .onChange(of:store.searchLine) { _, hit in
+                if let hit { following = false; proxy.scrollTo(hit,anchor:.top) }
+            }
+            .onChange(of:store.current.messages.last?.id) { _, _ in if following { proxy.scrollTo("end") } }
+            .onChange(of:store.pending?.id) { _, id in if id != nil { following = true; proxy.scrollTo("end") } }
+            .onChange(of:store.partial) { _, _ in if following { proxy.scrollTo("end") } }
         }
     }
 
     private var composer: some View {
-        HStack(alignment:.bottom,spacing:10) {
+        HStack(alignment:.bottom,spacing:2) {
             Menu {
                 ForEach(ideas.indices,id:\.self) { i in Button(ideas[i].0) { use(i) } }
             } label: {
-                Image(systemName:"plus").frame(width:48,height:48).background(bubble,in:Circle())
+                Image(systemName:"plus").frame(width:44,height:44)
             }.disabled(store.pending != nil).accessibilityLabel("写作工具")
             HStack(alignment:.bottom,spacing:6) {
                 TextField("给 Porta 发消息",text:$store.draft,axis:.vertical)
-                    .lineLimit(1...5).focused($typing).padding(.vertical,9).padding(.leading,12)
+                    .lineLimit(1...5).focused($typing).padding(.vertical,11).padding(.leading,1)
                     .disabled(store.pending != nil).opacity(store.pending == nil ? 1 : 0)
                 Button {
                     if store.pending != nil { store.stop() }
                     else if store.service.model.isEmpty { sheet = .settings }
-                    else { typing = false; store.send() }
+                    else { typing = false; store.send(stream:stream) }
                 } label: {
                     Image(systemName:store.pending == nil ? "arrow.up" : "stop.fill").bold()
                         .foregroundStyle(paper).frame(width:38,height:38).background(accent,in:Circle())
                 }
                 .accessibilityLabel(store.pending == nil ? "发送" : "停止")
                 .disabled(store.pending == nil && store.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            }.padding(5).background(surface,in:RoundedRectangle(cornerRadius:25))
-                .overlay(RoundedRectangle(cornerRadius:25).stroke(.secondary.opacity(0.2)))
-        }.padding(.horizontal,14).padding(.vertical,10).disabled(store.locked)
+            }
+        }.padding(6).background(surface,in:RoundedRectangle(cornerRadius:28))
+            .overlay(RoundedRectangle(cornerRadius:28).stroke(.secondary.opacity(0.18)))
+            .shadow(color:.black.opacity(0.05),radius:5,y:2).padding(.horizontal,14).padding(.vertical,10).disabled(store.locked)
     }
 
     var body: some View {
         VStack(spacing:0) {
             header
-            if store.current.messages.isEmpty && store.pending == nil {
+            if store.current.messages.isEmpty && store.pending == nil && store.interrupted.isEmpty {
                 ViewThatFits(in:.vertical) {
                     welcome
                     ScrollView { welcome }
@@ -186,7 +232,7 @@ private struct Home: View {
         }
         .onAppear { if !intro || reduced { finishOpening() } }
         .onChange(of:reduced) { _, off in if off { finishOpening() } }
-        .onChange(of:phase) { _, state in if state == .background { finishOpening() } }
+        .onChange(of:phase) { _, state in if state == .background { finishOpening(); store.flush() } }
         .sheet(item:$sheet) { item in
             NavigationStack {
                 if item == .history { History(playAgain:playAgain) }
@@ -201,18 +247,105 @@ private struct History: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.dismiss) var dismiss
     @State private var query = ""
+    @State private var bin = false
+    @State private var renameItem: Conversation?
+    @State private var title = ""
+    @State private var eraseItem: Conversation?
+
+    private func clean(_ text: String) -> String {
+        text.replacingOccurrences(of:"**",with:"").replacingOccurrences(of:"`",with:"")
+            .replacingOccurrences(of:"\n",with:" ")
+    }
+    private func preview(_ item: Conversation) -> String {
+        let draft = store.savedDraft(item)
+        if !query.isEmpty, let line = item.messages.first(where:{ $0.content.localizedCaseInsensitiveContains(query) }),
+           let range = line.content.range(of:query,options:.caseInsensitive) {
+            let from = line.content.index(range.lowerBound,offsetBy:-8,limitedBy:line.content.startIndex) ?? line.content.startIndex
+            return clean(String(line.content[from...].prefix(72)))
+        }
+        return draft.isEmpty ? clean(String((item.messages.last?.content ?? "").prefix(72))) : "草稿 · " + String(draft.prefix(72))
+    }
+    private var results: [Conversation] {
+        store.chats.filter { item in
+            guard (item.removed == true) == bin else { return false }
+            return query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
+                || store.savedDraft(item).localizedCaseInsensitiveContains(query)
+                || item.messages.contains { $0.content.localizedCaseInsensitiveContains(query) }
+        }
+    }
+    private func group(_ item: Conversation) -> String {
+        if bin { return "回收站" }
+        if item.pinned == true { return "置顶" }
+        guard let date = item.updated else { return "更早" }
+        if Calendar.current.isDateInToday(date) { return "今天" }
+        if Calendar.current.isDateInYesterday(date) { return "昨天" }
+        let days = Calendar.current.dateComponents([.day],from:Calendar.current.startOfDay(for:date),
+                                                  to:Calendar.current.startOfDay(for:Date())).day ?? 7
+        return days < 7 ? "近七天" : "更早"
+    }
+
+    @ViewBuilder private func entry(_ item: Conversation) -> some View {
+        HStack {
+            Button {
+                if !bin {
+                    let hit = query.isEmpty ? nil : item.messages.first { $0.content.localizedCaseInsensitiveContains(query) }?.id
+                    store.select(item,hit:hit)
+                    dismiss()
+                }
+            } label: {
+                VStack(alignment:.leading,spacing:4) {
+                    Text(item.title).lineLimit(1).foregroundStyle(.primary)
+                    Text(preview(item)).font(.footnote).lineLimit(1).foregroundStyle(.secondary)
+                }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
+            }.buttonStyle(.plain).disabled(bin)
+            Menu {
+                if bin {
+                    Button("恢复对话",systemImage:"arrow.uturn.left") { store.trash(item) }
+                    Button("彻底删除",systemImage:"trash",role:.destructive) { eraseItem = item }
+                } else {
+                    Button(item.pinned == true ? "取消置顶" : "置顶",systemImage:"pin") { store.pin(item) }
+                    Button("重命名",systemImage:"pencil") { title = item.title; renameItem = item }
+                    Button("移入回收站",systemImage:"trash",role:.destructive) { store.trash(item) }
+                }
+            } label: { Image(systemName:"ellipsis").frame(width:44,height:44) }
+            .accessibilityLabel("管理对话")
+        }
+    }
+
     var body: some View {
+        let groups = Dictionary(grouping:results,by:group)
+        let blank = store.newChatDraft
+        let showDraft = !bin && !blank.isEmpty && (query.isEmpty || blank.localizedCaseInsensitiveContains(query))
         List {
-            Button("新建对话",systemImage:"square.and.pencil") { store.select(); dismiss() }
-            Section("最近对话") {
-                ForEach(store.chats.filter { chat in
-                    query.isEmpty || chat.messages.contains { $0.content.localizedCaseInsensitiveContains(query) }
-                }) { chat in
-                    Button { store.select(chat); dismiss() } label: { Text(chat.title).lineLimit(1) }
+            if !bin && query.isEmpty { Button("新建对话",systemImage:"square.and.pencil") { store.select(); dismiss() } }
+            if showDraft {
+                Button { store.select(); dismiss() } label: {
+                    Label("草稿 · " + clean(String(blank.prefix(72))),systemImage:"pencil").lineLimit(1)
                 }
             }
+            if groups.isEmpty && !showDraft {
+                Text(query.isEmpty ? (bin ? "回收站为空" : "聊过的内容会出现在这里") : "没有匹配的对话")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(["置顶","今天","昨天","近七天","更早","回收站"],id:\.self) { name in
+                if let items = groups[name] {
+                    Section(name) { ForEach(items) { item in entry(item) } }
+                }
+            }
+            Button(bin ? "返回对话列表" : "回收站",systemImage:bin ? "chevron.left" : "trash") {
+                bin.toggle(); query = ""
+            }
             NavigationLink("设置") { SettingsPage(playAgain:playAgain) }
-        }.navigationTitle("Porta").searchable(text:$query,prompt:"搜索对话")
+        }
+        .navigationTitle(bin ? "回收站" : "Porta").searchable(text:$query,prompt:"搜索对话")
+        .alert("重命名对话",isPresented:Binding(get:{renameItem != nil},set:{if !$0 { renameItem = nil }}),presenting:renameItem) { item in
+            TextField("对话标题",text:$title)
+            Button("保存") { store.rename(item,to:title) }
+            Button("取消",role:.cancel) {}
+        }
+        .confirmationDialog("彻底删除这条对话及草稿？",isPresented:Binding(get:{eraseItem != nil},set:{if !$0 { eraseItem = nil }}),presenting:eraseItem) { item in
+            Button("彻底删除",role:.destructive) { store.erase(item) }
+        }
     }
 }
 
@@ -223,6 +356,8 @@ private struct SettingsPage: View {
     @Environment(\.dismiss) var dismiss
     @AppStorage("mode") var mode = 0
     @AppStorage("intro") var intro = true
+    @AppStorage("stream") private var stream = true
+    @State private var clearChats = false
     @State private var address = ""
     @State private var key = ""
     @State private var model = ""
@@ -234,8 +369,8 @@ private struct SettingsPage: View {
         let next = Service(base:address.trimmingCharacters(in:.whitespacesAndNewlines),
                            key:key.isEmpty ? saved.key : key,model:model.trimmingCharacters(in:.whitespacesAndNewlines))
         if saved.base != next.base && key.isEmpty { notice = "请填写该地址对应的密钥。"; return }
-        if !store.chats.isEmpty && (saved.base != next.base || saved.key != next.key) {
-            notice = "请先清除旧对话，再切换服务或密钥。"; return
+        if store.requiresCleanup(for:next) {
+            notice = "请先保存需要的内容并清空旧对话和草稿，再切换服务或密钥。"; return
         }
         do { try store.save(next); dismiss() }
         catch { notice = "请检查 HTTPS 地址、密钥、模型和设备锁定状态。" }
@@ -253,6 +388,7 @@ private struct SettingsPage: View {
                 Button("保存",action:save)
                 if !notice.isEmpty { Text(notice).foregroundStyle(.red) }
             }
+            Section("对话") { Toggle("流式回复",isOn:$stream) }
             Section("外观") {
                 Picker("主题",selection:$mode) {
                     Text("跟随系统").tag(0)
@@ -262,6 +398,12 @@ private struct SettingsPage: View {
                 Toggle("开场动画",isOn:$intro)
                 Button("重播开场",action:playAgain).disabled(reduced)
             }
+            Button("清空历史对话",role:.destructive) { clearChats = true }
+                .confirmationDialog("清空对话、草稿和回收站？",isPresented:$clearChats) {
+                    Button("确认清空",role:.destructive) {
+                        do { try store.clearHistory(); dismiss() } catch { notice = "清除失败，请检查本机存储。" }
+                    }
+                }
             Button("清除本机数据",role:.destructive) { confirm = true }
         }
         .navigationTitle("设置").navigationBarTitleDisplayMode(.inline)

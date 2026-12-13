@@ -28,5 +28,8 @@
     "深色"
   ],
   "maxTurnsSent": 10,
-  "launchMs": 1720
+  "launchMs": 1720,
+  "historyActions": ["置顶", "重命名", "移入回收站", "恢复对话", "彻底删除"],
+  "replyActions": ["复制回复", "分享回复", "引用回复", "编辑提问并新开分支", "回到最新"],
+  "streamByDefault": true
 }

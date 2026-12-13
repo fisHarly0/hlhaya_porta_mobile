@@ -11,7 +11,14 @@ struct Line: Identifiable, Codable {
 struct Conversation: Identifiable, Codable {
     var id = UUID()
     var messages: [Line] = []
-    var title: String { messages.first?.content ?? "新对话" }
+    var name: String?
+    var updated: Date?
+    var pinned: Bool?
+    var removed: Bool?
+    var title: String {
+        if let name, !name.isEmpty { return name }
+        return messages.first?.content ?? "新对话"
+    }
 }
 
 struct Service: Codable {
@@ -86,15 +93,17 @@ private struct Reply: Decodable {
     }
     let choices: [Choice]
 
-    static func ask(_ service: Service, previous: [Line], draft: String) async throws -> String {
+    static func ask(_ service: Service, previous: [Line], draft: String, stream: Bool,
+                    progress: @MainActor (String) -> Void) async throws -> String {
         var request = URLRequest(url:try service.endpoint(),timeoutInterval:90)
         request.httpMethod = "POST"
         request.setValue("Bearer " + service.key,forHTTPHeaderField:"Authorization")
         request.setValue("application/json",forHTTPHeaderField:"Content-Type")
+        request.setValue(stream ? "text/event-stream, application/json" : "application/json",forHTTPHeaderField:"Accept")
         var messages = previous.suffix(20).map { ["role":$0.role,"content":$0.content] }
         messages.append(["role":"user","content":draft])
         request.httpBody = try JSONSerialization.data(withJSONObject:[
-            "model":service.model,"stream":false,"messages":messages
+            "model":service.model,"stream":stream,"messages":messages
         ])
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
@@ -104,10 +113,45 @@ private struct Reply: Decodable {
         let (bytes,response) = try await session.bytes(for:request)
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode)
             else { throw URLError(.badServerResponse) }
+        let sse = http.mimeType?.lowercased() == "text/event-stream"
         var data = Data()
+        var count = 0
+        var text = ""
+        var event: [String] = []
+        var last = -1.0
+        var complete = false
         for try await byte in bytes {
-            guard data.count < 2_097_152 else { throw URLError(.dataLengthExceedsMaximum) }
-            data.append(byte)
+            count += 1
+            guard count <= 2_097_152 else { throw URLError(.dataLengthExceedsMaximum) }
+            if !sse || byte != 10 { data.append(byte); continue }
+            if data.last == 13 { data.removeLast() }
+            let line = String(decoding:data,as:UTF8.self).trimmingCharacters(in:CharacterSet(charactersIn:"\u{feff}"))
+            data.removeAll(keepingCapacity:true)
+            if line.hasPrefix("data:") { event.append(String(line.dropFirst(5))) }
+            if !line.isEmpty || event.isEmpty { continue }
+            let payload = event.joined(separator:"\n").trimmingCharacters(in:.whitespacesAndNewlines)
+            event.removeAll(keepingCapacity:true)
+            if payload == "[DONE]" { complete = true; break }
+            if payload.isEmpty { continue }
+            guard let part = try JSONSerialization.jsonObject(with:Data(payload.utf8)) as? [String:Any],
+                  part["error"] == nil else { throw URLError(.cannotDecodeContentData) }
+            guard let choice = (part["choices"] as? [[String:Any]])?.first else { continue }
+            if choice["finish_reason"] is String { complete = true }
+            if let delta = choice["delta"] as? [String:Any], let piece = delta["content"] as? String {
+                text += piece
+                guard text.utf8.count <= 256000 else { throw URLError(.dataLengthExceedsMaximum) }
+                let now = ProcessInfo.processInfo.systemUptime
+                if now - last >= 0.07 {
+                    try Task.checkCancellation()
+                    await progress(text)
+                    last = now
+                }
+            }
+        }
+        if sse {
+            guard complete, !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+                  text.count <= 64000 else { throw URLError(.cannotDecodeContentData) }
+            return text
         }
         guard let value = try JSONDecoder().decode(Reply.self,from:data).choices.first?.message.content,
               !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, value.count <= 64000
@@ -120,13 +164,82 @@ private struct Reply: Decodable {
     @Published var service = Service()
     @Published var chats: [Conversation] = []
     @Published var current = Conversation()
-    @Published var draft = ""
+    @Published var draft = "" { didSet { schedule() } }
     @Published var error = ""
     @Published var pending: Line?
     @Published var locked = false
     private var task: Task<Void,Never>?
     private var drafts: [UUID:String] = [:]
     private var empty = Conversation()
+
+    private struct Library: Codable {
+        var chats: [Conversation]
+        var drafts: [UUID:String]
+        var blank: Conversation
+        var selected: UUID
+    }
+    private var delayed: Task<Void,Never>?
+    @Published var partial = ""
+    @Published var interrupted = ""
+    @Published var searchLine: UUID?
+    private func schedule() {
+        delayed?.cancel()
+        delayed = Task { [weak self] in
+            do { try await Task.sleep(for:.milliseconds(550)) } catch { return }
+            self?.flush()
+        }
+    }
+    func flush() {
+        guard !locked else { return }
+        do { try persist() } catch { self.error = "无法保存本机更改，请检查存储和锁定状态。" }
+    }
+    func savedDraft(_ chat: Conversation) -> String {
+        current.id == chat.id ? draft : drafts[chat.id] ?? ""
+    }
+    var newChatDraft: String { savedDraft(empty) }
+
+    func requiresCleanup(for next: Service) -> Bool {
+        guard next.key != service.key || next.base != service.base else { return false }
+        // 首次设置时保留刚写下的问题。换账号前，旧草稿也由用户自行处理。
+        return !chats.isEmpty || (!service.key.isEmpty && !newChatDraft.isEmpty)
+    }
+
+    private func remember() {
+        drafts[current.id] = draft.isEmpty ? nil : draft
+    }
+    func rename(_ item: Conversation, to title: String) {
+        update(item) { $0.name = String(title.trimmingCharacters(in:.whitespacesAndNewlines).prefix(80)) }
+    }
+    func pin(_ item: Conversation) {
+        update(item) { $0.pinned = !($0.pinned ?? false) }
+    }
+    private func update(_ item: Conversation, edit: (inout Conversation) -> Void) {
+        guard !locked, pending == nil, let i = chats.firstIndex(where:{ $0.id == item.id }) else { return }
+        edit(&chats[i])
+        if current.id == item.id { current = chats[i] }
+        flush()
+    }
+    func trash(_ item: Conversation) {
+        if current.id == item.id { select() }
+        update(item) { $0.removed = !($0.removed ?? false) }
+    }
+    func erase(_ item: Conversation) {
+        guard !locked, pending == nil, item.removed == true else { return }
+        chats.removeAll { $0.id == item.id && $0.removed == true }
+        drafts[item.id] = nil
+        flush()
+    }
+    func branch(before answer: Line) {
+        guard !locked, pending == nil,
+              let index = current.messages.firstIndex(where:{ $0.id == answer.id }), index > 0 else { return }
+        let question = current.messages[index-1]
+        var copy = Conversation(messages:Array(current.messages.prefix(index-1)))
+        copy.name = "分支 · " + String(current.title.prefix(48))
+        copy.updated = Date()
+        chats.insert(copy,at:0)
+        drafts[copy.id] = question.content
+        select(copy)
+    }
 
     private func historyFile() throws -> URL {
         var dir = URL.applicationSupportDirectory.appending(path:"Porta",directoryHint:.isDirectory)
@@ -141,14 +254,24 @@ private struct Reply: Decodable {
         do {
             let file = try historyFile()
             if FileManager.default.fileExists(atPath:file.path) {
-                chats = try JSONDecoder().decode([Conversation].self,from:Data(contentsOf:file))
+                let data = try Data(contentsOf:file)
+                if let library = try? JSONDecoder().decode(Library.self,from:data) {
+                    chats = library.chats
+                    drafts = library.drafts
+                    empty = library.blank
+                    current = chats.first { $0.id == library.selected && $0.removed != true } ?? empty
+                    draft = drafts[current.id] ?? ""
+                } else {
+                    chats = try JSONDecoder().decode([Conversation].self,from:data)
+                    current = chats.first ?? empty
+                }
             } else {
                 // 安装容器不存在时，避免自动沿用上次卸载遗留的凭据。
                 try Service.clear()
+                current = empty
                 try persist()
             }
             service = try Service.read()
-            current = chats.first ?? empty
         } catch {
             locked = true
             error = "无法读取本机数据，请解锁设备后重新打开。"
@@ -156,22 +279,35 @@ private struct Reply: Decodable {
     }
 
     private func persist() throws {
-        try JSONEncoder().encode(chats).write(to:historyFile(),options:[.atomic,.completeFileProtection])
+        delayed?.cancel()
+        remember()
+        let library = Library(chats:chats,drafts:drafts,blank:empty,selected:current.id)
+        try JSONEncoder().encode(library).write(to:historyFile(),options:[.atomic,.completeFileProtection])
     }
 
-    func select(_ chat: Conversation? = nil) {
-        guard pending == nil else { return }
-        drafts[current.id] = draft
+    func select(_ chat: Conversation? = nil, hit: UUID? = nil) {
+        guard pending == nil, !locked, chat?.removed != true else { return }
+        remember()
+        interrupted = ""
+        searchLine = hit
         current = chat ?? empty
         draft = drafts[current.id] ?? ""
         error = ""
+        flush()
     }
 
     func clear() throws {
         guard pending == nil, !locked else { return }
+        try clearHistory()
         try Service.clear()
         service = Service()
+    }
+
+    func clearHistory() throws {
+        guard pending == nil, !locked else { throw CocoaError(.fileWriteNoPermission) }
         chats.removeAll()
+        interrupted = ""
+        searchLine = nil
         drafts.removeAll()
         empty = Conversation()
         current = empty
@@ -182,10 +318,11 @@ private struct Reply: Decodable {
 
     func save(_ next: Service) throws {
         guard !locked, pending == nil else { throw CocoaError(.fileWriteNoPermission) }
-        let different = next.key != service.key || next.base != service.base
-        if different && !chats.isEmpty { throw CocoaError(.fileWriteFileExists) }
+        guard !requiresCleanup(for:next) else { throw CocoaError(.fileWriteFileExists) }
+        _ = try next.endpoint()
+        // 用户可能刚刚手动删空了草稿，先确保磁盘也已更新，再切换钥匙串。
+        if next.key != service.key || next.base != service.base { try persist() }
         try next.write()
-        if different && !service.key.isEmpty { draft = ""; drafts.removeAll() }
         service = next
     }
 
@@ -193,23 +330,33 @@ private struct Reply: Decodable {
         task?.cancel()
         task = nil
         pending = nil
+        interrupted = partial
+        partial = ""
         error = "已停止等待，服务仍可能计费。"
     }
 
-    func send() {
+    func send(stream: Bool) {
         let text = draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard pending == nil, !locked, !text.isEmpty else { return }
         guard text.count <= 8000 else { error = "消息请控制在 8000 字以内。"; return }
         let question = Line(role:"user",content:text)
+        flush()
+        partial = ""
+        interrupted = ""
+        searchLine = nil
         pending = question
         error = ""
         task = Task {
             defer {
-                if pending?.id == question.id { pending = nil; task = nil }
+                if pending?.id == question.id { pending = nil; partial = ""; task = nil }
             }
             do {
-                let reply = try await Reply.ask(service,previous:current.messages,draft:text)
+                let reply = try await Reply.ask(service,previous:current.messages,draft:text,stream:stream) { [weak self] value in
+                    guard let self, self.pending?.id == question.id else { return }
+                    self.partial = value
+                }
                 guard !Task.isCancelled, pending?.id == question.id else { return }
+                current.updated = Date()
                 current.messages += [question,Line(role:"assistant",content:reply)]
                 if current.id == empty.id { empty = Conversation() }
                 chats.removeAll { $0.id == current.id }
@@ -218,7 +365,10 @@ private struct Reply: Decodable {
                 drafts.removeValue(forKey:current.id)
                 do { try persist() } catch { self.error = "本次对话未保存，请检查本机存储。" }
             } catch {
-                if !Task.isCancelled { self.error = "请求失败，已保留草稿。请核对模型、网络和用量。" }
+                if !Task.isCancelled, pending?.id == question.id {
+                    interrupted = partial
+                    self.error = "请求失败，已保留草稿。请核对模型、网络和用量。"
+                }
             }
         }
     }

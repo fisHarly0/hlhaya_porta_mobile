@@ -1,19 +1,17 @@
 package com.hlhaya.porta;
 
-import android.content.ClipData;
-import android.content.ClipboardManager;
 import android.graphics.Color;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import org.json.*;
 
 
 final class ChatPage {
     private final Ui u;
     private final EditText input;
+    private LinearLayout holder;
     private static final String[] TITLES = {"写点东西","总结内容","找找灵感","翻译文字"};
     private static final String[] PROMPTS = {"帮我写一段","请帮我总结下面这段内容，提炼出要点。\n",
             "围绕这个主题，给我几个不同的创意方向。\n","请把下面的文字翻译成自然的中文。\n"};
@@ -23,8 +21,10 @@ final class ChatPage {
     private static final int[] DARK = {0xff83d7bc,0xff89baff,0xfff4bd77,0xffc2a4fb};
 
     private final Opening opening;
+    private final ChatFiles files;
 
-    ChatPage(Ui ui,Opening first) {
+    ChatPage(Ui ui,Opening first,ChatFiles files) {
+        this.files=files;
         opening = first;
         u = ui;
         input = new EditText(ui);
@@ -38,11 +38,12 @@ final class ChatPage {
         picker.setContentDescription("选择模型");
         u.tap(picker,Color.TRANSPARENT,24,select);
         u.pad(picker,8,0);
-        TextView title = u.single(model.isEmpty() ? "Porta" : model,19,u.INK);
-        title.setMaxWidth(u.dp(172));
+        TextView title = u.single(model.isEmpty() ? "Porta" : model,18,u.INK);
+        title.setMaxWidth(Math.max(u.dp(68),Math.min(u.dp(195),u.getResources().getDisplayMetrics().widthPixels-u.dp(170))));
         u.place(picker,title,-2,-2,0);
         u.place(picker,new Space(u),5,1,0);
         u.place(picker,u.symbol("down",u.MUTE),15,15,0);
+        u.place(bar,new Space(u),0,1,1);
         u.place(bar,picker,-2,48,0);
         u.place(bar,new Space(u),0,1,1);
         u.place(bar,u.action("new","新建对话",create),48,48,0);
@@ -64,9 +65,9 @@ final class ChatPage {
     private View shortcut(int index) {
         LinearLayout pill = u.stack(true);
         pill.setGravity(Gravity.CENTER);
-        u.tap(pill,u.SURFACE,26,() -> suggest(index));
+        u.tap(pill,Color.TRANSPARENT,26,() -> suggest(index));
         pill.setForeground(u.shape(Color.TRANSPARENT,26,true));
-        u.pad(pill,16,9);
+        u.pad(pill,13,9);
         pill.setMinimumHeight(u.dp(46));
         u.place(pill,u.symbol(ICONS[index],u.dark ? DARK[index] : COLORS[index]),19,19,0);
         u.place(pill,new Space(u),8,1,0);
@@ -75,17 +76,17 @@ final class ChatPage {
         return pill;
     }
 
-    private void welcome(LinearLayout page) {
+    void welcome(LinearLayout page) {
         page.setGravity(Gravity.CENTER);
         PortaMark.Home mark = new PortaMark.Home(u);
-        u.place(page,mark,54,54,0);
+        u.place(page,mark,61,61,0);
         if (opening!=null) opening.logoTarget(mark);
-        u.gap(page,14);
+        u.gap(page,17);
         TextView title = u.centered("今天想聊点什么？",25,u.INK,true);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         page.addView(title);
         if (opening!=null) opening.reveal(title,1290,13);
-        u.gap(page,24);
+        u.gap(page,27);
         for(int i=0;i<4;i+=2) {
             LinearLayout row = u.stack(true);
             row.setGravity(Gravity.CENTER);
@@ -95,89 +96,40 @@ final class ChatPage {
             page.addView(row);
             u.gap(page,10);
         }
-        u.gap(page,68);
+        u.gap(page,32);
     }
 
-    private void message(LinearLayout page, boolean user, String value) {
-        TextView t = u.label(value,16,u.INK,false);
-        if (!user) t.setText(ReplyText.format(value));
-        t.setTextIsSelectable(true);
-        t.setLineSpacing(u.dp(5),1);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2,-2);
-        if (user) {
-            lp.gravity = Gravity.END;
-            lp.setMarginStart(u.dp(42));
-            t.setBackground(u.shape(u.BUBBLE,21,false));
-            u.pad(t,15,11);
+    private void tools() {
+        ActionSheet menu=new ActionSheet(u,"添加到消息");
+        menu.add("file","插入文本文件",()->files.insert(input));
+        for(int i=0;i<TITLES.length;i++) {
+            int item=i;
+            menu.add(ICONS[i],TITLES[i],()->suggest(item));
         }
-        page.addView(t,lp);
-        if (!user) {
-            FrameLayout copy = new FrameLayout(u);
-            copy.setContentDescription("复制回复");
-            copy.addView(u.symbol("copy",u.MUTE),
-                    new FrameLayout.LayoutParams(u.dp(17),u.dp(17),Gravity.CENTER_VERTICAL));
-            u.tap(copy,Color.TRANSPARENT,14,() -> {
-                u.getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("Porta",value));
-                if (android.os.Build.VERSION.SDK_INT < 33)
-                    Toast.makeText(u,"已复制",Toast.LENGTH_SHORT).show();
-            });
-            u.place(page,copy,48,46,0);
-        }
-        u.gap(page,user ? 20 : 8);
+        menu.show();
     }
 
-    void messages(LinearLayout page, ScrollView scroll, JSONArray history, String pending, boolean fresh) {
-        if (history.length() == 0 && pending == null) { welcome(page); return; }
-        int start = 0;
-        for(int i=0;i<history.length();i++) {
-            if (i==history.length()-1) start = page.getChildCount();
-            JSONObject m = history.optJSONObject(i);
-            int child = page.getChildCount();
-            message(page,"user".equals(m.optString("role")),m.optString("content"));
-            if (fresh && i == history.length()-1) Motion.appear(page.getChildAt(child),0,u.dp(8),225);
-            else if (opening!=null && i>=history.length()-2)
-                opening.reveal(page.getChildAt(child),i==history.length()-1 ? 1200 : 1120,9);
-        }
-        if (pending != null) {
-            int last = page.getChildCount();
-            message(page,true,pending);
-            Motion.appear(page.getChildAt(last),0,u.dp(11),205);
-            TextView wait = u.label("正在回复…",15,u.MUTE,false);
-            wait.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            page.addView(wait);
-            Motion.appear(wait,130,u.dp(5),230);
-        }
-        View answer = pending == null ? page.getChildAt(start) : null;
-        // 长回复先露出开头，短回复保持最后一轮可见。
-        scroll.post(() -> scroll.scrollTo(0,answer == null ? page.getHeight() : answer.getTop()-u.dp(12)));
-    }
-
-    private void tools(View anchor) {
-        PopupMenu popup = new PopupMenu(u,anchor);
-        for(int i=0;i<TITLES.length;i++) popup.getMenu().add(0,i,0,TITLES[i]);
-        popup.setOnMenuItemClickListener(item -> { suggest(item.getItemId()); return true; });
-        popup.show();
-    }
+    void detach(LinearLayout screen) { screen.removeView(holder); }
 
     EditText composer(LinearLayout screen,String draft,boolean busy,Runnable submit) {
-        LinearLayout holder = u.stack(true);
+        holder = u.stack(true);
         holder.setGravity(Gravity.BOTTOM);
         holder.setClipToPadding(false);
         holder.setClipChildren(false);
-        u.pad(holder,14,12);
+        holder.setPadding(u.dp(13),u.dp(9),u.dp(13),u.dp(13));
         FrameLayout plus = new FrameLayout(u);
         plus.addView(u.symbol("add",u.ACCENT),new FrameLayout.LayoutParams(u.dp(24),u.dp(24),Gravity.CENTER));
         plus.setContentDescription("写作工具");
-        u.tap(plus,u.BUBBLE,26,() -> tools(plus));
+        u.tap(plus,Color.TRANSPARENT,26,this::tools);
         plus.setEnabled(!busy);
         plus.setAlpha(busy ? .45f : 1f);
-        u.place(holder,plus,50,50,0);
-        u.place(holder,new Space(u),10,1,0);
+
         LinearLayout row = u.stack(true);
         row.setGravity(Gravity.BOTTOM);
-        row.setBackground(u.shape(u.SURFACE,26,true));
-        row.setElevation(u.dp(1.5f));
-        u.pad(row,2,1);
+        row.setBackground(u.shape(u.SURFACE,29,true));
+        row.setElevation(u.dp(2));
+        u.pad(row,4,4);
+        u.place(row,plus,46,48,0);
         input.setBackground(null);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE |
                 InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -185,7 +137,7 @@ final class ChatPage {
         input.setTextColor(u.INK);
         input.setHighlightColor(u.dark ? 0x6659bb99 : 0x5536957b);
         input.setHintTextColor(u.MUTE);
-        input.setHint("给 Porta 发消息");
+        input.setHint(busy?"正在生成回复…":"给 Porta 发消息");
         input.setMaxLines(5);
         input.setMinHeight(u.dp(48));
         input.setGravity(Gravity.CENTER_VERTICAL);
@@ -193,19 +145,22 @@ final class ChatPage {
         input.setContentDescription("消息内容");
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});
         input.setEnabled(!busy);
-        input.setPadding(u.dp(15),u.dp(10),u.dp(3),u.dp(10));
+        input.setPadding(u.dp(2),u.dp(11),u.dp(3),u.dp(11));
         u.place(row,input,0,-2,1);
         FrameLayout hit = new FrameLayout(u);
         FrameLayout circle = new FrameLayout(u);
         circle.setBackground(u.shape(u.ACCENT,20,false));
         circle.addView(u.symbol(busy ? "stop" : "send",u.ON_ACCENT),
                 new FrameLayout.LayoutParams(u.dp(21),u.dp(21),Gravity.CENTER));
-        hit.addView(circle,new FrameLayout.LayoutParams(u.dp(37),u.dp(37),Gravity.CENTER));
+        hit.addView(circle,new FrameLayout.LayoutParams(u.dp(40),u.dp(40),Gravity.CENTER));
         hit.setContentDescription(busy ? "停止" : "发送");
         u.tap(hit,Color.TRANSPARENT,25,submit);
         input.addTextChangedListener(Ui.changed(text -> {
             boolean enabled = busy || !text.trim().isEmpty();
-            circle.setAlpha(enabled ? 1f : .32f);
+            float a=enabled?1f:.32f;
+            if(hit.isAttachedToWindow() && Motion.enabled() && enabled!=hit.isEnabled()) {
+                circle.animate().alpha(a).setDuration(125).start();
+            } else if(!hit.isAttachedToWindow() || !Motion.enabled()) circle.setAlpha(a);
             hit.setEnabled(enabled);
         }));
         input.setText(busy ? "" : draft);
