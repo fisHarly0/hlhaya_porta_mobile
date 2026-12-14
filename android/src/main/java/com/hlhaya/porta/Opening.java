@@ -82,6 +82,7 @@ final class Opening extends FrameLayout {
     private void start() {
         if (started || complete || !isAttachedToWindow() || getWidth()==0 || !hasWindowFocus()) return;
         started=true;
+        ui.refresh.during(DURATION+100);
         clock.start();
     }
 
@@ -155,6 +156,7 @@ final class Opening extends FrameLayout {
     void finish() {
         if (complete) return;
         complete=true;
+        ui.refresh.clear();
         if (clock.isStarted()) clock.cancel();
         seek(DURATION);
         if (target!=null) target.setAlpha(1);

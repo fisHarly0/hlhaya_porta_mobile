@@ -11,7 +11,8 @@ final class ReplyText {
     private static final Pattern INLINE = Pattern.compile(
             "`([^`\\n]+)`|\\*\\*([^*\\n]+)\\*\\*|__([^_\\n]+)__|~~([^~\\n]+)~~"
             + "|(?<!\\*)\\*(?!\\s|\\*)([^*\\n]+?)(?<!\\s)\\*(?!\\*)"
-            + "|(?<!!)\\[([^\\]\\n]{1,180})\\]\\((https?://[^\\s()]{1,1200})\\)");
+            + "|(?<!!)\\[([^\\]\\n]{1,180})\\]\\((https?://[^\\s()]{1,1200})\\)"
+            + "|(?<![\\\\$])\\$(?![\\s$])([^$\\n]{1,150}?)(?<!\\s)\\$(?![$0-9])|\\\\\\(([^\\n]{1,150}?)\\\\\\)");
     private static final Pattern TITLE=Pattern.compile("^ {0,3}(#{1,6})[ \\t]+(.+)$");
     private static final Pattern LIST=Pattern.compile("^( {0,8})([-+*]|[0-9]{1,8}[.)])[ \\t]+(?:\\[([ xX])\\][ \\t]+)?(.+)$");
 
@@ -65,6 +66,11 @@ final class ReplyText {
             } else if(m.group(5)!=null) {
                 out.append(m.group(5));
                 style(out,new StyleSpan(Typeface.ITALIC),at);
+            } else if(m.group(8)!=null || m.group(9)!=null) {
+                String raw=m.group(8)!=null?m.group(8):m.group(9);
+                Formula math=Formula.parse(raw,false);
+                out.append(m.group());
+                if(math!=null) style(out,math,at);
             } else {
                 out.append(m.group(6));
                 style(out,new ForegroundColorSpan(accent),at);

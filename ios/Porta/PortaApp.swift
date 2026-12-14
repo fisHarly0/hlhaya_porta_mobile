@@ -153,7 +153,7 @@ private struct Home: View {
                                 ForEach(sections.finished.indices,id:\.self) { i in
                                     RichReply(source:sections.finished[i]).equatable()
                                 }
-                                if !sections.tail.isEmpty { RichReply(source:sections.tail).equatable() }
+                                if !sections.tail.isEmpty { RichReply(source:sections.tail,streaming:true).equatable() }
                             }
                         }
                     }
@@ -239,6 +239,12 @@ private struct Home: View {
             composer
         }
         .background(paper.ignoresSafeArea()).tint(accent)
+        .simultaneousGesture(DragGesture(minimumDistance:18).onEnded { drag in
+            guard !playing, !typing, !store.locked, store.pending == nil, sheet == nil,
+                  drag.startLocation.x < 18, drag.translation.width > 68,
+                  drag.translation.width > abs(drag.translation.height)*1.5 else { return }
+            sheet = .history
+        })
         .allowsHitTesting(!playing)
         .accessibilityHidden(playing)
         .overlayPreferenceValue(MarkAnchor.self) { target in

@@ -15,8 +15,9 @@ final class ReplyBody extends LinearLayout {
     private int fixed, frozen, cursor, lineStart, tableCells;
     private String fence;
     private String previous="";
-    private int openAt=-1;
+    private int openAt=-1, pendingMath=-1;
     private TextView streamingCode;
+    private String codeLanguage="";
     private static final int MAX_BLOCKS=112;
     private static final Pattern OPEN=Pattern.compile("^ {0,3}(`{3,}|~{3,})([^`]*)$");
     private static final Pattern RULE=Pattern.compile("^ {0,3}(?:-{3,}|\\*{3,}|_{3,}) *$");
@@ -35,8 +36,17 @@ final class ReplyBody extends LinearLayout {
         // Relay 只追加文字。历史重载或服务端修订已有内容时重建这一条。
         if(!previous.isEmpty() && !raw.startsWith(previous)) {
             fixed=frozen=cursor=lineStart=tableCells=0;
-            fence=null; openAt=-1; streamingCode=null;
+            fence=null; openAt=-1; streamingCode=null; pendingMath=-1;
         }
+        // 公式逐段到达时保持同一块留白。换行、可能的闭合符和停止都要重新判定。
+        if(pendingMath>=0 && !done && raw.length()-pendingMath<=404) {
+            String delta=raw.substring(previous.length());
+            if(delta.indexOf('\n')<0 && delta.indexOf('$')<0 && delta.indexOf(']')<0) {
+                previous=raw;
+                return;
+            }
+        }
+        pendingMath=-1;
         // 保持未闭合代码面板的横向阅读位置。收口后继续使用同一个面板。
         if(streamingCode!=null && openAt==frozen && fence!=null && getChildCount()==fixed+1) {
             int first=raw.indexOf('\n',frozen)+1;
@@ -47,7 +57,7 @@ final class ReplyBody extends LinearLayout {
                 String line=raw.substring(scan,e);
                 scan=e+1;
                 if(closes(line,fence)) {
-                    updateCode(raw.substring(first,scan-line.length()-1));
+                    updateCode(raw.substring(first,scan-line.length()-1),true);
                     streamingCode=null; openAt=-1; fence=null;
                     fixed=getChildCount(); frozen=cursor=lineStart=scan;
                     break;
@@ -57,7 +67,7 @@ final class ReplyBody extends LinearLayout {
                 lineStart=scan; cursor=raw.length();
                 String tail=raw.substring(scan);
                 int end=closes(tail,fence)?scan:raw.length();
-                updateCode(raw.substring(first,end));
+                updateCode(raw.substring(first,end),done);
                 if(done) { frozen=cursor; fixed=getChildCount(); streamingCode=null; }
                 previous=done?"":raw;
                 return;
@@ -86,14 +96,14 @@ final class ReplyBody extends LinearLayout {
             stableCells=tableCells;
         }
         // 未写完的代码或表格仍保持相同版式。最后一帧只需收尾。
-        if(frozen<raw.length()) section(raw.substring(frozen));
+        if(frozen<raw.length()) section(raw.substring(frozen),!done);
         if(done) { fixed=getChildCount(); frozen=raw.length(); }
         else tableCells=stableCells;
         previous=done?"":raw;
     }
     private void commit(String raw,int end) {
         if(end<=frozen) return;
-        section(raw.substring(frozen,end));
+        section(raw.substring(frozen,end),false);
         fixed=getChildCount();
         frozen=end;
     }
@@ -120,7 +130,7 @@ final class ReplyBody extends LinearLayout {
         return t;
     }
 
-    private void section(String raw) {
+    private void section(String raw,boolean streaming) {
         String block=raw.replace("\r\n","\n");
         int end=block.length();
         while(end>0 && block.charAt(end-1)=='\n') end--;
@@ -165,15 +175,68 @@ final class ReplyBody extends LinearLayout {
                 u.place(row,words,0,-2,1);
                 addBlock(row,12); continue;
             }
+            if(mathStart(line)) {
+                int next=equation(lines,i);
+                if(next>i) { i=next; continue; }
+                if(streaming && lines.length-i<=13) {
+                    int length=join(lines,i,lines.length).length();
+                    if(length<=404) {
+                        pendingMath=frozen+block.length()-length;
+                        TextView dots=u.centered("· · ·",20,u.MUTE,false);
+                        dots.setContentDescription("正在排版公式");
+                        dots.setBackground(u.shape(u.ICE,16,false));
+                        dots.setMinimumHeight(u.dp(72));
+                        addBlock(dots,12);
+                        return;
+                    }
+                }
+            }
             if(hasTable(lines,i)) {
                 int next=table(lines,i);
                 if(next>i) { i=next; continue; }
             }
             int start=i++;
             while(i<lines.length && !lines[i].startsWith(">") && !TITLE.matcher(lines[i]).matches()
-                    && !RULE.matcher(lines[i]).matches() && !hasTable(lines,i)) i++;
+                    && !RULE.matcher(lines[i]).matches() && !mathStart(lines[i]) && !hasTable(lines,i)) i++;
             addBlock(prose(join(lines,start,i)),10);
         }
+    }
+
+    private static boolean mathStart(String line) {
+        String s=line.trim();
+        return s.startsWith("$$") || s.startsWith("\\[");
+    }
+    private int equation(String[] lines,int start) {
+        String t=lines[start].trim();
+        String closer=t.startsWith("$$")?"$$":"\\]";
+        int end=start;
+        while((end==start && t.length()<4) || !lines[end].trim().endsWith(closer)) {
+            if(++end>=lines.length || end-start>12) return start;
+        }
+        String raw=join(lines,start,end+1).trim();
+        String source=raw.substring(2,raw.length()-2).trim();
+        Formula math=Formula.parse(source,true);
+        if(math==null) {
+            TextView fallback=u.label(raw,15,u.INK,false);
+            fallback.setTextIsSelectable(true); addBlock(fallback,10);
+            return end+1;
+        }
+        LinearLayout row=u.stack(true);
+        row.setBackground(u.shape(u.ICE,16,false));
+        row.setMinimumHeight(u.dp(72)); row.setGravity(Gravity.CENTER_VERTICAL);
+        HorizontalScrollView scroll=pan();
+        scroll.setFillViewport(true);
+        TextView expression=u.label("",19,u.INK,false);
+        android.text.SpannableString span=new android.text.SpannableString(" ");
+        span.setSpan(math,0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        expression.setText(span); expression.setGravity(Gravity.CENTER);
+        expression.setContentDescription(source);
+        u.pad(expression,12,16);
+        scroll.addView(expression);
+        u.place(row,scroll,0,-2,1);
+        u.place(row,u.action("copy","复制公式",()->copy.accept(source)),44,48,0);
+        addBlock(row,12);
+        return end+1;
     }
 
     private static String join(String[] lines,int start,int end) {
@@ -240,10 +303,11 @@ final class ReplyBody extends LinearLayout {
         v.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
         return v;
     }
-    private void updateCode(String source) {
+    private void updateCode(String source,boolean closing) {
         String normalized=source.replace("\r\n","\n");
         streamingCode.setTag(normalized);
-        streamingCode.setText(normalized.endsWith("\n")?normalized.substring(0,normalized.length()-1):normalized);
+        String shown=normalized.endsWith("\n")?normalized.substring(0,normalized.length()-1):normalized;
+        streamingCode.setText(shown.length()<4096 || closing ? CodeColor.style(codeLanguage,shown,u.dark):shown);
     }
     private void code(String lang,String source) {
         LinearLayout panel=u.stack(false);
@@ -253,14 +317,33 @@ final class ReplyBody extends LinearLayout {
         u.place(head,u.single(lang.isEmpty()?"代码":lang,13,u.MUTE),0,-2,1);
         TextView body=u.label("",14,u.INK,false);
         body.setTag(source);
+        HorizontalScrollView pan=pan();
+        pan.setHorizontalFadingEdgeEnabled(true);
+        pan.setFadingEdgeLength(u.dp(12));
+        TextView wrap=u.centered("换行",13,u.MUTE,false);
+        wrap.setContentDescription("代码自动换行");
+        u.tap(wrap,Color.TRANSPARENT,18,()->{
+            boolean on=!wrap.isSelected();
+            wrap.setSelected(on);
+            wrap.setText(on?"横滑":"换行");
+            wrap.setContentDescription(on?"代码横向滚动":"代码自动换行");
+            wrap.setTextColor(on?u.ACCENT:u.MUTE);
+            pan.scrollTo(0,0);
+            body.setMaxWidth(on && pan.getWidth()>0?pan.getWidth():Integer.MAX_VALUE);
+        });
+        pan.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
+            if(wrap.isSelected() && r>l && body.getMaxWidth()!=r-l) body.setMaxWidth(r-l);
+        });
+        u.place(head,wrap,52,44,0);
         u.place(head,u.action("copy","复制代码",()->copy.accept((String)body.getTag())),44,44,0);
         panel.addView(head);
         u.line(panel);
-        HorizontalScrollView pan=pan();
         String text=source.endsWith("\n")?source.substring(0,source.length()-1):source;
-        body.setText(text);
-        if(fence!=null) { openAt=frozen; streamingCode=body; }
+        body.setText(CodeColor.style(lang,text,u.dark));
+        if(fence!=null) { openAt=frozen; streamingCode=body; codeLanguage=lang; }
         body.setTypeface(Typeface.MONOSPACE); body.setTextIsSelectable(true);
+        body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+        body.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
         body.setLineSpacing(u.dp(5),1); u.pad(body,14,13);
         pan.addView(body); panel.addView(pan); addBlock(panel,12);
     }

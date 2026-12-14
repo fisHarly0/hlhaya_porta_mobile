@@ -141,7 +141,8 @@ private struct Reply: Decodable {
                 text += piece
                 guard text.utf8.count <= 256000 else { throw URLError(.dataLengthExceedsMaximum) }
                 let now = ProcessInfo.processInfo.systemUptime
-                if now - last >= 0.07 {
+                let interval = text.utf8.count < 8192 ? 0.032 : 0.064
+                if now - last >= interval {
                     try Task.checkCancellation()
                     await progress(text)
                     last = now

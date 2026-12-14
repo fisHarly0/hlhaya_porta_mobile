@@ -29,7 +29,7 @@ const definitions = [...pbx.matchAll(/^\s*([A-F0-9]{24}) = \{/gm)].map(m => m[1]
 const ids = new Set(definitions)
 assert.equal(definitions.length, ids.size, 'duplicate project object')
 for (const m of pbx.matchAll(/\b[A-F0-9]{24}\b/g)) assert.ok(ids.has(m[0]),m[0])
-for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','RichReply.swift']) {
+for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','RichReply.swift','ReadingStyles.swift']) {
   assert.ok(pbx.includes('path = '+filename+';') && existsSync(file('ios/Porta/' + filename)))
 }
 assert.ok(!read('android/build.ps1').includes('..\\..\\artwork'))
@@ -116,7 +116,35 @@ assert.throws(()=>readerCheck(transcript+'text.length()<=4096',formatted),/loses
 assert.throws(()=>readerCheck(transcript.replace('batch(first,true)','data.length()'),formatted),/unbounded search/)
 assert.throws(()=>readerCheck(transcript,formatted.replaceAll('closes(line,fence)','true')),/unstable stream/)
 assert.ok(markup.includes('StreamingSections') && store.includes('sections.update(partial)'))
-assert.ok(markup.includes('复制代码') && swift.includes('RichReply(source:line.content).equatable()'))
+assert.ok(read('ios/Porta/ReadingStyles.swift').includes('复制代码') && swift.includes('RichReply(source:line.content).equatable()'))
 assert.ok(read(root+'Keyboard.java').includes('WindowInsets.Type.ime()') && swift.includes('typing && following'))
 assert.ok(read(root+'Opening.java').includes('sealed=ms>=790') && iosMark.includes('MarkLayer(time:min(time,790)'))
 console.log('PASS message windows, streamed Markdown, IME and logo handoff')
+
+// 两端的阅读动作应能从无障碍入口找到。检查收尾和手势优先级，设备行为另测。
+const styling = read('ios/Porta/ReadingStyles.swift')
+for (const label of spec.readingActions) {
+  assert.ok(formatted.includes(label) && (styling + markup).includes(label),label)
+}
+assert.ok(markup.includes('case .pendingMath') && swift.includes('source:sections.tail,streaming:true'))
+assert.ok(formatted.includes('Formula.parse(') && formatted.includes('CodeColor.style('))
+const flow = read(root+'ReplyFlow.java')
+const swipe = read(root+'SwipeRoot.java')
+const hint = read(root+'RefreshHint.java')
+function checkReading(view, queue, gestures, rate) {
+  assert.ok(queue.includes('view.postOnAnimation(') && queue.includes('view.removeCallbacks(') &&
+    queue.includes('view.display(text,true)') && view.includes('flow.end(raw)') &&
+    view.includes('flow.end(value)'), 'pending frame after stop')
+  assert.ok(gestures.includes('instanceof HorizontalScrollView') && gestures.includes('instanceof EditText')
+    && gestures.includes('hasSelection()') && gestures.includes('ACTION_CANCEL'), 'drawer steals touch')
+  assert.ok(rate.includes('getAlternativeRefreshRates()') && rate.includes('isPowerSaveMode()') &&
+    rate.includes('preferredRefreshRate=0') && !/preferredDisplayModeId\s*=(?!=)/.test(rate), 'forced refresh mode')
+}
+checkReading(transcript,flow,swipe,hint)
+assert.throws(()=>checkReading(transcript.replace('flow.end(raw)',''),flow,swipe,hint),/pending frame/)
+assert.throws(()=>checkReading(transcript,flow,swipe.replace('instanceof HorizontalScrollView',''),hint),/steals touch/)
+assert.throws(()=>checkReading(transcript,flow,swipe,hint+'lp.preferredDisplayModeId=1'),/forced refresh/)
+assert.match(read('ios/Porta/Info.plist'),/<key>CADisableMinimumFrameDurationOnPhone<\/key>\s*<true\/>/)
+assert.equal(pbx.match(/INFOPLIST_FILE = Porta\/Info\.plist;/g)?.length,2)
+assert.ok(android.includes('refresh.clear()') && read(root+'Opening.java').includes('refresh.clear()'))
+console.log('PASS reading actions, frame cancellation, touch priority and refresh preferences')

@@ -191,7 +191,7 @@ final class Relay {
             text.append(delta.getString("content"));
             if(text.length()>64000) throw new Problem("回复太长，请缩小提问范围。");
             long now=System.nanoTime();
-            if(progress!=null && text.length()>0 && (last==0 || now-last>=64000000L)) {
+            if(progress!=null && text.length()>0 && (last==0 || now-last>=ReplyFlow.interval(text.length()))) {
                 progress.accept(text.toString());
                 last=now;
             }

@@ -24,7 +24,9 @@ final class HistoryDrawer extends FrameLayout {
     private final ScrollView scroll;
     private final View clear,create,backToList;
     private boolean deleted;
-    private float startX,startY;
+    private final LinearLayout panel;
+    private float progress;
+    private android.animation.ValueAnimator animation;
     private final Runnable dismiss;
 
     HistoryDrawer(Ui ui, ChatBook history, int selected, Runnable close, Runnable createChat,
@@ -33,7 +35,7 @@ final class HistoryDrawer extends FrameLayout {
         u=ui; book=history; active=selected; dismiss=close; this.actions=actions;
         setBackgroundColor(0x54080e0d);
         setOnClickListener(v -> dismiss.run());
-        LinearLayout panel = u.stack(false);
+        panel = u.stack(false);
         panel.setBackgroundColor(u.PAPER);
         panel.setClickable(true);
         u.pad(panel,12,5);
@@ -89,22 +91,47 @@ final class HistoryDrawer extends FrameLayout {
             scroll.scrollTo(0,0);
         }));
         setBin(false);
-        if (!Motion.enabled()) return;
-        panel.setTranslationX(-width);
-        panel.animate().translationX(0).setDuration(245)
-                .setInterpolator(new android.view.animation.PathInterpolator(.18f,.82f,.17f,1f)).start();
+        seek(0);
+        settle(true);
     }
 
-    @Override public boolean onInterceptTouchEvent(MotionEvent e) {
-        if(e.getActionMasked()==MotionEvent.ACTION_DOWN) {
-            startX=e.getX(); startY=e.getY();
-        } else if(e.getActionMasked()==MotionEvent.ACTION_MOVE && startX-e.getX()>u.dp(65)
-                && Math.abs(e.getY()-startY)<u.dp(28)) {
-            dismiss.run();
-            return true;
-        }
-        return false;
+    int width() { return panel.getLayoutParams().width; }
+    float progress() { return progress; }
+    void seek(float fraction) {
+        progress=Math.max(0,Math.min(1,fraction));
+        float direction=u.getResources().getConfiguration().getLayoutDirection()==LAYOUT_DIRECTION_RTL?1:-1;
+        panel.setTranslationX(direction*width()*(1-progress));
+        setBackgroundColor(Color.argb(Math.round(84*progress),8,14,13));
     }
+    void grab() {
+        if(animation!=null) {
+            android.animation.ValueAnimator old=animation;
+            animation=null;
+            old.cancel();
+        }
+    }
+    void settle(boolean opened) {
+        grab();
+        float dest=opened?1:0;
+        if(!Motion.enabled() || Math.abs(progress-dest)<.003f) {
+            seek(dest);
+            if(!opened) dismiss.run();
+            return;
+        }
+        animation=android.animation.ValueAnimator.ofFloat(progress,dest);
+        animation.setDuration(105+Math.round(Math.abs(progress-dest)*125));
+        animation.setInterpolator(new android.view.animation.PathInterpolator(.18f,.82f,.17f,1f));
+        animation.addUpdateListener(a->seek((Float)a.getAnimatedValue()));
+        animation.addListener(new android.animation.AnimatorListenerAdapter(){
+            @Override public void onAnimationEnd(android.animation.Animator a) {
+                if(animation!=a) return;
+                animation=null; seek(dest);
+                if(!opened && isAttachedToWindow()) dismiss.run();
+            }
+        });
+        animation.start();
+    }
+    @Override protected void onDetachedFromWindow() { grab(); super.onDetachedFromWindow(); }
     boolean back() {
         if (!deleted) return false;
         setBin(false);

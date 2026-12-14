@@ -110,12 +110,7 @@ public final class MainActivity extends Ui {
     private void newChat() {
         if (!canNavigate()) return;
         openChat(book.size());
-        EditText target = composer;
-        target.requestFocus();
-        target.post(() -> {
-            if (target.isAttachedToWindow() && target.hasFocus())
-                getSystemService(InputMethodManager.class).showSoftInput(target,InputMethodManager.SHOW_IMPLICIT);
-        });
+        focusInput(composer);
     }
     private void trackComposer() {
         if (request != null) return;
@@ -180,9 +175,8 @@ public final class MainActivity extends Ui {
             int index=book.branch(position,question);
             if(index<0) { toast("对话已满，请先清理回收站。"); return; }
             openChat(index);
-            composer.requestFocus();
             composer.setSelection(composer.length());
-            getSystemService(InputMethodManager.class).showSoftInput(composer,InputMethodManager.SHOW_IMPLICIT);
+            focusInput(composer);
         });
     }
     private void quoteReply(String value) {
@@ -192,8 +186,8 @@ public final class MainActivity extends Ui {
             toast("引用太长。可以长按选择部分文字后复制。"); return;
         }
         composer.getText().insert(0,quote);
-        composer.setSelection(composer.length()); composer.requestFocus();
-        getSystemService(InputMethodManager.class).showSoftInput(composer,InputMethodManager.SHOW_IMPLICIT);
+        composer.setSelection(composer.length());
+        focusInput(composer);
     }
     private void closeDrawer() {
         hideKeys();
@@ -209,7 +203,11 @@ public final class MainActivity extends Ui {
     private void render() {
         composer = null;
         drawer = null;
-        root = new FrameLayout(this);
+        root = tab==HOME ? new SwipeRoot(this,()->{
+            if(request!=null) return null;
+            showDrawer();
+            return drawer;
+        }) : new FrameLayout(this);
         screen = stack(false);
         screen.setFocusableInTouchMode(true);
         root.addView(screen);
@@ -489,6 +487,7 @@ public final class MainActivity extends Ui {
     }
     @Override protected void onPause() {
         if (opening != null && opening.isAttachedToWindow()) opening.finish();
+        refresh.clear();
         if(dirty) persist();
         super.onPause();
     }

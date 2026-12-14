@@ -4,6 +4,8 @@ import UIKit
 /// 仅做本地展示，不解析远程图片。复制整条回复仍用原文。
 struct RichReply: View, Equatable {
     let source: String
+    var streaming = false
+    private static let inlineMath = try? NSRegularExpression(pattern:#"(?<![\\$])\$(?![\s$])([^$\n]{1,150}?)(?<!\s)\$(?![$0-9])|\\\(([^\n]{1,150}?)\\\)"#)
 
     private enum Piece {
         case text(String)
@@ -13,6 +15,8 @@ struct RichReply: View, Equatable {
         case rule
         case table([[String]])
         case literal(String)
+        case math(String)
+        case pendingMath
     }
     private static func cells(_ line: String) -> [String] {
         var value = line.trimmingCharacters(in:.whitespaces)
@@ -28,7 +32,7 @@ struct RichReply: View, Equatable {
             return s.count >= 3 && s.allSatisfy { $0 == "-" }
         }
     }
-    private static func parse(_ raw: String) -> [Piece] {
+    private static func parse(_ raw: String, streaming: Bool) -> [Piece] {
         let lines = raw.replacingOccurrences(of:"\r\n",with:"\n").components(separatedBy:"\n")
         var items: [Piece] = []
         var paragraph: [String] = []
@@ -61,6 +65,26 @@ struct RichReply: View, Equatable {
                 items.append(.code(language,lines[start..<i].joined(separator:"\n")))
                 if i < lines.count { i += 1 }
                 continue
+            }
+            if text.hasPrefix("$$") || text.hasPrefix("\\[") {
+                let close = text.hasPrefix("$$") ? "$$" : "\\]"
+                var end = i - 1
+                while end < lines.count && end < i + 12 {
+                    let candidate=lines[end].trimmingCharacters(in:.whitespaces)
+                    if candidate.hasSuffix(close) && (end >= i || candidate.count>=4) { break }
+                    end += 1
+                }
+                if end < lines.count && end < i + 12 {
+                    flush()
+                    let raw=lines[(i-1)...end].joined(separator:"\n").trimmingCharacters(in:.whitespaces)
+                    items.append(.math(raw))
+                    i=end+1
+                    continue
+                } else if streaming, end == lines.count, lines[(i-1)...].joined(separator:"\n").utf16.count <= 404 {
+                    flush()
+                    items.append(.pendingMath)
+                    break
+                }
             }
             if text == "---" || text == "***" || text == "___" {
                 flush(); items.append(.rule); continue
@@ -103,8 +127,20 @@ struct RichReply: View, Equatable {
     private func inline(_ text: String) -> Text {
         // 不把目的地址藏在链接文字中。含图片、链接或标签的原文保持可见。
         if text.contains("](") || text.contains("<") { return Text(verbatim:text) }
+        var displayed=text
+        if !text.contains("`") && (text.contains("$") || text.contains("\\(")) {
+            let ns=text as NSString
+            let matches=Self.inlineMath?.matches(in:text,range:NSRange(location:0,length:ns.length)) ?? []
+            for m in matches.reversed() {
+                let group=m.range(at:1).location == NSNotFound ? 2 : 1
+                if let pretty=MathLine.pretty(ns.substring(with:m.range(at:group))),
+                   let range=Range(m.range,in:displayed) {
+                    displayed.replaceSubrange(range,with:pretty)
+                }
+            }
+        }
         let options = AttributedString.MarkdownParsingOptions(interpretedSyntax:.inlineOnlyPreservingWhitespace)
-        guard var value = try? AttributedString(markdown:text,options:options) else { return Text(verbatim:text) }
+        guard var value = try? AttributedString(markdown:displayed,options:options) else { return Text(verbatim:text) }
         value.link = nil
         return Text(value)
     }
@@ -135,24 +171,19 @@ struct RichReply: View, Equatable {
         case .rule: Divider()
         case .table(let rows): grid(rows)
         case .code(let lang, let s):
-            VStack(spacing:0) {
-                HStack {
-                    Text(verbatim:lang.isEmpty ? "代码" : lang).font(.footnote).lineLimit(1)
-                    Spacer()
-                    Button { UIPasteboard.general.string = s } label: {
-                        Image(systemName:"doc.on.doc").frame(width:44,height:44)
-                    }.accessibilityLabel("复制代码")
-                }.padding(.leading,14).foregroundStyle(.secondary)
-                Divider()
-                ScrollView(.horizontal,showsIndicators:false) {
-                    Text(verbatim:s).font(.system(.subheadline,design:.monospaced))
-                        .lineSpacing(4).fixedSize().padding(14)
-                }
-            }.background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:16))
+            SourceBlock(language:lang,source:s)
+        case .pendingMath:
+            Text("· · ·").font(.title3).foregroundStyle(.secondary)
+                .frame(maxWidth:.infinity,minHeight:72)
+                .background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:16))
+                .accessibilityLabel("正在排版公式")
+        case .math(let raw):
+            if let equation=MathLine(String(raw.dropFirst(2).dropLast(2))) { equation }
+            else { Text(verbatim:raw) }
         }
     }
     var body: some View {
-        let items = Self.parse(source)
+        let items = Self.parse(source,streaming:streaming)
         VStack(alignment:.leading,spacing:12) {
             ForEach(items.indices,id:\.self) { i in part(items[i]) }
         }.textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)

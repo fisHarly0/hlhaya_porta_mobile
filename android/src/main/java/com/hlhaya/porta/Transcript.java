@@ -21,6 +21,7 @@ final class Transcript extends FrameLayout {
     private boolean follow=true, touching;
     private float finger;
     private ReplyBody live;
+    private ReplyFlow flow;
     private LinearLayout wait;
     private JSONArray history;
     private int first, pendingIndex;
@@ -237,6 +238,7 @@ final class Transcript extends FrameLayout {
         wait.addView(thinking);
         page.addView(wait);
         live=new ReplyBody(u,this::copy);
+        flow=new ReplyFlow(live);
         live.setVisibility(GONE);
         page.addView(live);
     }
@@ -257,12 +259,14 @@ final class Transcript extends FrameLayout {
             live.setVisibility(VISIBLE);
             Motion.appear(live,0,u.dp(4),135);
         }
-        live.display(text,false);
+        flow.offer(text);
     }
     boolean interrupted() {
         if(partial.isEmpty() || live==null) return false;
         page.removeView(wait);
         String raw=partial;
+        flow.end(raw);
+        flow=null;
         LinearLayout row=u.stack(true);
         u.place(row,small("copy","复制未完成的回复",()->copy(raw)),44,44,0);
         row.addView(u.label("未完成 · 仅本次显示",13,u.MUTE,false));
@@ -275,11 +279,13 @@ final class Transcript extends FrameLayout {
         partial="";
         page.removeView(wait);
         if(streamed) {
-            live.display(value,true);
+            flow.end(value);
+            flow=null;
             actions(page,value,pendingIndex+1);
             live=null; wait=null;
             return;
         }
+        flow=null;
         page.removeView(live);
         live=null; wait=null;
         View row=answer(page,value,pendingIndex+1);

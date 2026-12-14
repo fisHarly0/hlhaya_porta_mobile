@@ -28,8 +28,75 @@ final class ReaderChecks {
             +"| 时间 | 去哪里 | 停留 |\n|:---|:---|---:|\n| 08:30 | 北门站 | 10 分 |\n| 08:50 | 迪化街 | 40 分 |\n| 09:40 | 大稻埕码头 | 30 分 |\n\n"
             +"> 下雨就留在骑楼下，找一间店喝杯热茶。\n\n"
             +"### 出门前\n- [x] 存好离线地图\n- [ ] 带一把轻便的伞";
+    static final String QUESTION="怎么用 Python 求一元二次方程的根？";
+    static final String ANSWER="### 先看判别式\n对 $ax^2+bx+c=0$，当 $a\\ne 0$ 时，求根公式是\n\n"
+            +"$$\nx_{1,2}=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\n$$\n\n"
+            +"用 `cmath` 也能处理负判别式。\n\n"
+            +"```python\nfrom cmath import sqrt\n\ndef roots(a, b, c):\n    d = sqrt(b*b - 4*a*c)\n    return ((-b+d)/(2*a), (-b-d)/(2*a))\n```\n\n"
+            +"例如 `roots(1, -3, 2)` 的两个根是 **2 和 1**。";
+
+    private void details(Ui u) {
+        String snippet="def square(x):\n    return x**2  # 平方\nname = 'a#b'";
+        CharSequence code=CodeColor.style("python",snippet,u.dark);
+        verify(snippet.contentEquals(code));
+        verify(((Spanned)code).getSpans(0,code.length(),ForegroundColorSpan.class).length>=5);
+        verify(CodeColor.style("unknown",snippet,false)==snippet);
+        String big=new String(new char[33000]).replace('\0','x');
+        verify(CodeColor.style("swift",big,true)==big);
+        verify(CodeColor.style("json","{\"a\":1}",true) instanceof Spanned);
+        verify(CodeColor.style("sql","SELECT * FROM users",false) instanceof Spanned);
+        verify(Formula.parse("\\frac{1}{\\sqrt{2}}",true)!=null);
+        verify(Formula.parse("\\frac{1}{",true)==null);
+        verify(Formula.parse("\\unsupported{a}",true)==null);
+        verify(Formula.parse("{{{{{{{{{{{{{1}}}}}}}}}}}}}",false)==null);
+        verify(Formula.parse("x_i^2 + \\pi",false)!=null);
+        verify(Formula.parse("a^2^3",true)==null);
+        Spanned inline=(Spanned)ReplyText.format(u,"$a^2$ 和 \\(b_i\\)，`$code$`，价格 $5 和 $10");
+        verify(inline.getSpans(0,inline.length(),Formula.class).length==2);
+        String[] copied={""};
+        ReplyBody expression=new ReplyBody(u,s->copied[0]=s);
+        expression.display(ANSWER,true);
+        find(expression,"复制公式").performClick();
+        verify(copied[0].equals("x_{1,2}=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}"));
+        find(expression,"代码自动换行").performClick();
+        verify(find(expression,"代码横向滚动")!=null);
+        find(expression,"代码横向滚动").performClick();
+        verify(find(expression,"代码自动换行")!=null);
+        find(expression,"复制代码").performClick();
+        verify(copied[0].startsWith("from cmath import sqrt") && copied[0].contains("def roots(a, b, c):"));
+        ReplyBody raw=new ReplyBody(u,s->{});
+        raw.display("$$\\unknown{b}$$",true);
+        verify(find(raw,"$$\\unknown{b}$$")!=null && find(raw,"复制公式")==null);
+        ReplyBody partial=new ReplyBody(u,s->{});
+        String start="先看分式\n\n$$\n\\frac{";
+        partial.display(start,false);
+        View waiting=find(partial,"正在排版公式");
+        verify(waiting!=null && find(partial,"复制公式")==null);
+        partial.display(start+"1}{2",false);
+        verify(waiting==find(partial,"正在排版公式"));
+        partial.display(start+"1}{2}\n$$",false);
+        verify(find(partial,"复制公式")!=null && find(partial,"正在排版公式")==null);
+        ReplyBody stopped=new ReplyBody(u,s->{});
+        stopped.display("$$\\frac{",false);
+        stopped.display("$$\\frac{",true);
+        verify(find(stopped,"$$\\frac{")!=null && find(stopped,"正在排版公式")==null);
+        verify(SwipeRoot.horizontal(42,10,6) && !SwipeRoot.horizontal(10,42,6));
+        verify(!SwipeRoot.commit(.07f,22) && SwipeRoot.commit(.4f,0) && SwipeRoot.commit(.15f,700));
+        verify(RefreshHint.choose(60,new float[]{60,90,120})==120);
+        verify(RefreshHint.choose(60,new float[]{90})==90);
+        verify(RefreshHint.choose(60,new float[]{})==0);
+        verify(RefreshHint.choose(120,new float[]{60,90})==0);
+        verify(ReplyFlow.interval(30)<ReplyFlow.interval(20000));
+        android.icu.text.BreakIterator it=android.icu.text.BreakIterator.getCharacterInstance();
+        String cluster="一起去看看路边的🌏👨‍👩‍👧‍👦和春天的樱花";
+        int end=ReplyFlow.next(cluster,1,it);
+        verify(end>1 && end<cluster.length() && it.isBoundary(end));
+        String literal="这里是代码 `print('hello')`";
+        verify(ReplyFlow.next(literal,1,it)==literal.length());
+    }
+
     static JSONObject sample(int theme) throws Exception {
-        JSONObject data=new JSONObject().put("theme",theme).put("intro",false).put("model","Porta");
+        JSONObject data=new JSONObject().put("theme",theme>2?theme-2:theme).put("intro",false).put("model","Porta");
         ChatBook book=new ChatBook(data);
         book.complete(0,"在台北，怎么安排一个慢节奏的早晨？",TOUR);
         book.rename(0,"河边的慢早晨");
@@ -37,10 +104,16 @@ final class ReaderChecks {
                 +"```python\nstops = ['09:40 码头', '08:30 北门']\n\nfor stop in sorted(stops):\n    print(stop)\n```\n\n**运行结果**\n\n1. 08:30 北门\n2. 09:40 码头");
         for(int i=1;i<=40;i++) book.complete(2,"第 "+i+" 天的记录","### 城市散步 · "+i+"\n\n街角有一家新开的书店。翻到一页旧地图，发现昨天经过的那栋楼曾是一座剧场。\n\n> 明天去看看河对岸。");
         book.rename(2,"四十天的散步日记");
+        if(theme>2) {
+            book.complete(3,QUESTION,ANSWER);
+            book.rename(3,"Python 与求根公式");
+            data.put("active",3);
+        }
         return data;
     }
     int run(Ui u) {
         try {
+            details(u);
             String[] copied={""};
             ReplyBody body=new ReplyBody(u,s->copied[0]=s);
             String lead="## 开始\n\n";

@@ -6,7 +6,7 @@
 
 | 目录 | 内容 | 验证范围 |
 | --- | --- | --- |
-| [android](android/README.md) | 原生 Java，Android 8.0 起 | 0.3.1 调试包，Android 14 隔离模拟器 |
+| [android](android/README.md) | 原生 Java，Android 8.0 起 | 0.3.2 调试包，Android 14 隔离模拟器 |
 | [ios](ios/README.md) | SwiftUI，iOS 17 起 | 开发中，未用 Xcode 编译及上机 |
 | [shared](shared/presentation.json) | 开场、主题、历史与对话入口 | `node scripts/check-mobile.mjs` |
 | [artwork](artwork) | 项目自有图标与矢量参考 | 随移动端维护 |
@@ -17,7 +17,7 @@
 
 左上角为本机历史，右上角新建。对话可以搜索、置顶、重命名、移入回收站和恢复。首次使用由用户提供 HTTPS 模型服务。支持流式回复、长文阅读、引用和从历史问题新开分支。应用不会自动重试计费请求。手机与电脑各自保存数据，没有默认云同步。Android 额外提供模型列表、余额查询、文本文件插入、Markdown 导出和手动电脑配对。
 
-长对话支持分批浏览，生成时仅更新末段。两端均实现常见 Markdown 段落、表格、引用与代码块。同步范围与设备实测情况见各平台说明。
+长对话支持分批浏览，生成时仅更新末段。可阅读常见 Markdown 段落、表格、引用和数学公式。代码块支持基础语法高亮，可在原缩进横滑和自动换行间切换。Android 可在正文上右滑打开历史。同步范围与设备实测情况见各平台说明。
 
 ## 本地验证
 

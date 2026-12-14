@@ -21,6 +21,7 @@ public final class SmokeTest extends Instrumentation {
     private int checks;
     private boolean preview;
     private int reading;
+    private static volatile boolean playback;
     private static volatile String body;
     private static volatile int posts;
 
@@ -47,7 +48,7 @@ public final class SmokeTest extends Instrumentation {
             return 200;
         }
         @Override public String getContentType() {
-            return url.getPath().equals("/v1/chat/completions") && body.contains("second") ?
+            return url.getPath().equals("/v1/chat/completions") && (playback || body.contains("second")) ?
                     "text/event-stream; charset=utf-8" : "application/json";
         }
         @Override public InputStream getInputStream() throws IOException {
@@ -58,6 +59,7 @@ public final class SmokeTest extends Instrumentation {
                 case "/v1/chat/completions": data = "{\"choices\":[{\"message\":{\"content\":\"received\"}}]}"; break;
                 default: throw new IOException();
             }
+            if(playback && url.getPath().endsWith("/completions")) return replayStream();
             if(url.getPath().endsWith("/completions") && body.contains("stop-case")) {
                 return new ByteArrayInputStream(delta("partial text").getBytes("UTF-8")) {
                     @Override public int read(byte[] b,int off,int len) {
@@ -75,6 +77,34 @@ public final class SmokeTest extends Instrumentation {
                 data=delta("stream ")+delta("received")+"data: [DONE]\n\n";
             return new ByteArrayInputStream(data.getBytes("UTF-8"));
         }
+    }
+
+    private static InputStream replayStream() {
+        return new InputStream() {
+            int cursor;
+            byte[] frame;
+            int offset;
+            @Override public int read() throws IOException {
+                byte[] buf=new byte[1];
+                return read(buf,0,1)<0?-1:buf[0]&255;
+            }
+            @Override public int read(byte[] b,int off,int len) throws IOException {
+                String text=ReaderChecks.ANSWER;
+                if(frame==null || offset==frame.length) {
+                    if(cursor>text.length()) return -1;
+                    try { Thread.sleep(84); } catch(InterruptedException ignored){return -1;}
+                    int end=Math.min(cursor+5,text.length());
+                    boolean finished=cursor==text.length();
+                    frame=(finished?"data: [DONE]\n\n":delta(text.substring(cursor,end))).getBytes("UTF-8");
+                    cursor=finished?end+1:end;
+                    offset=0;
+                }
+                int amount=Math.min(len,frame.length-offset);
+                System.arraycopy(frame,offset,b,off,amount);
+                offset+=amount;
+                return amount;
+            }
+        };
     }
 
     private static String delta(String piece) {
@@ -252,6 +282,22 @@ public final class SmokeTest extends Instrumentation {
             step = "start";
             Vault vault = new Vault(getTargetContext());
             vault.clear();
+            if(reading==5) {
+                playback=true;
+                JSONObject state=ReaderChecks.sample(1).put("key","fixture-only").put("base","https://porta.invalid/v1")
+                        .put("active",3).put("compose",ReaderChecks.QUESTION);
+                vault.save(state);
+                MainActivity demo=launch();
+                visible(demo,"发送"); Thread.sleep(1800);
+                ui(()->click(demo,"发送"));
+                visible(demo,"复制公式"); visible(demo,"复制代码"); visible(demo,"发送");
+                JSONObject saved=vault.load();
+                check(posts==1 && new ChatBook(saved).body(3,1).equals(ReaderChecks.ANSWER));
+                Thread.sleep(2500);
+                result.putString("result","PLAYBACK PASS");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if(reading>0) {
                 vault.save(ReaderChecks.sample(reading));
                 result.putString("result","READER");

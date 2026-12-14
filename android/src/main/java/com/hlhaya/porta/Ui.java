@@ -11,6 +11,15 @@ import android.view.*;
 import android.widget.*;
 
 class Ui extends Activity {
+    final RefreshHint refresh=new RefreshHint(this);
+    void focusInput(EditText target) {
+        target.requestFocus();
+        target.post(()->{
+            if(target.isAttachedToWindow() && target.hasFocus())
+                getSystemService(android.view.inputmethod.InputMethodManager.class)
+                        .showSoftInput(target,android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+        });
+    }
     int PAPER, INK, MUTE, ICE, SURFACE, LINE, RED, ACCENT, ON_ACCENT, BUBBLE;
     boolean dark;
     boolean entrance;
