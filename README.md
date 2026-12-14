@@ -1,5 +1,7 @@
 # Porta Mobile
 
+[贡献与验收](CONTRIBUTING.md) · [工程标准](docs/standards.md) · [界面交接](docs/frontend-handoff.md)
+
 以独立对话为主的 Android 与 iOS 客户端，使用同一套配色和交互约定。桌面应用、Web 和本地服务位于独立的 `hlhaya_porta` 仓。手机聊天不依赖桌面进程，也不需要访问桌面源码才能构建。
 
 当前阶段为本地测试，尚未公开发布。移动端代码采用 [MIT](LICENSE)。品牌说明及参考实现见 [来源与许可](THIRD_PARTY_NOTICES.md)，数据处理、导出和反馈注意事项见 [安全说明](SECURITY.md)。

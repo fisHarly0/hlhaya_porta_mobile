@@ -1,0 +1,578 @@
+{
+  "version": 1,
+  "created_at": "2026-12-14T07:41:38Z",
+  "updated_at": "2026-12-14T07:47:30Z",
+  "files": {
+    ".gitattributes": {
+      "role": "index",
+      "sha256": "93699a1108fd9da226b06f84ee12e317f4ea4d2f18a8fd05260443fd1bf2faef",
+      "size": 45,
+      "normalized_sha256": "93699a1108fd9da226b06f84ee12e317f4ea4d2f18a8fd05260443fd1bf2faef"
+    },
+    ".github/ISSUE_TEMPLATE/bug.yml": {
+      "role": "index",
+      "sha256": "455b8b7a286637039ab5171a6628dd1db9db9a351663b3f7000b010272528a34",
+      "size": 1257,
+      "normalized_sha256": "455b8b7a286637039ab5171a6628dd1db9db9a351663b3f7000b010272528a34"
+    },
+    ".github/ISSUE_TEMPLATE/experience.yml": {
+      "role": "index",
+      "sha256": "414c5f3bcb6e62c75fac2562a0694fee7bb7792a8c0cf3681053c61fc9c47c0a",
+      "size": 1366,
+      "normalized_sha256": "414c5f3bcb6e62c75fac2562a0694fee7bb7792a8c0cf3681053c61fc9c47c0a"
+    },
+    ".github/ISSUE_TEMPLATE/feature.yml": {
+      "role": "index",
+      "sha256": "1235ee2a4b7a6c8548351dff40f9946b9a066110e4567f2e75476fc7678f9e34",
+      "size": 1215,
+      "normalized_sha256": "1235ee2a4b7a6c8548351dff40f9946b9a066110e4567f2e75476fc7678f9e34"
+    },
+    ".github/PULL_REQUEST_TEMPLATE.md": {
+      "role": "index",
+      "sha256": "6dff93b96d784be6e786b05f013a3e76f0aa9da9da853e9a750b6cf167643b16",
+      "size": 746,
+      "normalized_sha256": "6dff93b96d784be6e786b05f013a3e76f0aa9da9da853e9a750b6cf167643b16"
+    },
+    ".github/workflows/acceptance.yml": {
+      "role": "index",
+      "sha256": "b275f3829969439237f2b83a9b4bc4bfbd23d6a24bae590549eb26f3536f39a9",
+      "size": 851,
+      "normalized_sha256": "b275f3829969439237f2b83a9b4bc4bfbd23d6a24bae590549eb26f3536f39a9"
+    },
+    ".gitignore": {
+      "role": "index",
+      "sha256": "5f37c6e80b319735fa74ceeaa668436ec225984030c4826d1d541dbf60255b9a",
+      "size": 198,
+      "normalized_sha256": "5f37c6e80b319735fa74ceeaa668436ec225984030c4826d1d541dbf60255b9a"
+    },
+    "AGENTS.md": {
+      "role": "index",
+      "sha256": "9396442b9257975ce4037e3c0b486a03705e8281225ba642e55043da7d185b9a",
+      "size": 16422,
+      "normalized_sha256": "9396442b9257975ce4037e3c0b486a03705e8281225ba642e55043da7d185b9a"
+    },
+    "CONTRIBUTING.md": {
+      "role": "index",
+      "sha256": "42145dcd271355f6828f99e9036bafcc61346297ffbb6aea9272d1a729e21d79",
+      "size": 5587,
+      "normalized_sha256": "42145dcd271355f6828f99e9036bafcc61346297ffbb6aea9272d1a729e21d79"
+    },
+    "LICENSE": {
+      "role": "index",
+      "sha256": "533c628257294d5ca54d14ee45a553b3e51d9bfcb10cd474ccc4229b74ec5a1a",
+      "size": 1069,
+      "normalized_sha256": "533c628257294d5ca54d14ee45a553b3e51d9bfcb10cd474ccc4229b74ec5a1a"
+    },
+    "README.md": {
+      "role": "index",
+      "sha256": "1f6846ba6c4dec5eb71bb1d564b0d0d2d380844e2d7ee18724949cf43c2d7ecd",
+      "size": 2961,
+      "normalized_sha256": "1f6846ba6c4dec5eb71bb1d564b0d0d2d380844e2d7ee18724949cf43c2d7ecd"
+    },
+    "SECURITY.md": {
+      "role": "index",
+      "sha256": "ee1d67cb6c4c1748a17cb79cb4ecfb7cc97c56f59adca18d462a00072c15ae60",
+      "size": 2449,
+      "normalized_sha256": "ee1d67cb6c4c1748a17cb79cb4ecfb7cc97c56f59adca18d462a00072c15ae60"
+    },
+    "THIRD_PARTY_NOTICES.md": {
+      "role": "index",
+      "sha256": "1f47df0466b036238a942028f6671b038ff697c3f69ad21d00de90680f7ef287",
+      "size": 1433,
+      "normalized_sha256": "1f47df0466b036238a942028f6671b038ff697c3f69ad21d00de90680f7ef287"
+    },
+    "android/README.md": {
+      "role": "index",
+      "sha256": "2bc1af06d950d87fe2ab45bdac3b5ed122e261b6d7218c351835c7dfaf0a1bf7",
+      "size": 12724,
+      "normalized_sha256": "2bc1af06d950d87fe2ab45bdac3b5ed122e261b6d7218c351835c7dfaf0a1bf7"
+    },
+    "android/build.ps1": {
+      "role": "index",
+      "sha256": "626da9443b3206d34387a25b6d09da501c95fcea966306fe18f04ad8a8ff06fe",
+      "size": 3863,
+      "normalized_sha256": "626da9443b3206d34387a25b6d09da501c95fcea966306fe18f04ad8a8ff06fe"
+    },
+    "android/measure.ps1": {
+      "role": "index",
+      "sha256": "911ae8ea2ee321f24a9966ef111ddd4a986ad36e3c985190f8ffd411fc73af59",
+      "size": 1857,
+      "normalized_sha256": "911ae8ea2ee321f24a9966ef111ddd4a986ad36e3c985190f8ffd411fc73af59"
+    },
+    "android/src/main/AndroidManifest.xml": {
+      "role": "index",
+      "sha256": "07db447232f89f592349838187e2b01104b453299196f8e24b161854c870dcad",
+      "size": 910,
+      "normalized_sha256": "07db447232f89f592349838187e2b01104b453299196f8e24b161854c870dcad"
+    },
+    "android/src/main/java/com/hlhaya/porta/ActionSheet.java": {
+      "role": "index",
+      "sha256": "45399b82ed21cdc97ede0d79ccf2626da9ef5e2769bccbd43ccbaf9594bedac9",
+      "size": 2062,
+      "normalized_sha256": "45399b82ed21cdc97ede0d79ccf2626da9ef5e2769bccbd43ccbaf9594bedac9"
+    },
+    "android/src/main/java/com/hlhaya/porta/ChatBook.java": {
+      "role": "index",
+      "sha256": "d958d7a89d45fe6fde81d1e7c37760ec7771e1d426220fc78a491f095d2a090f",
+      "size": 6526,
+      "normalized_sha256": "d958d7a89d45fe6fde81d1e7c37760ec7771e1d426220fc78a491f095d2a090f"
+    },
+    "android/src/main/java/com/hlhaya/porta/ChatFiles.java": {
+      "role": "index",
+      "sha256": "6b225ed85191437bf8bb63bec7661985d185ac2b168e05a1b3ac760a5f819811",
+      "size": 4762,
+      "normalized_sha256": "6b225ed85191437bf8bb63bec7661985d185ac2b168e05a1b3ac760a5f819811"
+    },
+    "android/src/main/java/com/hlhaya/porta/ChatPage.java": {
+      "role": "index",
+      "sha256": "2b3bb8817b82274482533e7a3ecb205521a4cbfe733b4066a0192fde756ca233",
+      "size": 8448,
+      "normalized_sha256": "2b3bb8817b82274482533e7a3ecb205521a4cbfe733b4066a0192fde756ca233"
+    },
+    "android/src/main/java/com/hlhaya/porta/CodeColor.java": {
+      "role": "index",
+      "sha256": "a1839da0560c4a0c86b31e72da3e96e71a83a4bab661098ad8ee816ea4c38fa7",
+      "size": 4505,
+      "normalized_sha256": "a1839da0560c4a0c86b31e72da3e96e71a83a4bab661098ad8ee816ea4c38fa7"
+    },
+    "android/src/main/java/com/hlhaya/porta/Companion.java": {
+      "role": "index",
+      "sha256": "e587061687f28f3d2854da75f25ec21f4f0038ee8d45acd281b6b159615dfd84",
+      "size": 4894,
+      "normalized_sha256": "e587061687f28f3d2854da75f25ec21f4f0038ee8d45acd281b6b159615dfd84"
+    },
+    "android/src/main/java/com/hlhaya/porta/Formula.java": {
+      "role": "index",
+      "sha256": "c67faf7ad68069269eaf5b2a8f9526b2ae1d0ad14cc7946d81c9c505672b834d",
+      "size": 7772,
+      "normalized_sha256": "c67faf7ad68069269eaf5b2a8f9526b2ae1d0ad14cc7946d81c9c505672b834d"
+    },
+    "android/src/main/java/com/hlhaya/porta/Glyph.java": {
+      "role": "index",
+      "sha256": "9360cd655ce5ef1574a655ace4fabe4a5edf98efd27b626712382b3e01b2fa2b",
+      "size": 6099,
+      "normalized_sha256": "9360cd655ce5ef1574a655ace4fabe4a5edf98efd27b626712382b3e01b2fa2b"
+    },
+    "android/src/main/java/com/hlhaya/porta/HistoryDrawer.java": {
+      "role": "index",
+      "sha256": "b35cf3ef45827197066dbc72b8769e7c71386b2076d64de1dba3fcb0e772638f",
+      "size": 10133,
+      "normalized_sha256": "b35cf3ef45827197066dbc72b8769e7c71386b2076d64de1dba3fcb0e772638f"
+    },
+    "android/src/main/java/com/hlhaya/porta/Keyboard.java": {
+      "role": "index",
+      "sha256": "bbc78841ea0c73ed8ebf7e39910f4b044b5d5ddcc04e114e0dc9fc419735d7bc",
+      "size": 2057,
+      "normalized_sha256": "bbc78841ea0c73ed8ebf7e39910f4b044b5d5ddcc04e114e0dc9fc419735d7bc"
+    },
+    "android/src/main/java/com/hlhaya/porta/MainActivity.java": {
+      "role": "index",
+      "sha256": "5da6a030e1d4d2ab88ae8c090ecf4c17fc688ce044199deecebb61254099551a",
+      "size": 27498,
+      "normalized_sha256": "5da6a030e1d4d2ab88ae8c090ecf4c17fc688ce044199deecebb61254099551a"
+    },
+    "android/src/main/java/com/hlhaya/porta/Motion.java": {
+      "role": "index",
+      "sha256": "ab488b0d9cbac1d5ec7544f3ba706c925c429c0777e5fad04af721e0b0ce014d",
+      "size": 1279,
+      "normalized_sha256": "ab488b0d9cbac1d5ec7544f3ba706c925c429c0777e5fad04af721e0b0ce014d"
+    },
+    "android/src/main/java/com/hlhaya/porta/Opening.java": {
+      "role": "index",
+      "sha256": "89530ce3baf8c8d1d5fd8bf174acee62b21414309364e8295f7b8bff542046b3",
+      "size": 7854,
+      "normalized_sha256": "89530ce3baf8c8d1d5fd8bf174acee62b21414309364e8295f7b8bff542046b3"
+    },
+    "android/src/main/java/com/hlhaya/porta/PersonalPage.java": {
+      "role": "index",
+      "sha256": "e92da705680a0a4cf1e7ea02bc869d71261f1cf6c736b0689caa096259c620a7",
+      "size": 8343,
+      "normalized_sha256": "e92da705680a0a4cf1e7ea02bc869d71261f1cf6c736b0689caa096259c620a7"
+    },
+    "android/src/main/java/com/hlhaya/porta/PortaMark.java": {
+      "role": "index",
+      "sha256": "e310620b3e50a233fb1508ebc39309e3a109fdd8783afe1aaa5dac57b4444a77",
+      "size": 5266,
+      "normalized_sha256": "e310620b3e50a233fb1508ebc39309e3a109fdd8783afe1aaa5dac57b4444a77"
+    },
+    "android/src/main/java/com/hlhaya/porta/RefreshHint.java": {
+      "role": "index",
+      "sha256": "066ebd96c8590408c8ca20bfe0dafffbc9fadfa05fd4ab721f4ac620a5cdb06e",
+      "size": 1695,
+      "normalized_sha256": "066ebd96c8590408c8ca20bfe0dafffbc9fadfa05fd4ab721f4ac620a5cdb06e"
+    },
+    "android/src/main/java/com/hlhaya/porta/Relay.java": {
+      "role": "index",
+      "sha256": "c81c85cf3a453c836f93908d6670526ad6b9abf2b909638bb312582f721461c9",
+      "size": 11279,
+      "normalized_sha256": "c81c85cf3a453c836f93908d6670526ad6b9abf2b909638bb312582f721461c9"
+    },
+    "android/src/main/java/com/hlhaya/porta/ReplyBody.java": {
+      "role": "index",
+      "sha256": "e827894ebb7ed4e3d84f685345b5ac5cac2711d6e4329866e8e61700b09d5729",
+      "size": 17731,
+      "normalized_sha256": "e827894ebb7ed4e3d84f685345b5ac5cac2711d6e4329866e8e61700b09d5729"
+    },
+    "android/src/main/java/com/hlhaya/porta/ReplyFlow.java": {
+      "role": "index",
+      "sha256": "b32eaa83904cf65743dc0b1f0806fa00166c9cb2e1207c2ac0f6dc466760d59a",
+      "size": 2479,
+      "normalized_sha256": "b32eaa83904cf65743dc0b1f0806fa00166c9cb2e1207c2ac0f6dc466760d59a"
+    },
+    "android/src/main/java/com/hlhaya/porta/ReplyText.java": {
+      "role": "index",
+      "sha256": "fccb727cc5bb31780feb07577cc69adfd5bd7780fd9d7048a6407142baca68be",
+      "size": 5963,
+      "normalized_sha256": "fccb727cc5bb31780feb07577cc69adfd5bd7780fd9d7048a6407142baca68be"
+    },
+    "android/src/main/java/com/hlhaya/porta/ScrollFollow.java": {
+      "role": "index",
+      "sha256": "7c2bf8816801ac16407dda584e5ab1a1cc38138a6f311c5ee6295131f301e7d7",
+      "size": 1857,
+      "normalized_sha256": "7c2bf8816801ac16407dda584e5ab1a1cc38138a6f311c5ee6295131f301e7d7"
+    },
+    "android/src/main/java/com/hlhaya/porta/Spaces.java": {
+      "role": "index",
+      "sha256": "f8525880f3b4d54dbb2acefb327693d38e2e40baa2aeb1317fd72290e3c08cf1",
+      "size": 4742,
+      "normalized_sha256": "f8525880f3b4d54dbb2acefb327693d38e2e40baa2aeb1317fd72290e3c08cf1"
+    },
+    "android/src/main/java/com/hlhaya/porta/SwipeRoot.java": {
+      "role": "index",
+      "sha256": "bc261133042be196757828f09fea68b5292127d0428b6d157ec9a8a666686f4d",
+      "size": 4916,
+      "normalized_sha256": "bc261133042be196757828f09fea68b5292127d0428b6d157ec9a8a666686f4d"
+    },
+    "android/src/main/java/com/hlhaya/porta/Thought.java": {
+      "role": "index",
+      "sha256": "fbf6c10cabe5ab1a90bcb761397e83d8895cdbd8f1ab87c8c7839e108f50fd28",
+      "size": 2596,
+      "normalized_sha256": "fbf6c10cabe5ab1a90bcb761397e83d8895cdbd8f1ab87c8c7839e108f50fd28"
+    },
+    "android/src/main/java/com/hlhaya/porta/ThoughtPanel.java": {
+      "role": "index",
+      "sha256": "370fb88ed64c09c44d21a30f0bc377d39d2db1e6021edd67f62db2b1b7f3ada4",
+      "size": 6516,
+      "normalized_sha256": "370fb88ed64c09c44d21a30f0bc377d39d2db1e6021edd67f62db2b1b7f3ada4"
+    },
+    "android/src/main/java/com/hlhaya/porta/Transcript.java": {
+      "role": "index",
+      "sha256": "857cc3e18a5caeb3860884f007f6cca2ba33a7ab1391982828187c7bff8e1a01",
+      "size": 14748,
+      "normalized_sha256": "857cc3e18a5caeb3860884f007f6cca2ba33a7ab1391982828187c7bff8e1a01"
+    },
+    "android/src/main/java/com/hlhaya/porta/Ui.java": {
+      "role": "index",
+      "sha256": "6f814c1b8e4941e2f916d68528cb0188fd41c108ca0f80e9f25adb14170d01be",
+      "size": 7999,
+      "normalized_sha256": "6f814c1b8e4941e2f916d68528cb0188fd41c108ca0f80e9f25adb14170d01be"
+    },
+    "android/src/main/java/com/hlhaya/porta/Vault.java": {
+      "role": "index",
+      "sha256": "3c97f55d5ddaff67e829637fa87b289c27e0339a1ea6f292b8568e60c7f6fce7",
+      "size": 3907,
+      "normalized_sha256": "3c97f55d5ddaff67e829637fa87b289c27e0339a1ea6f292b8568e60c7f6fce7"
+    },
+    "android/src/main/res/animator/launch_breathe.xml": {
+      "role": "index",
+      "sha256": "712fceda48f52d9184a2cda34ecf7191418453ae6ba730aefbb254328595d347",
+      "size": 654,
+      "normalized_sha256": "712fceda48f52d9184a2cda34ecf7191418453ae6ba730aefbb254328595d347"
+    },
+    "android/src/main/res/drawable/launch_pulse.xml": {
+      "role": "index",
+      "sha256": "a51f556ca1faabfc24bd28aaf119cad4151eb6cb27276389f50de4a6fa1574eb",
+      "size": 221,
+      "normalized_sha256": "a51f556ca1faabfc24bd28aaf119cad4151eb6cb27276389f50de4a6fa1574eb"
+    },
+    "android/src/main/res/drawable/launch_seed.xml": {
+      "role": "index",
+      "sha256": "1a2fb369d32ebc2e08563880f8b4b8b61a6b9b8a0ed58b97f99849dded2ec1ef",
+      "size": 393,
+      "normalized_sha256": "1a2fb369d32ebc2e08563880f8b4b8b61a6b9b8a0ed58b97f99849dded2ec1ef"
+    },
+    "android/src/main/res/drawable/launch_window.xml": {
+      "role": "index",
+      "sha256": "ee960d81a985828cd1aa11ccb3b82c98c558736d8cbc822ab9a66133090b5295",
+      "size": 304,
+      "normalized_sha256": "ee960d81a985828cd1aa11ccb3b82c98c558736d8cbc822ab9a66133090b5295"
+    },
+    "android/src/main/res/values-night/style.xml": {
+      "role": "index",
+      "sha256": "05ff557bb738c5db3b1b9ccb7683470887b6d491fad8f5a7f4f624768cc43801",
+      "size": 600,
+      "normalized_sha256": "05ff557bb738c5db3b1b9ccb7683470887b6d491fad8f5a7f4f624768cc43801"
+    },
+    "android/src/main/res/values-v31/launch.xml": {
+      "role": "index",
+      "sha256": "072479369c1829fefffa3cc4a137acb97483d0bea52c37a1dbf441dbdf404307",
+      "size": 333,
+      "normalized_sha256": "072479369c1829fefffa3cc4a137acb97483d0bea52c37a1dbf441dbdf404307"
+    },
+    "android/src/main/res/values/style.xml": {
+      "role": "index",
+      "sha256": "ed92098675282abc4d82fd3b20f71f71bb7f929f4228c633312e073699078b2c",
+      "size": 657,
+      "normalized_sha256": "ed92098675282abc4d82fd3b20f71f71bb7f929f4228c633312e073699078b2c"
+    },
+    "android/src/test/FrameProbe.java": {
+      "role": "index",
+      "sha256": "2813a9af3eebd5cf130d7df366911aa72369913bb67f1309715f7879f4a0801f",
+      "size": 6153,
+      "normalized_sha256": "2813a9af3eebd5cf130d7df366911aa72369913bb67f1309715f7879f4a0801f"
+    },
+    "android/src/test/ReaderChecks.java": {
+      "role": "index",
+      "sha256": "289169e721535a43334cf9e6d55cf4474f211836a5e8cda4bef6518a2c7f98e7",
+      "size": 13484,
+      "normalized_sha256": "289169e721535a43334cf9e6d55cf4474f211836a5e8cda4bef6518a2c7f98e7"
+    },
+    "android/src/test/ScrollChecks.java": {
+      "role": "index",
+      "sha256": "e9e28820b77f7ed3df07aea30eef594b6e44bb3ea88138b766f1d847e31e6bbc",
+      "size": 4409,
+      "normalized_sha256": "e9e28820b77f7ed3df07aea30eef594b6e44bb3ea88138b766f1d847e31e6bbc"
+    },
+    "android/src/test/SmokeTest.java": {
+      "role": "index",
+      "sha256": "21e6b9fa238ac650a2ff1ace3443e67b4edaf04981789c4a426448589ec41517",
+      "size": 32532,
+      "normalized_sha256": "21e6b9fa238ac650a2ff1ace3443e67b4edaf04981789c4a426448589ec41517"
+    },
+    "android/src/test/ThoughtChecks.java": {
+      "role": "index",
+      "sha256": "1fb2ddf43c0a509c435a0dea3aa91f76f46599809c99a75d935adc3b5dd7152f",
+      "size": 4867,
+      "normalized_sha256": "1fb2ddf43c0a509c435a0dea3aa91f76f46599809c99a75d935adc3b5dd7152f"
+    },
+    "android/tools/DebugSigner.java": {
+      "role": "index",
+      "sha256": "449cb41ad2b38b54a63fd54e6507958b4acc4493ab87895ce868e244a5e142c7",
+      "size": 1664,
+      "normalized_sha256": "449cb41ad2b38b54a63fd54e6507958b4acc4493ab87895ce868e244a5e142c7"
+    },
+    "aoci.code.txt": {
+      "role": "index",
+      "sha256": "f07ba8ea44058735dbfb599e82b4268c16d5ab7349127e8762ff5392d3ddd206",
+      "size": 18800,
+      "normalized_sha256": "f07ba8ea44058735dbfb599e82b4268c16d5ab7349127e8762ff5392d3ddd206"
+    },
+    "aoci.meta.txt": {
+      "role": "index",
+      "sha256": "5ccd06dd2198435423141174e4f3eaed7e7645644070e0b5cc2e20dbc889172a",
+      "size": 2187,
+      "normalized_sha256": "5ccd06dd2198435423141174e4f3eaed7e7645644070e0b5cc2e20dbc889172a"
+    },
+    "aoci.txt": {
+      "role": "index",
+      "sha256": "72cc25c79a50e7c4240798fbd483acd6e4c00d085dd5253a5afab697fbae94ca",
+      "size": 308,
+      "normalized_sha256": "72cc25c79a50e7c4240798fbd483acd6e4c00d085dd5253a5afab697fbae94ca"
+    },
+    "artwork/06-p01.svg": {
+      "role": "observe",
+      "sha256": "19a256aca5e65ce937dbad9551973207531f49b65ffb7a1f6ccc5784b5dec3a1",
+      "size": 1301,
+      "normalized_sha256": "19a256aca5e65ce937dbad9551973207531f49b65ffb7a1f6ccc5784b5dec3a1"
+    },
+    "artwork/porta-06-p01.png": {
+      "role": "index",
+      "sha256": "506c8a790a55c2afa7118275b8c3f9dabc89c68a355ebdf90b0ba16548e43296",
+      "size": 42089
+    },
+    "docs/account.md": {
+      "role": "index",
+      "sha256": "f8789b946c9cf4fcdefcd7508d41967a4c6036a4beeacbb62010b3480f822455",
+      "size": 7815,
+      "normalized_sha256": "f8789b946c9cf4fcdefcd7508d41967a4c6036a4beeacbb62010b3480f822455"
+    },
+    "docs/frontend-handoff.md": {
+      "role": "index",
+      "sha256": "caefb0efe9d938e6b48efff079baf1fa89047fb76c4ca5cf31df67599cc12abd",
+      "size": 3256,
+      "normalized_sha256": "caefb0efe9d938e6b48efff079baf1fa89047fb76c4ca5cf31df67599cc12abd"
+    },
+    "docs/round-030.md": {
+      "role": "index",
+      "sha256": "14f2926e3a6e58304e66b384fdb9d5c4bab1b258efcbfa90cb647bdf848fc52b",
+      "size": 1274,
+      "normalized_sha256": "14f2926e3a6e58304e66b384fdb9d5c4bab1b258efcbfa90cb647bdf848fc52b"
+    },
+    "docs/standards.md": {
+      "role": "index",
+      "sha256": "3c64ed48fe7eb591669c48020db8cd91a51520af47158814522f7e1d45075e7e",
+      "size": 2523,
+      "normalized_sha256": "3c64ed48fe7eb591669c48020db8cd91a51520af47158814522f7e1d45075e7e"
+    },
+    "docs/verification.md": {
+      "role": "index",
+      "sha256": "f82261a200dad2a48933d2e36f5d4447f9c65df4e8f4fca353fd5ebf91d57e03",
+      "size": 43317,
+      "normalized_sha256": "f82261a200dad2a48933d2e36f5d4447f9c65df4e8f4fca353fd5ebf91d57e03"
+    },
+    "ios/Porta.xcodeproj/project.pbxproj": {
+      "role": "index",
+      "sha256": "ef81f34c53a0de1f5477a743338d3bd14293cd48128a5bf7f11ba629e372a9eb",
+      "size": 7203,
+      "normalized_sha256": "ef81f34c53a0de1f5477a743338d3bd14293cd48128a5bf7f11ba629e372a9eb"
+    },
+    "ios/Porta/ChatStore.swift": {
+      "role": "index",
+      "sha256": "e5653de7daebd30663cee5fdfc905b05c5c7e9435650ce562871bbb0492e3759",
+      "size": 22738,
+      "normalized_sha256": "e5653de7daebd30663cee5fdfc905b05c5c7e9435650ce562871bbb0492e3759"
+    },
+    "ios/Porta/Info.plist": {
+      "role": "index",
+      "sha256": "ad82df9a75e007c68dbc5963e00ec3c2f5a1add0253b5f09b85829fe20586758",
+      "size": 252,
+      "normalized_sha256": "ad82df9a75e007c68dbc5963e00ec3c2f5a1add0253b5f09b85829fe20586758"
+    },
+    "ios/Porta/Opening.swift": {
+      "role": "index",
+      "sha256": "bcc5185db224e1030eec3bca4b49b42e3c4cbb1aa8e67a13c9b137ac66e7ed27",
+      "size": 7544,
+      "normalized_sha256": "bcc5185db224e1030eec3bca4b49b42e3c4cbb1aa8e67a13c9b137ac66e7ed27"
+    },
+    "ios/Porta/Personal.swift": {
+      "role": "index",
+      "sha256": "38ecf1b58b554ff6cf7f8ec6186ff0de121adcf8f5abfeb1f63dfd01c8a8baf7",
+      "size": 11020,
+      "normalized_sha256": "38ecf1b58b554ff6cf7f8ec6186ff0de121adcf8f5abfeb1f63dfd01c8a8baf7"
+    },
+    "ios/Porta/PortaApp.swift": {
+      "role": "index",
+      "sha256": "98d28146fbf8b071593e1bff916a16043a33e045a1a727d42ce58f659d079a0d",
+      "size": 23781,
+      "normalized_sha256": "98d28146fbf8b071593e1bff916a16043a33e045a1a727d42ce58f659d079a0d"
+    },
+    "ios/Porta/ReadingStyles.swift": {
+      "role": "index",
+      "sha256": "511c35faa7277cd4d0c15359616f059cd62335bfca1e86704c12f2b6e3a6044f",
+      "size": 12097,
+      "normalized_sha256": "511c35faa7277cd4d0c15359616f059cd62335bfca1e86704c12f2b6e3a6044f"
+    },
+    "ios/Porta/RichReply.swift": {
+      "role": "index",
+      "sha256": "909277ef47d7c1d25e453f167f349ab4c39c4f8c1044e779a64cfeff7b514032",
+      "size": 10763,
+      "normalized_sha256": "909277ef47d7c1d25e453f167f349ab4c39c4f8c1044e779a64cfeff7b514032"
+    },
+    "ios/README.md": {
+      "role": "index",
+      "sha256": "1d1f9cf2bb1d37001f7806f7bc8618ddf94b389fa62cea009f500ca2b3bfb7e1",
+      "size": 4144,
+      "normalized_sha256": "1d1f9cf2bb1d37001f7806f7bc8618ddf94b389fa62cea009f500ca2b3bfb7e1"
+    },
+    "scripts/acceptance.mjs": {
+      "role": "index",
+      "sha256": "b8ce3243b9dffdcfcd800540a63d6b60ce653ed5f308f5b5fe0e6d28b09bb6af",
+      "size": 5541,
+      "normalized_sha256": "b8ce3243b9dffdcfcd800540a63d6b60ce653ed5f308f5b5fe0e6d28b09bb6af"
+    },
+    "scripts/acceptance.test.mjs": {
+      "role": "index",
+      "sha256": "655b0b24501360e9111be571a4908ce694350f60471281c85861fff029916202",
+      "size": 1541,
+      "normalized_sha256": "655b0b24501360e9111be571a4908ce694350f60471281c85861fff029916202"
+    },
+    "scripts/check-mobile.mjs": {
+      "role": "index",
+      "sha256": "9360919b2b2616d812ff2cb62607f54fa4a8dcfc34c6df447bed5ba180fa22a2",
+      "size": 13968,
+      "normalized_sha256": "9360919b2b2616d812ff2cb62607f54fa4a8dcfc34c6df447bed5ba180fa22a2"
+    },
+    "scripts/read-frames.mjs": {
+      "role": "index",
+      "sha256": "0d495f61b81a26267992cf19ce3327825f7bbb64df3d2c7eadad28202f218cc4",
+      "size": 3997,
+      "normalized_sha256": "0d495f61b81a26267992cf19ce3327825f7bbb64df3d2c7eadad28202f218cc4"
+    },
+    "scripts/read-probe.mjs": {
+      "role": "index",
+      "sha256": "ae8eefe1cc6b38a32fedda4a526be3b784ad416b2baf98105e5fdb01d1ff39f9",
+      "size": 3371,
+      "normalized_sha256": "ae8eefe1cc6b38a32fedda4a526be3b784ad416b2baf98105e5fdb01d1ff39f9"
+    },
+    "shared/account.json": {
+      "role": "index",
+      "sha256": "506d3136db82c174ef1d5a16661a2107084b3b2b98c65918362ce04076a855c6",
+      "size": 939,
+      "normalized_sha256": "506d3136db82c174ef1d5a16661a2107084b3b2b98c65918362ce04076a855c6"
+    },
+    "shared/presentation.json": {
+      "role": "index",
+      "sha256": "3d4821dcf7c573c93b4e12cd9cd9d204f128e6a5afbfc3538df26def21446a4b",
+      "size": 1068,
+      "normalized_sha256": "3d4821dcf7c573c93b4e12cd9cd9d204f128e6a5afbfc3538df26def21446a4b"
+    }
+  },
+  "managed_scope": {
+    "version": "managed-scope-baseline/v1",
+    "policy_identity": "e0f548d87fe5462c412a1c54409871a60ddf2ae5c30609258ff8739fdfcc8e76",
+    "observe_change_policy": "review_required",
+    "budget_policy_identity": "15e9b37a6c57e9bf03c9df3d0d049eb5b9a7f5540f9d34960408114e2538a32d",
+    "budget_policy": {
+      "version": "cognition-budget-policy/v1",
+      "mode": "enforce",
+      "whole_index": {
+        "target_tokens": 200000,
+        "warning_tokens": 300000,
+        "max_tokens": 400000
+      },
+      "r": [
+        {
+          "min_c": 1,
+          "max_c": 4,
+          "target_tokens": 25,
+          "max_tokens": 50
+        },
+        {
+          "min_c": 5,
+          "max_c": 7,
+          "target_tokens": 45,
+          "max_tokens": 90
+        },
+        {
+          "min_c": 8,
+          "max_c": 8,
+          "target_tokens": 70,
+          "max_tokens": 140
+        },
+        {
+          "min_c": 9,
+          "max_c": 9,
+          "target_tokens": 90,
+          "max_tokens": 180
+        }
+      ],
+      "s": [
+        {
+          "min_c": 1,
+          "max_c": 4,
+          "target_tokens": 20,
+          "max_tokens": 40
+        },
+        {
+          "min_c": 5,
+          "max_c": 7,
+          "target_tokens": 40,
+          "max_tokens": 80
+        },
+        {
+          "min_c": 8,
+          "max_c": 8,
+          "target_tokens": 70,
+          "max_tokens": 140
+        },
+        {
+          "min_c": 9,
+          "max_c": 9,
+          "target_tokens": 100,
+          "max_tokens": 200
+        }
+      ]
+    },
+    "apply_authorization_mode": "auto"
+  }
+}
