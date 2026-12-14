@@ -16,7 +16,8 @@ final class ReplyBody extends LinearLayout {
     private String fence;
     private String previous="";
     private int openAt=-1, pendingMath=-1;
-    private TextView streamingCode;
+    private TextView streamingCode, tail;
+    private boolean plain;
     private String codeLanguage="";
     private static final int MAX_BLOCKS=112;
     private static final Pattern OPEN=Pattern.compile("^ {0,3}(`{3,}|~{3,})([^`]*)$");
@@ -36,7 +37,7 @@ final class ReplyBody extends LinearLayout {
         // Relay 只追加文字。历史重载或服务端修订已有内容时重建这一条。
         if(!previous.isEmpty() && !raw.startsWith(previous)) {
             fixed=frozen=cursor=lineStart=tableCells=0;
-            fence=null; openAt=-1; streamingCode=null; pendingMath=-1;
+            fence=null; openAt=-1; streamingCode=tail=null; pendingMath=-1;
         }
         // 公式逐段到达时保持同一块留白。换行、可能的闭合符和停止都要重新判定。
         if(pendingMath>=0 && !done && raw.length()-pendingMath<=404) {
@@ -73,6 +74,24 @@ final class ReplyBody extends LinearLayout {
                 return;
             }
         }
+        // 只追加普通段落时复用原来的文字布局。跨行或变成围栏、公式等结构时交回块解析。
+        if(tail!=null && getChildCount()==fixed+1 && raw.indexOf('\n',cursor)<0) {
+            String line=raw.substring(frozen);
+            if(isProse(line)) {
+                boolean same=raw.length()==previous.length();
+                if(!same) {
+                    boolean append=plain && simple(raw,previous.length());
+                    if(append) tail.append(raw,previous.length(),raw.length());
+                    else tail.setText(ReplyText.format(u,line));
+                    plain=append;
+                }
+                cursor=raw.length();
+                if(done) { fixed=getChildCount(); frozen=cursor; tail=null; }
+                previous=done?"":raw;
+                return;
+            }
+        }
+        tail=null;
         if(getChildCount()>fixed) removeViews(fixed,getChildCount()-fixed);
         int stableCells=tableCells;
         while(cursor<raw.length() && fixed<MAX_BLOCKS) {
@@ -130,6 +149,18 @@ final class ReplyBody extends LinearLayout {
         return t;
     }
 
+    private boolean isProse(String line) {
+        if(line.isEmpty() || line.startsWith(">") || mathStart(line)) return false;
+        return !OPEN.matcher(line).matches() && !RULE.matcher(line).matches() && !TITLE.matcher(line).matches();
+    }
+    private boolean simple(String s,int start) {
+        // 首批里先排除列表、命令和所有可在后续匹配闭合符的标记。
+        if(start==0 && (s.isEmpty() || !Character.isLetter(s.charAt(0)))) return false;
+        for(int i=start;i<s.length();i++)
+            if("`*_~[$\\\r\n".indexOf(s.charAt(i))>=0) return false;
+        return true;
+    }
+
     private void section(String raw,boolean streaming) {
         String block=raw.replace("\r\n","\n");
         int end=block.length();
@@ -146,6 +177,12 @@ final class ReplyBody extends LinearLayout {
             return;
         }
         if(block.trim().isEmpty()) return;
+        if(streaming && block.length()==raw.length() && first<0 && isProse(block)) {
+            tail=prose(block);
+            plain=simple(block,0);
+            addBlock(tail,10);
+            return;
+        }
         String[] lines=block.split("\n",-1);
         for(int i=0;i<lines.length;) {
             String line=lines[i];

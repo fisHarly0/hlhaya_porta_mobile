@@ -52,6 +52,7 @@ final class Opening extends FrameLayout {
         stamp=mark(false);
         color=mark(true);
         type=new View(u) {
+            @Override public boolean hasOverlappingRendering() { return false; }
             @Override protected void onDraw(Canvas c) { drawWord(c); }
         };
         type.setPivotY(u.dp(40));
@@ -110,19 +111,22 @@ final class Opening extends FrameLayout {
         if (!started) postOnAnimation(this::start);
     }
 
+    // 最后一片折面仍在收拢时就开始轻微移动，避免在交接前停一拍。
+    static float travel(float time) { return ease((time-716)/639); }
+
     private void seek(float time) {
         ms = time;
-        // 空页面的子控件各自入场，避免整页再合成一层。历史页等标志淡出后才显示。
-        float opacity=target==null ? ease((ms-1220)/285) : ms>=1040 ? 1 : 0;
+        // 空页面的子控件各自入场，避免整页再合成一层。历史页与标志短暂交叠，避免中间出现空白帧。
+        float opacity=target==null ? ease((ms-1080)/340) : ms>=965 ? 1 : 0;
         if(content.getAlpha()!=opacity) content.setAlpha(opacity);
         for(int i=0;i<parts.size();i++) parts.get(i).seek(ms);
-        float fly=ease((ms-910)/445);
+        float fly=travel(ms);
         float x=mix(getWidth()*.5f,endX,fly);
-        float y=mix(getHeight()*.5f-ui.dp(31)*out(ms/470),endY,fly);
+        float y=mix(getHeight()*.5f-ui.dp(31)*out(ms/625),endY,fly);
         float size=Math.min(ui.dp(122),Math.min(getHeight()*.34f,getWidth()*.42f));
         float side=mix(size,endSize,fly);
-        float dock=target==null ? ease((ms-955)/265) : ease((ms-970)/342);
-        boolean landed=ms>=(target==null?1220:1355);
+        float dock=target==null ? ease((ms-878)/377) : ease((ms-862)/465);
+        boolean landed=ms>=(target==null?1255:1355);
         if(landed && target!=null) target.setAlpha(1);
         // 组装完成后两个图层的路径不再变化。合成器只需要移动、缩放并交接颜色。
         move(stamp,x,y,side,landed?0:1-dock);
@@ -131,7 +135,7 @@ final class Opening extends FrameLayout {
             stamp.invalidate();
             sealed=ms>=790;
         }
-        float fade=ease((ms-905)/280);
+        float fade=ease((ms-786)/305);
         float scale=1-.19f*fade;
         float base=y+side*.5f+ui.dp(38)*scale;
         type.setTranslationX(x-type.getWidth()*.5f);

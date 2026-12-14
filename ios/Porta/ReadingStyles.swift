@@ -1,6 +1,34 @@
 import SwiftUI
 import UIKit
 
+struct CopyAction: View {
+    let text: String
+    let label: String
+    var alignment: Alignment = .center
+    @State private var generation = 0
+    @State private var confirmed = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    var body: some View {
+        Button {
+            UIPasteboard.general.string = text
+            generation += 1
+            confirmed = true
+        } label: {
+            Image(systemName:confirmed ? "checkmark" : "doc.on.doc")
+                .frame(width:44,height:44,alignment:alignment)
+                .contentTransition(.opacity)
+                .animation(reduced ? nil : .easeOut(duration:0.12),value:confirmed)
+        }
+        .accessibilityLabel(label).accessibilityValue(confirmed ? "已复制" : "")
+        .task(id:generation) {
+            guard confirmed else { return }
+            do { try await Task.sleep(for:.milliseconds(1250)) } catch { return }
+            confirmed = false
+        }
+    }
+}
+
 /// 着色只作用于显示副本。识别不了或过长时仍能选择、复制原文。
 struct SourceBlock: View {
     let language: String
@@ -55,9 +83,7 @@ struct SourceBlock: View {
                 Button(wrapped ? "横滑" : "换行") { wrapped.toggle() }
                     .frame(minWidth:44,minHeight:44).font(.footnote)
                     .accessibilityLabel(wrapped ? "代码横向滚动" : "代码自动换行")
-                Button { UIPasteboard.general.string = source } label: {
-                    Image(systemName:"doc.on.doc").frame(width:44,height:44)
-                }.accessibilityLabel("复制代码")
+                CopyAction(text:source,label:"复制代码")
             }.padding(.leading,14).foregroundStyle(.secondary)
             Divider()
             if wrapped { code.frame(maxWidth:.infinity,alignment:.leading).padding(14) }
@@ -147,9 +173,7 @@ struct MathLine: View {
                     }
                 }.font(.system(.title3,design:.serif)).padding(14)
             }
-            Button { UIPasteboard.general.string=source } label: {
-                Image(systemName:"doc.on.doc").frame(width:44,height:44)
-            }.accessibilityLabel("复制公式")
+            CopyAction(text:source,label:"复制公式")
         }.frame(minHeight:72).background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:16))
     }
 }

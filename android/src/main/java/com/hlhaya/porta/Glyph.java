@@ -7,6 +7,20 @@ import android.view.View;
 /** 共用 24dp 坐标，避免不同手机上的表情字体改变按钮的形状与基线。 */
 final class Glyph extends View {
     final String name;
+    private boolean confirmed;
+    private int successColor;
+    private final Runnable reset=()->{confirmed=false; invalidate();};
+    void confirmCopy(int color) {
+        if(!name.equals("copy")) return;
+        removeCallbacks(reset);
+        successColor=color; confirmed=true; invalidate();
+        if(isAttachedToWindow()) postDelayed(reset,1250);
+        else confirmed=false;
+    }
+    @Override protected void onDetachedFromWindow() {
+        removeCallbacks(reset); confirmed=false;
+        super.onDetachedFromWindow();
+    }
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     Glyph(Context context, String name, int color) {
         super(context);
@@ -28,6 +42,13 @@ final class Glyph extends View {
         float s = Math.min(getWidth(),getHeight());
         c.translate((getWidth()-s)/2,(getHeight()-s)/2);
         c.scale(s/24f,s/24f);
+        if(confirmed) {
+            int old=p.getColor();
+            p.setColor(successColor);
+            path(c,4,12,10,18,20,6);
+            p.setColor(old);
+            return;
+        }
         switch(name) {
             case "menu":
                 p.setStrokeWidth(2); path(c,3,8,21,8); path(c,3,16,15,16); break;

@@ -148,3 +148,24 @@ assert.match(read('ios/Porta/Info.plist'),/<key>CADisableMinimumFrameDurationOnP
 assert.equal(pbx.match(/INFOPLIST_FILE = Porta\/Info\.plist;/g)?.length,2)
 assert.ok(android.includes('refresh.clear()') && read(root+'Opening.java').includes('refresh.clear()'))
 console.log('PASS reading actions, frame cancellation, touch priority and refresh preferences')
+
+function timing(assembly, ios) {
+  const start=spec.flightStartMs
+  const duration=spec.flightEndMs-start
+  assert.ok(start<765 && duration>0 && spec.flightEndMs<spec.launchMs,'pause before handoff')
+  assert.ok(assembly.includes('ease((time-'+start+')/'+duration+')') &&
+    assembly.includes('float fly=travel(ms)') &&
+    ios.includes('smooth((time-'+start+')/'+duration+')'), 'different handoff')
+}
+const entrance=read(root+'Opening.java')
+timing(entrance,iosMark)
+assert.throws(()=>timing(entrance.replace('travel(ms)','ease((ms-910)/445)'),iosMark),/different handoff/)
+function tracking(source) {
+  assert.ok(source.includes('glide.stop()') && source.includes('!touching') &&
+      source.includes('manual && nearEnd()') && source.includes('anchor.getTop()-before') &&
+      source.includes('group.postOnAnimation(this)'), 'reading position lost')
+}
+tracking(transcript)
+assert.throws(()=>tracking(transcript.replaceAll('glide.stop()', '')),/reading position lost/)
+assert.ok(formatted.includes('tail.append(') && formatted.includes('tail.setText(ReplyText.format('))
+console.log('PASS continuous logo travel and reading position')

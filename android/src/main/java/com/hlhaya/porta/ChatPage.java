@@ -47,7 +47,7 @@ final class ChatPage {
         u.place(bar,picker,-2,48,0);
         u.place(bar,new Space(u),0,1,1);
         u.place(bar,u.action("new","新建对话",create),48,48,0);
-        if (opening!=null) opening.reveal(bar,1060,-8);
+        if (opening!=null) opening.reveal(bar,985,-7);
         return bar;
     }
 
@@ -72,7 +72,7 @@ final class ChatPage {
         u.place(pill,u.symbol(ICONS[index],u.dark ? DARK[index] : COLORS[index]),19,19,0);
         u.place(pill,new Space(u),8,1,0);
         pill.addView(u.centered(TITLES[index],14,u.INK,false));
-        if (opening!=null) opening.reveal(pill,1315+index*33,14);
+        if (opening!=null) opening.reveal(pill,1270+index*42,12);
         return pill;
     }
 
@@ -85,7 +85,7 @@ final class ChatPage {
         TextView title = u.centered("今天想聊点什么？",25,u.INK,true);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
         page.addView(title);
-        if (opening!=null) opening.reveal(title,1290,13);
+        if (opening!=null) opening.reveal(title,1180,11);
         u.gap(page,27);
         for(int i=0;i<4;i+=2) {
             LinearLayout row = u.stack(true);
@@ -117,10 +117,10 @@ final class ChatPage {
         holder.setClipToPadding(false);
         holder.setClipChildren(false);
         holder.setPadding(u.dp(13),u.dp(9),u.dp(13),u.dp(13));
-        FrameLayout plus = new FrameLayout(u);
+        FrameLayout plus = new Motion.Pressable(u);
         plus.addView(u.symbol("add",u.ACCENT),new FrameLayout.LayoutParams(u.dp(24),u.dp(24),Gravity.CENTER));
         plus.setContentDescription("写作工具");
-        u.tap(plus,Color.TRANSPARENT,26,this::tools);
+        u.iconTap(plus,26,this::tools);
         plus.setEnabled(!busy);
         plus.setAlpha(busy ? .45f : 1f);
 
@@ -155,20 +155,25 @@ final class ChatPage {
         input.setEnabled(!busy);
         input.setPadding(u.dp(2),u.dp(11),u.dp(3),u.dp(11));
         u.place(row,input,0,-2,1);
-        FrameLayout hit = new FrameLayout(u);
+        FrameLayout hit = new Motion.Pressable(u);
         FrameLayout circle = new FrameLayout(u);
         circle.setBackground(u.shape(u.ACCENT,20,false));
         circle.addView(u.symbol(busy ? "stop" : "send",u.ON_ACCENT),
                 new FrameLayout.LayoutParams(u.dp(21),u.dp(21),Gravity.CENTER));
         hit.addView(circle,new FrameLayout.LayoutParams(u.dp(40),u.dp(40),Gravity.CENTER));
         hit.setContentDescription(busy ? "停止" : "发送");
-        u.tap(hit,Color.TRANSPARENT,25,submit);
+        u.iconTap(hit,25,submit);
         input.addTextChangedListener(Ui.changed(text -> {
             boolean enabled = busy || !text.trim().isEmpty();
             float a=enabled?1f:.32f;
             if(hit.isAttachedToWindow() && Motion.enabled() && enabled!=hit.isEnabled()) {
-                circle.animate().alpha(a).setDuration(125).start();
-            } else if(!hit.isAttachedToWindow() || !Motion.enabled()) circle.setAlpha(a);
+                float size=enabled?1f:.93f;
+                circle.animate().alpha(a).scaleX(size).scaleY(size).setDuration(150).start();
+            } else if(!hit.isAttachedToWindow() || !Motion.enabled()) {
+                circle.setAlpha(a);
+                float size=enabled || !Motion.enabled()?1f:.93f;
+                circle.setScaleX(size); circle.setScaleY(size);
+            }
             hit.setEnabled(enabled);
         }));
         input.setText(busy ? "" : draft);
@@ -176,7 +181,7 @@ final class ChatPage {
         u.place(row,hit,48,48,0);
         u.place(holder,row,0,-2,1);
         screen.addView(holder);
-        if (opening!=null) opening.reveal(holder,1150,14);
+        if (opening!=null) opening.reveal(holder,1080,12);
         return input;
     }
 }

@@ -234,29 +234,6 @@ public final class SmokeTest extends Instrumentation {
         ui(() -> check(find(app.getWindow().getDecorView(),"消息内容").isShown()));
     }
 
-    private void checkMark(MainActivity app) {
-        android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(256,256,
-                android.graphics.Bitmap.Config.ARGB_8888);
-        android.graphics.Canvas c = new android.graphics.Canvas(image);
-        PortaMark mark = new PortaMark(app);
-        mark.draw(c,128,128,256,0,0);
-        step="seed";
-        check(image.getPixel(128,128)!=0 && image.getPixel(128,52)==0);
-        image.eraseColor(0);
-        mark.draw(c,128,128,256,900,0);
-        step="three faces";
-        check(image.getPixel(128,52)==0xfff8fafc);
-        check(image.getPixel(186,130)==0xff94a3b8);
-        check(image.getPixel(116,192)==0xff334155);
-        step="core";
-        check(image.getPixel(128,128)==0xfff1f5f9);
-        check(image.getPixel(27,128)!=0);
-        image.eraseColor(0);
-        mark.draw(c,128,128,256,Opening.DURATION,1);
-        check(image.getPixel(27,128)==0 && image.getPixel(128,52)!=0);
-        image.recycle();
-    }
-
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -282,6 +259,20 @@ public final class SmokeTest extends Instrumentation {
             step = "start";
             Vault vault = new Vault(getTargetContext());
             vault.clear();
+            if(reading>=6 && reading<=8) {
+                step="frame probe";
+                vault.save(new JSONObject().put("intro",false));
+                MainActivity demo=launch();
+                visible(demo,"消息内容");
+                if(reading==8) result.putString("result",new ScrollChecks(this,demo).run());
+                else {
+                    Thread.sleep(650);
+                    new FrameProbe(demo,this).run(reading==7);
+                    result.putString("result","FRAMES PASS");
+                }
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if(reading==5) {
                 playback=true;
                 JSONObject state=ReaderChecks.sample(1).put("key","fixture-only").put("base","https://porta.invalid/v1")
@@ -339,7 +330,8 @@ public final class SmokeTest extends Instrumentation {
             visible(app,"今天想聊点什么？");
             step = "launch handoff";
             settle(app);
-            ui(() -> checkMark(app));
+            step="mark";
+            ui(() -> checks+=new ReaderChecks().checkMark(app));
             step = "chat first";
             ui(() -> {
                 View root = app.getWindow().getDecorView();

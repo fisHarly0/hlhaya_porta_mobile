@@ -118,19 +118,19 @@ struct Opening: View {
 
     private func frame(_ time: CGFloat, _ geo: GeometryProxy) -> some View {
         let destination = anchor.map { geo[$0] }
-        let p = smooth((time-910)/445)
+        let p = smooth((time-716)/639)
         let side = min(122,geo.size.height*0.34,geo.size.width*0.42)
         let x = geo.size.width/2
-        let y = geo.size.height/2-31*fall(time/470)
+        let y = geo.size.height/2-31*fall(time/625)
         let endX = destination?.midX ?? x
         let endY = destination?.midY ?? 29
         let endSize = destination?.width ?? 30
         let width = side+(endSize-side)*p
-        let fade = smooth((time-905)/280)
+        let fade = smooth((time-786)/305)
         let wordScale = 1 - 0.19*fade
         let yNow = y + (endY-y)*p
-        let contentStart: CGFloat = destination == nil ? 1220 : 1190
-        let handoff = destination == nil ? smooth((time-955)/265) : smooth((time-970)/342)
+        let contentStart: CGFloat = destination == nil ? 1080 : 1110
+        let handoff = destination == nil ? smooth((time-878)/377) : smooth((time-862)/465)
         return ZStack {
             paper.ignoresSafeArea().opacity(Double(1-smooth((time-contentStart)/295)))
             ZStack {

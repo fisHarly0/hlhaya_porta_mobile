@@ -1,6 +1,13 @@
-# Porta Android 0.3.2 · 本地测试版
+# Porta Android 0.3.3 · 本地测试版
 
-安装文件为 `Porta-0.3.2-debug.apk`，Android 8.0 及以上。包名 `com.hlhaya.porta`。使用相同本地调试证书的旧版可直接覆盖安装，先卸载会清空数据。旧版的对话首次读取时会保留，早期版本未记录日期的对话归入「更早」。请先用非敏感材料测试。
+安装文件为 `Porta-0.3.3-debug.apk`，Android 8.0 及以上。包名 `com.hlhaya.porta`。使用相同本地调试证书的旧版可直接覆盖安装，先卸载会清空数据。旧版的对话首次读取时会保留，早期版本未记录日期的对话归入「更早」。请先用非敏感材料测试。
+
+## 0.3.3 开场、长对话与操作反馈
+
+- 标志最后一片收拢时已开始移动。字标淡出后，输入框与快捷操作依次出现。启动后仍可轻点跳过，在「设置 → 重播开场」查看。
+- 在生成中的回复上按住或往回读，自动跟随会暂停。滑回末尾或点底部向下箭头可继续跟随。键盘高度变动时仍优先让输入栏贴合键盘。
+- 点「查看更早的消息」时逐轮补入前面的对话，原来读到的一行留在屏幕上的原位置。正在生成的段落可以在原控件内续写。收到大段回复、停止或关闭动画时直接赶上最新内容。
+- 发送、停止和工具按钮按下时稍微收缩，松开后复位。复制回复、代码或公式后，原图标短暂变成对勾。系统关闭动画时保留状态反馈。
 
 ## 0.3.2 对话阅读
 
@@ -59,5 +66,12 @@
 加 `-SelfTest` 构建隔离包 `com.hlhaya.porta.selftest`。将该包安装在指定测试模拟器后执行 `adb -s <模拟器序列号> shell am instrument -w com.hlhaya.porta.selftest/com.hlhaya.porta.SmokeTest`，核对 `result=PASS`。测试包在自己的进程中模拟网络响应，不能用它连接真实服务。交付的是不含测试入口的调试签名包。
 
 在 `am instrument -w` 后加 `-e reader 3` 或 `-e reader 4` 可写入浅色或深色的公式、代码及历史样例，再启动测试应用查看。`-e reader 5` 会在隔离包内模拟一次慢速分段回复，输出 `PLAYBACK PASS`。样例会覆盖测试包自己的会话，只在独立测试模拟器运行。
+
+### 分帧验证
+
+仅在获准的设备上安装单独构建的 `-SelfTest` 包。测试会清空并重建 **自测包内** 的虚构对话，不要将真实数据写入测试包。正常调试包不含采样入口。保持屏幕点亮和系统动画 1 倍，停止录屏后再测。从项目根目录运行 `pwsh -NoProfile -File android/measure.ps1 -Serial <测试设备序列号>`。脚本只针对指定序列号和本版自测包，不安装应用或改设备设置。每次采样生成独立目录。
+
+- `-e reader 6` 在同一窗口交替四轮单个圆点和实际开场。`-e reader 7` 交替四轮自动滚动和模拟增量文字。`-e reader 8` 验证补页锚点、按住暂停、回读和回到末尾。显示 `SCROLL PASS` 才算最后一项通过。
+- `node scripts/read-probe.mjs <场景 CSV>` 显示帧间隔、动画与布局绘制时间、发出绘制命令及交换缓冲的耗时。间隔按相邻窗口帧的 Vsync 时间统计，含静止或不提交画面的情况，不能等同于屏幕最终呈现帧率。超预算比例使用设备报告的每帧期限。不可用时显示短横线。系统图形统计与录屏另行留证。
 
 官方参考包括 [Android Keystore](https://developer.android.com/reference/android/security/keystore/KeyGenParameterSpec)、[APK 签名校验](https://developer.android.com/tools/apksigner) 和 [Telegram 私聊草稿](https://core.telegram.org/api/links)。不引入第三方聊天应用源码和新增 Android 运行时库，减少依赖和账号处理范围。

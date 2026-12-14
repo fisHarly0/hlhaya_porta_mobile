@@ -126,11 +126,19 @@ class Ui extends Activity {
         return new Glyph(this,kind,color);
     }
 
+    void iconTap(FrameLayout hit,int corner,Runnable click) {
+        tap(hit,Color.TRANSPARENT,corner,()->{
+            click.run();
+            View icon=hit.getChildAt(0);
+            if(icon instanceof Glyph) ((Glyph)icon).confirmCopy(ACCENT);
+        });
+    }
+
     View action(String kind, String name, Runnable click) {
-        FrameLayout hit = new FrameLayout(this);
+        FrameLayout hit = new Motion.Pressable(this);
         hit.addView(symbol(kind,INK), new FrameLayout.LayoutParams(dp(23),dp(23),Gravity.CENTER));
         hit.setContentDescription(name);
-        tap(hit,Color.TRANSPARENT,24,click);
+        iconTap(hit,24,click);
         return hit;
     }
 

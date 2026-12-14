@@ -1,0 +1,35 @@
+#requires -Version 7.0
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9.:_-]+$')][string]$Serial,
+    [string]$SdkRoot = ($env:ANDROID_HOME ?? 'E:\dev\android-sdk'),
+    [string]$OutputRoot = 'F:\dev\build\hlhaya_porta_mobile\measure'
+)
+$ErrorActionPreference='Stop'
+$PSNativeCommandUseErrorActionPreference=$true
+$adb=Join-Path $SdkRoot 'platform-tools\adb.exe'
+$id='com.hlhaya.porta.selftest'
+$runner="$id/com.hlhaya.porta.SmokeTest"
+if ((& $adb -s $Serial get-state) -ne 'device') {throw '指定的测试设备未就绪'}
+$info=& $adb -s $Serial shell dumpsys package $id
+if (!($info -match 'versionName=0\.3\.3$')) {throw '请先安装本轮独立自测包'}
+if ((& $adb -s $Serial shell settings get global animator_duration_scale) -notmatch '^(1(\.0+)?|null)$') {
+    throw '本测试按系统动画倍率 1 倍采集，当前倍率与对照组不同。未更改设备设置。'
+}
+$dir=Join-Path $OutputRoot ('probe-'+[Guid]::NewGuid().ToString('N').Substring(0,8))
+[void][IO.Directory]::CreateDirectory($dir)
+foreach ($mode in 6,7,8) {
+    $raw=& $adb -s $Serial shell am instrument -w -e reader $mode $runner
+    if ($mode -eq 8) {
+        $report=$raw | Select-String -Pattern 'result=SCROLL PASS'
+        if (!$report) {throw "回读测试失败 $($raw | Select-String 'result=FAIL')"}
+        $report.Line | Tee-Object -FilePath "$dir\scroll.txt"
+    } else {
+        if (!($raw -match 'result=FRAMES PASS')) {throw "采集失败 $($raw | Select-String 'result=FAIL')"}
+        $path=Join-Path $dir "scene-$mode.csv"
+        $raw | Where-Object {$_ -match '^PORTA_FRAME,(control|opening|scroll|stream),[0-9,-]+$'} |
+            Set-Content -LiteralPath $path -Encoding ascii
+        node "$PSScriptRoot\..\scripts\read-probe.mjs" $path | Tee-Object -FilePath "$dir\summary.txt" -Append
+    }
+}
+"采样目录 $dir"

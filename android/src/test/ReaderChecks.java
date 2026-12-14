@@ -35,7 +35,46 @@ final class ReaderChecks {
             +"```python\nfrom cmath import sqrt\n\ndef roots(a, b, c):\n    d = sqrt(b*b - 4*a*c)\n    return ((-b+d)/(2*a), (-b-d)/(2*a))\n```\n\n"
             +"例如 `roots(1, -3, 2)` 的两个根是 **2 和 1**。";
 
+    int checkMark(MainActivity app) {
+        android.graphics.Bitmap image = android.graphics.Bitmap.createBitmap(256,256,
+                android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas c = new android.graphics.Canvas(image);
+        PortaMark mark = new PortaMark(app);
+        mark.draw(c,128,128,256,0,0);
+        verify(image.getPixel(128,128)!=0 && image.getPixel(128,52)==0);
+        image.eraseColor(0);
+        mark.draw(c,128,128,256,900,0);
+        verify(image.getPixel(128,52)==0xfff8fafc);
+        verify(image.getPixel(186,130)==0xff94a3b8);
+        verify(image.getPixel(116,192)==0xff334155);
+        verify(image.getPixel(128,128)==0xfff1f5f9);
+        verify(image.getPixel(27,128)!=0);
+        image.eraseColor(0);
+        mark.draw(c,128,128,256,Opening.DURATION,1);
+        verify(image.getPixel(27,128)==0 && image.getPixel(128,52)!=0);
+        image.recycle();
+        return total;
+    }
+
     private void details(Ui u) {
+        verify(Opening.travel(0)==0 && Opening.travel(1355)==1);
+        for(int t=790;t<910;t+=16) verify(Opening.travel(t+16)>Opening.travel(t));
+        ReplyBody prose=new ReplyBody(u,s->{});
+        prose.display("沿着",false);
+        View firstLine=prose.getChildAt(0);
+        prose.display("沿着河边",false);
+        verify(find(prose,"沿着河边")==firstLine);
+        prose.display("沿着河边**散步**",true);
+        verify(find(prose,"沿着河边散步")==firstLine);
+        verify(((Spanned)((TextView)firstLine).getText()).getSpans(0,6,StyleSpan.class).length==1);
+        ReplyBody changed=new ReplyBody(u,s->{});
+        changed.display("$",false);
+        changed.display("$$x^2$$",true);
+        verify(find(changed,"复制公式")!=null);
+        ReplyBody updated=new ReplyBody(u,s->{});
+        updated.display("hello",false);
+        updated.display("修正后的文本",true);
+        verify(find(updated,"修正后的文本")!=null && find(updated,"hello")==null);
         String snippet="def square(x):\n    return x**2  # 平方\nname = 'a#b'";
         CharSequence code=CodeColor.style("python",snippet,u.dark);
         verify(snippet.contentEquals(code));
@@ -86,11 +125,16 @@ final class ReaderChecks {
         verify(RefreshHint.choose(60,new float[]{90})==90);
         verify(RefreshHint.choose(60,new float[]{})==0);
         verify(RefreshHint.choose(120,new float[]{60,90})==0);
+        verify(ScrollFollow.step(1,8)==1 && ScrollFollow.step(120,200)==120);
+        verify(ScrollFollow.step(120,16)>ScrollFollow.step(120,8));
+        int remaining=120-ScrollFollow.step(120,8);
+        verify(Math.abs(remaining-ScrollFollow.step(remaining,8)-(120-ScrollFollow.step(120,16)))<=1);
         verify(ReplyFlow.interval(30)<ReplyFlow.interval(20000));
         android.icu.text.BreakIterator it=android.icu.text.BreakIterator.getCharacterInstance();
         String cluster="一起去看看路边的🌏👨‍👩‍👧‍👦和春天的樱花";
         int end=ReplyFlow.next(cluster,1,it);
         verify(end>1 && end<cluster.length() && it.isBoundary(end));
+        verify(ReplyFlow.next("甲乙丙丁戊己",1,it)>1 && ReplyFlow.next("甲乙丙丁戊己",1,it)<6);
         String literal="这里是代码 `print('hello')`";
         verify(ReplyFlow.next(literal,1,it)==literal.length());
     }

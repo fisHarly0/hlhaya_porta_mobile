@@ -24,6 +24,11 @@ private enum Sheet: Int, Identifiable {
     var id: Int { rawValue }
 }
 
+private struct ReplyHeight: PreferenceKey {
+    static var defaultValue: CGFloat { 0 }
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value,nextValue()) }
+}
+
 private struct Home: View {
     @EnvironmentObject var store: ChatStore
     @Environment(\.colorScheme) var scheme
@@ -118,9 +123,7 @@ private struct Home: View {
             VStack(alignment:.leading,spacing:4) {
                 RichReply(source:line.content).equatable()
                 HStack(spacing:0) {
-                    Button { UIPasteboard.general.string = line.content } label: {
-                        Image(systemName:"doc.on.doc").font(.subheadline).frame(width:44,height:44,alignment:.leading)
-                    }.accessibilityLabel("复制回复")
+                    CopyAction(text:line.content,label:"复制回复",alignment:.leading)
                     ShareLink(item:line.content) {
                         Image(systemName:"square.and.arrow.up").frame(width:44,height:44)
                     }.accessibilityLabel("分享回复")
@@ -154,6 +157,10 @@ private struct Home: View {
                                     RichReply(source:sections.finished[i]).equatable()
                                 }
                                 if !sections.tail.isEmpty { RichReply(source:sections.tail,streaming:true).equatable() }
+                            }.background {
+                                GeometryReader { box in
+                                    Color.clear.preference(key:ReplyHeight.self,value:box.size.height)
+                                }
                             }
                         }
                     }
@@ -175,11 +182,15 @@ private struct Home: View {
                 if typing && following { proxy.scrollTo("end",anchor:.bottom) }
             }
             .simultaneousGesture(DragGesture(minimumDistance:9).onChanged { gesture in
-                if gesture.translation.height > 8 { following = false }
+                let dy=gesture.translation.height
+                if dy > 8 && dy > abs(gesture.translation.width) { following = false }
             })
             .overlay(alignment:.bottom) {
                 if !following {
-                    Button { following = true; proxy.scrollTo("end") } label: {
+                    Button {
+                        following = true
+                        withAnimation(reduced ? nil : .easeOut(duration:0.23)) { proxy.scrollTo("end",anchor:.bottom) }
+                    } label: {
                         Image(systemName:"arrow.down").frame(width:44,height:44)
                             .background(surface,in:Circle()).shadow(color:.black.opacity(0.1),radius:4)
                     }.accessibilityLabel("回到最新").padding(8)
@@ -195,7 +206,10 @@ private struct Home: View {
             }
             .onChange(of:store.current.messages.last?.id) { _, _ in if following { proxy.scrollTo("end") } }
             .onChange(of:store.pending?.id) { _, id in if id != nil { following = true; proxy.scrollTo("end") } }
-            .onChange(of:store.partial.utf8.count) { _, _ in if following { proxy.scrollTo("end") } }
+            .onPreferenceChange(ReplyHeight.self) { height in
+                guard height>0, following, store.pending != nil else { return }
+                withAnimation(reduced ? nil : .easeOut(duration:0.13)) { proxy.scrollTo("end",anchor:.bottom) }
+            }
         }
     }
 
@@ -217,6 +231,7 @@ private struct Home: View {
                 } label: {
                     Image(systemName:store.pending == nil ? "arrow.up" : "stop.fill").bold()
                         .foregroundStyle(paper).frame(width:38,height:38).background(accent,in:Circle())
+                        .frame(width:44,height:44).contentShape(Circle())
                 }
                 .accessibilityLabel(store.pending == nil ? "发送" : "停止")
                 .disabled(store.pending == nil && store.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
