@@ -56,12 +56,14 @@ public final class SmokeTest extends Instrumentation {
             switch(url.getPath()) {
                 case "/v1/models": data = "{\"data\":[{\"id\":\"test-a\"},{\"id\":\"test-a\"}]}"; break;
                 case "/v1/usage": data = "{\"balance\":12.5,\"unit\":\"USD\"}"; break;
-                case "/v1/chat/completions": data = "{\"choices\":[{\"message\":{\"content\":\"received\"}}]}"; break;
+                case "/v1/chat/completions": data = "{\"choices\":[{\"message\":{\"reasoning_content\":\"fixture detail\",\"content\":\"received\"}}]}"; break;
                 default: throw new IOException();
             }
-            if(playback && url.getPath().endsWith("/completions")) return replayStream();
-            if(url.getPath().endsWith("/completions") && body.contains("stop-case")) {
-                return new ByteArrayInputStream(delta("partial text").getBytes("UTF-8")) {
+            if(playback && url.getPath().endsWith("/completions")) return ThoughtChecks.replayStream();
+            if(url.getPath().endsWith("/completions") && (body.contains("stop-case") || body.contains("note-case"))) {
+                String part=body.contains("note-case")?
+                        delta("未完成摘要").replace("\"content\"","\"reasoning_summary\""):delta("partial text");
+                return new ByteArrayInputStream(part.getBytes("UTF-8")) {
                     @Override public int read(byte[] b,int off,int len) {
                         if(available()==0) {
                             for(int i=0;i<400 && !closed;i++) {
@@ -77,34 +79,6 @@ public final class SmokeTest extends Instrumentation {
                 data=delta("stream ")+delta("received")+"data: [DONE]\n\n";
             return new ByteArrayInputStream(data.getBytes("UTF-8"));
         }
-    }
-
-    private static InputStream replayStream() {
-        return new InputStream() {
-            int cursor;
-            byte[] frame;
-            int offset;
-            @Override public int read() throws IOException {
-                byte[] buf=new byte[1];
-                return read(buf,0,1)<0?-1:buf[0]&255;
-            }
-            @Override public int read(byte[] b,int off,int len) throws IOException {
-                String text=ReaderChecks.ANSWER;
-                if(frame==null || offset==frame.length) {
-                    if(cursor>text.length()) return -1;
-                    try { Thread.sleep(84); } catch(InterruptedException ignored){return -1;}
-                    int end=Math.min(cursor+5,text.length());
-                    boolean finished=cursor==text.length();
-                    frame=(finished?"data: [DONE]\n\n":delta(text.substring(cursor,end))).getBytes("UTF-8");
-                    cursor=finished?end+1:end;
-                    offset=0;
-                }
-                int amount=Math.min(len,frame.length-offset);
-                System.arraycopy(frame,offset,b,off,amount);
-                offset+=amount;
-                return amount;
-            }
-        };
     }
 
     private static String delta(String piece) {
@@ -252,6 +226,8 @@ public final class SmokeTest extends Instrumentation {
             check(Companion.command("approve","item-1","123456").equals("/approve item-1 123456"));
             try { Companion.command("pair","","12345"); check(false); } catch(Relay.Problem e) { checks++; }
             libraryAndStreams();
+            step="thought fields";
+            checks+=new ThoughtChecks().run();
             step = "readability";
             check(ReplyText.format("## 标题\n- **重点**").toString().equals("标题\n•  重点"));
             check(ReplyText.format("2 * 3 = 6").toString().equals("2 * 3 = 6"));
@@ -281,10 +257,18 @@ public final class SmokeTest extends Instrumentation {
                 MainActivity demo=launch();
                 visible(demo,"发送"); Thread.sleep(1800);
                 ui(()->click(demo,"发送"));
+                visible(demo,"思考中");
                 visible(demo,"复制公式"); visible(demo,"复制代码"); visible(demo,"发送");
                 JSONObject saved=vault.load();
                 check(posts==1 && new ChatBook(saved).body(3,1).equals(ReaderChecks.ANSWER));
-                Thread.sleep(2500);
+                check(Thought.read(new ChatBook(saved).messages(3).getJSONObject(1)).text.equals(ThoughtChecks.SUMMARY));
+                visible(demo,"展开思考摘要");
+                Thread.sleep(1100);
+                ui(()->click(demo,"展开思考摘要"));
+                visible(demo,ThoughtChecks.SUMMARY);
+                Thread.sleep(2400);
+                ui(()->click(demo,"收起思考摘要"));
+                Thread.sleep(1400);
                 result.putString("result","PLAYBACK PASS");
                 finish(Activity.RESULT_OK,result);
                 return;
@@ -340,6 +324,9 @@ public final class SmokeTest extends Instrumentation {
                 click(app,"写点东西");
                 EditText input = (EditText)find(root,"消息内容");
                 check(input.getText().toString().startsWith("帮我写") && posts==0);
+                View row=(View)input.getParent();
+                input.clearFocus();
+                check(row.performClick() && input.hasFocus() && posts==0);
                 edit(app,"消息内容","first");
                 click(app,"发送");
                 check(posts==0);
@@ -357,14 +344,19 @@ public final class SmokeTest extends Instrumentation {
                 check(find(app.getWindow().getDecorView(),"first") instanceof EditText && posts==0);
                 click(app,"发送");
                 check(find(app.getWindow().getDecorView(),"停止")!=null);
+                check(!((View)find(app.getWindow().getDecorView(),"消息内容").getParent()).isClickable());
             });
             visible(app,"received");
+            visible(app,"展开思考过程");
+            ui(()->click(app,"展开思考过程"));
+            visible(app,"fixture detail");
+            ui(()->click(app,"收起思考过程"));
             step = "history";
             ui(() -> {edit(app,"消息内容","second"); click(app,"发送");});
             visible(app,"second");
             visible(app,"发送");
             check(new JSONObject(body).getJSONArray("messages").length() == 3);
-            check(posts == 2);
+            check(posts == 2 && !body.contains("reasoning_") && !body.contains("fixture detail"));
             visible(app,"stream received");
             check(new JSONObject(body).getBoolean("stream"));
             step = "stop mid stream";
@@ -377,10 +369,22 @@ public final class SmokeTest extends Instrumentation {
                 check(((EditText)find(app.getWindow().getDecorView(),"消息内容")).getText().toString().equals("stop-case"));
             });
             check(vault.load().getJSONArray("chats").getJSONArray(0).length()==4 && posts==3);
+            step = "stop during thought";
+            ui(()->{edit(app,"消息内容","note-case"); click(app,"发送");});
+            visible(app,"思考中");
+            ui(()->{
+                click(app,"展开思考摘要");
+                check(find(app.getWindow().getDecorView(),"未完成摘要").isShown());
+                click(app,"停止");
+                check(find(app.getWindow().getDecorView(),"思考中")==null);
+                check(find(app.getWindow().getDecorView(),"未完成摘要")==null);
+                check(((EditText)find(app.getWindow().getDecorView(),"消息内容")).getText().toString().equals("note-case"));
+            });
+            check(posts==4 && !vault.load().toString().contains("未完成摘要"));
             step = "failure";
             ui(() -> {edit(app,"消息内容","fail-case"); click(app,"发送");});
             visible(app,Relay.status(429).getMessage()+" 草稿已保留，请先核对用量。");
-            check(posts == 4 && !body.contains("stop-case") && !body.contains("partial text"));
+            check(posts == 5 && !body.contains("note-case") && !body.contains("stop-case") && !body.contains("partial text"));
             step = "keystore";
             check(vault.load().getJSONArray("chats").getJSONArray(0).length() == 4);
             String prefs = getTargetContext().getSharedPreferences("private",0).getString("state","");
@@ -472,7 +476,7 @@ public final class SmokeTest extends Instrumentation {
                 check(find(third.getWindow().getDecorView(),"draft two") instanceof EditText);
                 third.finish();
             });
-            check(posts==4);
+            check(posts==5);
             vault.clear();
             check(vault.load().length()==0);
             result.putString("result","PASS checks="+checks+" mockPOSTs="+posts);

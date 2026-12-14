@@ -25,7 +25,7 @@ final class Transcript extends FrameLayout {
     private float finger;
     private ReplyBody live;
     private ReplyFlow flow;
-    private LinearLayout wait;
+    private ThoughtPanel wait;
     private JSONArray history;
     private int first, pendingIndex;
     private String partial="";
@@ -100,7 +100,7 @@ final class Transcript extends FrameLayout {
         boolean resized=viewportHeight!=scroll.getHeight();
         viewportHeight=scroll.getHeight();
         if(follow && !touching && history!=null && !hasNewer()) {
-            boolean generating=live!=null && live.getVisibility()==VISIBLE;
+            boolean generating=live!=null && (live.getVisibility()==VISIBLE || wait.getChildCount()>1);
             glide.toBottom(!resized && (generating || settling || glide.moving()));
         }
         updateJump();
@@ -143,8 +143,21 @@ final class Transcript extends FrameLayout {
         u.gap(parent,18);
         return t;
     }
-    private View answer(LinearLayout parent,String value,int index) {
+    private ThoughtPanel panel() {
+        return new ThoughtPanel(u,()->{
+            follow=false;
+            manual=false;
+            glide.stop();
+            updateJump();
+        });
+    }
+    private View answer(LinearLayout parent,String value,int index,Thought thought) {
         LinearLayout box=u.stack(false);
+        if(thought!=null) {
+            ThoughtPanel notes=panel();
+            notes.finish(thought);
+            box.addView(notes);
+        }
         ReplyBody body=new ReplyBody(u,this::copy);
         body.display(value,true);
         box.addView(body);
@@ -165,7 +178,7 @@ final class Transcript extends FrameLayout {
     }
     private View turn(LinearLayout parent,int i) {
         JSONObject m=history.optJSONObject(i);
-        return i%2==0?question(parent,m.optString("content")):answer(parent,m.optString("content"),i);
+        return i%2==0?question(parent,m.optString("content")):answer(parent,m.optString("content"),i,Thought.read(m));
     }
     private int end;
     private View newer;
@@ -275,12 +288,7 @@ final class Transcript extends FrameLayout {
         follow=true;
         View ask=question(page,pending);
         Motion.appear(ask,0,u.dp(8),190);
-        wait=u.stack(true);
-        u.place(wait,new PortaMark.Home(u),23,23,0);
-        u.place(wait,new Space(u),8,1,0);
-        TextView thinking=u.label("正在回复…",15,u.MUTE,false);
-        thinking.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-        wait.addView(thinking);
+        wait=panel();
         page.addView(wait);
         live=new ReplyBody(u,this::copy);
         flow=new ReplyFlow(live);
@@ -289,9 +297,9 @@ final class Transcript extends FrameLayout {
     }
 
     // 慢帧期间仅排队一个更新。每个请求单独持有缓冲，不能把旧流带进下一次发送。
-    static java.util.function.Consumer<String> coalesced(android.os.Handler main,
-            java.util.function.Consumer<String> receive) {
-        java.util.concurrent.atomic.AtomicReference<String> latest=new java.util.concurrent.atomic.AtomicReference<>();
+    static <T> java.util.function.Consumer<T> coalesced(android.os.Handler main,
+            java.util.function.Consumer<T> receive) {
+        java.util.concurrent.atomic.AtomicReference<T> latest=new java.util.concurrent.atomic.AtomicReference<>();
         return text->{
             if(latest.getAndSet(text)==null) main.post(()->receive.accept(latest.getAndSet(null)));
         };
@@ -311,11 +319,14 @@ final class Transcript extends FrameLayout {
             if(!deferred) active.offer(partial);
         });
     }
+    void thinking(Thought note) {
+        if(wait!=null && live!=null) wait.receive(note);
+    }
     void update(String text) {
         if(live==null) return;
         partial=text;
         if(live.getVisibility()==GONE) {
-            wait.setVisibility(GONE);
+            wait.finish(null);
             live.setVisibility(VISIBLE);
             Motion.appear(live,0,u.dp(4),135);
         }
@@ -345,12 +356,14 @@ final class Transcript extends FrameLayout {
             if(follow && !touching) glide.toBottom(true);
         });
     }
-    void finish(String value) {
+    void finish(String value) { finish(value,null); }
+    void finish(String value,Thought thought) {
         deferred=false;
         boolean streamed=live.getVisibility()==VISIBLE;
         partial="";
-        page.removeView(wait);
         if(streamed) {
+            wait.finish(thought);
+            if(wait.getVisibility()==GONE) page.removeView(wait);
             flow.end(value);
             settleTail();
             flow=null;
@@ -359,9 +372,10 @@ final class Transcript extends FrameLayout {
             return;
         }
         flow=null;
+        page.removeView(wait);
         page.removeView(live);
         live=null; wait=null;
-        View row=answer(page,value,pendingIndex+1);
+        View row=answer(page,value,pendingIndex+1,thought);
         if(follow) {
             follow=false;
             afterLayout(()->{

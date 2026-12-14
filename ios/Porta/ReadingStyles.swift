@@ -177,3 +177,67 @@ struct MathLine: View {
         }.frame(minHeight:72).background(Color.secondary.opacity(0.09),in:RoundedRectangle(cornerRadius:16))
     }
 }
+
+// 和正文分开排版。用户手动展开时，流式预览换成完整的可读文本。
+struct ThoughtPanel: View {
+    let note: Thought?
+    let answerID: UUID
+    let waitingSince: TimeInterval?
+    let paper: Color
+    @Binding var opened: Set<UUID>
+    @Binding var following: Bool
+    @State private var touched = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private var expanded: Bool { opened.contains(answerID) }
+
+    private var heading: some View {
+        HStack(spacing:7) {
+            PortaSymbol(time:1720,dock:1,paper:paper).frame(width:21,height:21)
+                .accessibilityHidden(true)
+            Text(waitingSince == nil ? (note?.title ?? "") : (note == nil ? "正在回复…" : "思考中"))
+                .font(.subheadline.weight(.medium))
+            if let sent = waitingSince {
+                TimelineView(.periodic(from:.now,by:1)) { _ in
+                    let elapsed = Int(ProcessInfo.processInfo.systemUptime - sent)
+                    if elapsed > 0 { Text("·  已等待 \(elapsed) 秒").font(.footnote).monospacedDigit() }
+                }
+            }
+            if note != nil {
+                Image(systemName:"chevron.right").font(.caption.bold())
+                    .rotationEffect(.degrees(expanded ? 90 : 0))
+            }
+        }.frame(minHeight:44).contentShape(Rectangle())
+    }
+
+    var body: some View {
+        VStack(alignment:.leading,spacing:0) {
+            if let note {
+                Button {
+                    withAnimation(reduced ? nil : .easeOut(duration:0.16)) {
+                        touched = true
+                        if expanded { opened.remove(answerID) }
+                        else {
+                            opened.insert(answerID)
+                            following = false
+                        }
+                    }
+                } label: { heading }
+                .buttonStyle(.plain)
+                .accessibilityLabel((expanded ? "收起" : "展开") + note.title)
+                if expanded || (!touched && waitingSince != nil) {
+                    let preview = (note.text.count > 52 ? "…" : "") + String(note.text.suffix(52))
+                        .replacingOccurrences(of:"\n",with:" ")
+                    Text(verbatim:expanded ? note.text : preview)
+                        .font(.subheadline).lineSpacing(4).lineLimit(expanded ? nil : 3)
+                        .textSelection(.enabled).frame(maxWidth:.infinity,alignment:.leading)
+                        .padding(.leading,18)
+                        .overlay(alignment:.leading) { Rectangle().fill(.secondary.opacity(0.26)).frame(width:2) }
+                        .padding(.leading,10).padding(.bottom,10).transition(.opacity)
+                }
+            } else { heading }
+        }
+        .foregroundStyle(.secondary)
+        .frame(maxWidth:.infinity,alignment:.leading)
+        .animation(reduced ? nil : .easeOut(duration:0.16),value:waitingSince == nil)
+    }
+}

@@ -81,7 +81,11 @@ final class ChatBook {
         return dest;
     }
     void complete(int i,String prompt,String reply) throws JSONException {
+        complete(i,prompt,reply,null);
+    }
+    void complete(int i,String prompt,String reply,Thought thought) throws JSONException {
         JSONObject user=Relay.message("user",prompt), assistant=Relay.message("assistant",reply);
+        if(thought!=null) thought.save(assistant);
         if(i==size()) {
             draft(i,"");
             chats.put(new JSONArray());

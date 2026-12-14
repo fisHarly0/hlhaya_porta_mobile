@@ -6,6 +6,7 @@ struct Line: Identifiable, Codable {
     var id = UUID()
     let role: String
     let content: String
+    var thought: Thought? = nil
 }
 
 struct Conversation: Identifiable, Codable {
@@ -86,15 +87,44 @@ private final class NoRedirect: NSObject, URLSessionTaskDelegate {
     }
 }
 
-private struct Reply: Decodable {
-    struct Choice: Decodable {
-        struct Text: Decodable { let content: String }
-        let message: Text
-    }
-    let choices: [Choice]
+struct Thought: Codable, Equatable {
+    let summary: Bool
+    let text: String
+    var title: String { summary ? "思考摘要" : "思考过程" }
+}
 
+private struct ThoughtBuffer {
+    private var key: String?
+    private var text = ""
+    private var clipped = false
+    var value: Thought? {
+        guard let key else { return nil }
+        return Thought(summary:key == "reasoning_summary",text:text)
+    }
+    mutating func append(_ fields: [String:Any]) -> Bool {
+        if clipped { return false }
+        if key == nil {
+            key = ["reasoning_summary","reasoning_content"].first { name in
+                guard let s = fields[name] as? String else { return false }
+                return !s.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+            }
+        }
+        guard let key, let part = fields[key] as? String, !part.isEmpty else { return false }
+        let room = 8192 - text.utf16.count
+        if part.utf16.count <= room { text += part }
+        else {
+            var prefix = Array(part.utf16.prefix(room))
+            if let last = prefix.last, (0xD800...0xDBFF).contains(last) { prefix.removeLast() }
+            text += String(decoding:prefix,as:UTF16.self) + "…"
+            clipped = true
+        }
+        return true
+    }
+}
+
+private enum Reply {
     static func ask(_ service: Service, previous: [Line], draft: String, stream: Bool,
-                    progress: @MainActor (String) -> Void) async throws -> String {
+                    progress: @MainActor (String, Thought?) -> Void) async throws -> (String, Thought?) {
         var request = URLRequest(url:try service.endpoint(),timeoutInterval:90)
         request.httpMethod = "POST"
         request.setValue("Bearer " + service.key,forHTTPHeaderField:"Authorization")
@@ -119,6 +149,7 @@ private struct Reply: Decodable {
         var text = ""
         var event: [String] = []
         var last = -1.0
+        var notes = ThoughtBuffer()
         var complete = false
         for try await byte in bytes {
             count += 1
@@ -136,28 +167,35 @@ private struct Reply: Decodable {
             guard let part = try JSONSerialization.jsonObject(with:Data(payload.utf8)) as? [String:Any],
                   part["error"] == nil else { throw URLError(.cannotDecodeContentData) }
             guard let choice = (part["choices"] as? [[String:Any]])?.first else { continue }
+            if (choice["index"] as? Int ?? 0) != 0 { continue }
             if choice["finish_reason"] is String { complete = true }
-            if let delta = choice["delta"] as? [String:Any], let piece = delta["content"] as? String {
-                text += piece
-                guard text.utf8.count <= 256000 else { throw URLError(.dataLengthExceedsMaximum) }
-                let now = ProcessInfo.processInfo.systemUptime
-                let interval = text.utf8.count < 8192 ? 0.032 : 0.064
-                if now - last >= interval {
-                    try Task.checkCancellation()
-                    await progress(text)
-                    last = now
-                }
+            guard let delta = choice["delta"] as? [String:Any] else { continue }
+            let changed = notes.append(delta)
+            let piece = delta["content"] as? String ?? ""
+            if piece.isEmpty && !(changed && text.isEmpty) { continue }
+            let firstText = text.isEmpty && !piece.isEmpty
+            text += piece
+            guard text.utf8.count <= 256000 else { throw URLError(.dataLengthExceedsMaximum) }
+            let now = ProcessInfo.processInfo.systemUptime
+            let interval = text.isEmpty ? 0.080 : (text.utf8.count < 8192 ? 0.032 : 0.064)
+            if firstText || now - last >= interval {
+                try Task.checkCancellation()
+                await progress(text,notes.value)
+                last = now
             }
         }
-        if sse {
-            guard complete, !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
-                  text.count <= 64000 else { throw URLError(.cannotDecodeContentData) }
-            return text
+        if !sse {
+            guard let data = try JSONSerialization.jsonObject(with:data) as? [String:Any],
+                  let choice = (data["choices"] as? [[String:Any]])?.first,
+                  let message = choice["message"] as? [String:Any],
+                  let content = message["content"] as? String else { throw URLError(.cannotDecodeContentData) }
+            _ = notes.append(message)
+            text = content
+            complete = true
         }
-        guard let value = try JSONDecoder().decode(Reply.self,from:data).choices.first?.message.content,
-              !value.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty, value.count <= 64000
-            else { throw URLError(.cannotDecodeContentData) }
-        return value
+        guard complete, !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
+              text.count <= 64000 else { throw URLError(.cannotDecodeContentData) }
+        return (text,notes.value)
     }
 }
 
@@ -168,6 +206,9 @@ private struct Reply: Decodable {
     @Published var draft = "" { didSet { schedule() } }
     @Published var error = ""
     @Published var pending: Line?
+    @Published private(set) var thought: Thought?
+    private(set) var replyID = UUID()
+    private(set) var sentAt: TimeInterval = 0
     @Published var locked = false
     private var task: Task<Void,Never>?
     private var drafts: [UUID:String] = [:]
@@ -332,6 +373,7 @@ private struct Reply: Decodable {
         task?.cancel()
         task = nil
         pending = nil
+        thought = nil
         interrupted = partial
         partial = ""
         error = "已停止等待，服务仍可能计费。"
@@ -346,20 +388,24 @@ private struct Reply: Decodable {
         partial = ""
         interrupted = ""
         searchLine = nil
+        replyID = UUID()
+        sentAt = ProcessInfo.processInfo.systemUptime
+        thought = nil
         pending = question
         error = ""
         task = Task {
             defer {
-                if pending?.id == question.id { pending = nil; partial = ""; task = nil }
+                if pending?.id == question.id { pending = nil; partial = ""; thought = nil; task = nil }
             }
             do {
-                let reply = try await Reply.ask(service,previous:current.messages,draft:text,stream:stream) { [weak self] value in
+                let (reply,note) = try await Reply.ask(service,previous:current.messages,draft:text,stream:stream) { [weak self] value, notes in
                     guard let self, self.pending?.id == question.id else { return }
-                    self.partial = value
+                    if self.thought != notes { self.thought = notes }
+                    if self.partial != value { self.partial = value }
                 }
                 guard !Task.isCancelled, pending?.id == question.id else { return }
                 current.updated = Date()
-                current.messages += [question,Line(role:"assistant",content:reply)]
+                current.messages += [question,Line(id:replyID,role:"assistant",content:reply,thought:note)]
                 if current.id == empty.id { empty = Conversation() }
                 chats.removeAll { $0.id == current.id }
                 chats.insert(current,at:0)

@@ -169,3 +169,25 @@ tracking(transcript)
 assert.throws(()=>tracking(transcript.replaceAll('glide.stop()', '')),/reading position lost/)
 assert.ok(formatted.includes('tail.append(') && formatted.includes('tail.setText(ReplyText.format('))
 console.log('PASS continuous logo travel and reading position')
+
+// 两种展示字段只在接收侧使用。历史序列化可以带摘要，请求必须手选角色和正文。
+const thought = read(root+'Thought.java') + read(root+'ThoughtPanel.java')
+function checkNotes(a, i, request) {
+  for (const label of spec.thoughtLabels)
+    for (const ui of [a,i]) assert.ok(ui.includes(label),'missing thought label')
+  for (const key of ['reasoning_content','reasoning_summary'])
+    for (const parser of [a,i]) assert.ok(parser.includes(key),'missing thought field')
+  assert.ok(a.includes('LIMIT='+spec.thoughtLimit) && i.includes(spec.thoughtLimit+' - text.utf16.count'))
+  const send = request.slice(request.indexOf('static JSONObject payload('),request.indexOf('static Problem status('))
+  const post = i.slice(i.indexOf('var messages = previous.suffix'),i.indexOf('let config = URLSessionConfiguration'))
+  for (const payload of [send,post]) {
+    assert.ok(payload.includes('"role"') && payload.includes('"content"'), 'missing chat body')
+    assert.doesNotMatch(payload,/reasoning_|thought/i,'thought sent as context')
+  }
+}
+const iosThought = store + styling
+checkNotes(thought,iosThought,relay)
+assert.throws(()=>checkNotes(thought.replace('reasoning_content','other'),iosThought,relay),/missing thought field/)
+assert.throws(()=>checkNotes(thought,iosThought.replace('"content":$0.content','"content":$0.thought'),relay),/sent as context/)
+assert.throws(()=>checkNotes(thought,iosThought,relay.replace('line.getString("role")','line.getString("reasoning_content")')),/sent as context/)
+console.log('PASS thought fields, bounded local notes and request isolation')

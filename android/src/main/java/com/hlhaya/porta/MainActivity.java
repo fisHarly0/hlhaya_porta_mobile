@@ -28,7 +28,6 @@ public final class MainActivity extends Ui {
     private final Runnable saveDraft=this::persist;
     private Opening opening;
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
-
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         appearance(0);
@@ -51,14 +50,12 @@ public final class MainActivity extends Ui {
             render();
         }));
     }
-
     private void locked() {
         new AlertDialog.Builder(this).setTitle("本机数据无法解密")
                 .setMessage("可以退出后重试。重置会删除这台手机保存的密钥和会话。")
                 .setCancelable(false).setNegativeButton("退出",(d,w) -> finish())
                 .setPositiveButton("确认重置",(d,w) -> reset()).show();
     }
-
     private void reset() {
         try {
             handler.removeCallbacks(saveDraft); dirty=false;
@@ -66,7 +63,6 @@ public final class MainActivity extends Ui {
             draft = ""; notice = ""; tab = HOME; appearance(0); render();
         } catch (Exception e) { toast("清除失败，请检查系统存储后重试。"); }
     }
-
     private void set(String key, Object value) {
         try { state.put(key,value); } catch (JSONException e) { throw new IllegalStateException(e); }
     }
@@ -88,7 +84,6 @@ public final class MainActivity extends Ui {
     private int parent = HOME;
     private FrameLayout root;
     private HistoryDrawer drawer;
-
     private boolean canNavigate() {
         if (request == null) return true;
         toast("请先等待回复或停止当前请求。");
@@ -199,7 +194,6 @@ public final class MainActivity extends Ui {
         new AlertDialog.Builder(this).setTitle(title).setMessage(detail)
                 .setNegativeButton("取消",null).setPositiveButton("确认",(d,w) -> yes.run()).show();
     }
-
     private void render() {
         composer = null;
         drawer = null;
@@ -257,12 +251,10 @@ public final class MainActivity extends Ui {
         setContentView(root);
         entrance = false;
     }
-
     private int mode() {
         int selected = state.optInt("theme",0);
         return selected >= 0 && selected < MODES.length ? selected : 0;
     }
-
     private void preferences(LinearLayout page) {
         heading(page,"外观");
         modePicker(page,mode(),index->{
@@ -309,7 +301,6 @@ public final class MainActivity extends Ui {
         page.addView(option("bin","清除本机数据",RED,() ->
                 confirm("清除本机数据？","将删除所有对话、密钥和电脑连接设置，无法恢复。",this::reset)));
     }
-
     private void pickModel() {
         if (!canNavigate()) return;
         JSONArray ids = state.optJSONArray("models");
@@ -326,7 +317,6 @@ public final class MainActivity extends Ui {
             set("model",list[i]); persist(); change(HOME);
         }).setNeutralButton("模型设置",(d,w) -> change(MODELS)).show();
     }
-
     private void settings(LinearLayout page) {
         page.addView(label(get("key").isEmpty() ? "选择一个模型后，就可以开始对话。你的草稿会保留。" :
                 "切换模型会保留当前对话。密钥加密保存在这台手机上。",15,MUTE,false));
@@ -355,7 +345,6 @@ public final class MainActivity extends Ui {
             });
         }));
     }
-
     private void configure(EditText url, EditText input, EditText model, boolean discover, TextView status) {
         if (request != null) return;
         try {
@@ -385,7 +374,6 @@ public final class MainActivity extends Ui {
         } catch (Relay.Problem e) { status.setText(e.getMessage()); }
     }
 
-
     private void save(String base,String key,String id,JSONArray list,boolean changed) {
         if (changed) {
             if (!get("key").isEmpty()) draft = "";
@@ -395,7 +383,6 @@ public final class MainActivity extends Ui {
         set("base",base); set("key",key); set("model",id); set("models",list);
         persist(); change(HOME);
     }
-
     private void send() {
         if (request != null) return;
         draft = composer.getText().toString().trim();
@@ -413,16 +400,16 @@ public final class MainActivity extends Ui {
             hideKeys(); notice = "";
             fetch("chat/completions",get("base"),get("key"),payload,null,data -> {
                 String reply = Relay.answer(data);
-                book.complete(position,text,reply);
+                Thought thought=Thought.read(Relay.responseMessage(data));
+                book.complete(position,text,reply,thought);
                 draft=""; persist();
-                transcript.finish(reply);
+                transcript.finish(reply,thought);
                 replaceComposer(false);
             });
             if(append) { transcript.begin(history(),text); replaceComposer(true); }
             else render();
         } catch (Exception e) { toast("消息生成失败，请缩短内容。"); }
     }
-
     private void replaceComposer(boolean busy) {
         chat.detach(screen);
         chat=new ChatPage(this,null,files);
@@ -436,6 +423,9 @@ public final class MainActivity extends Ui {
         pad(t,16,5); screen.addView(t);
         replaceComposer(false);
     }
+    private boolean current(Relay active) {
+        return request==active && !isDestroyed() && !isFinishing() && transcript!=null;
+    }
     interface Completion { void accept(JSONObject data) throws Exception; }
     private void fetch(String route,String base,String key,JSONObject body,TextView status,Completion done) {
         if (request != null) { toast("请求进行中。"); return; }
@@ -443,10 +433,9 @@ public final class MainActivity extends Ui {
         if (status != null) { status.setTextColor(INK); status.setText("正在连接…"); }
         worker.execute(() -> {
             try {
-                JSONObject data = active.call(base,key,route,body,Transcript.coalesced(handler,partial -> {
-                    if(request==active && !isDestroyed() && !isFinishing() && transcript!=null)
-                        transcript.update(partial);
-                }));
+                JSONObject data = active.call(base,key,route,body,
+                    Transcript.coalesced(handler,s->{ if(current(active)) transcript.update(s); }),
+                    Transcript.coalesced(handler,t->{ if(current(active)) transcript.thinking(t); }));
                 runOnUiThread(() -> {
                     if (request != active || isDestroyed() || isFinishing()) return;
                     request = null; busyStatus = null;

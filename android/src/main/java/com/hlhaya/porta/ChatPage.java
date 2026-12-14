@@ -155,6 +155,12 @@ final class ChatPage {
         input.setEnabled(!busy);
         input.setPadding(u.dp(2),u.dp(11),u.dp(3),u.dp(11));
         u.place(row,input,0,-2,1);
+        // 也接住输入框上下的 4 dp 内边距。文字、工具和发送按钮仍优先处理点击。
+        if(!busy) {
+            row.setOnClickListener(v->u.focusInput(input));
+            row.setFocusable(false);
+            row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
         FrameLayout hit = new Motion.Pressable(u);
         FrameLayout circle = new FrameLayout(u);
         circle.setBackground(u.shape(u.ACCENT,20,false));

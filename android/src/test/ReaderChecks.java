@@ -149,7 +149,8 @@ final class ReaderChecks {
         for(int i=1;i<=40;i++) book.complete(2,"第 "+i+" 天的记录","### 城市散步 · "+i+"\n\n街角有一家新开的书店。翻到一页旧地图，发现昨天经过的那栋楼曾是一座剧场。\n\n> 明天去看看河对岸。");
         book.rename(2,"四十天的散步日记");
         if(theme>2) {
-            book.complete(3,QUESTION,ANSWER);
+            book.complete(3,QUESTION,ANSWER,Thought.read(new JSONObject()
+                    .put("reasoning_summary",ThoughtChecks.SUMMARY)));
             book.rename(3,"Python 与求根公式");
             data.put("active",3);
         }

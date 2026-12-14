@@ -37,6 +37,7 @@ private struct Home: View {
     @Environment(\.scenePhase) private var phase
     @AppStorage("stream") private var stream = true
     @State private var following = true
+    @State private var opened = Set<UUID>()
     @State private var first = true
     @State private var replay = false
     @State private var sheet: Sheet?
@@ -121,6 +122,10 @@ private struct Home: View {
                 .frame(maxWidth:.infinity,alignment:.trailing)
         } else {
             VStack(alignment:.leading,spacing:4) {
+                if let note = line.thought {
+                    ThoughtPanel(note:note,answerID:line.id,waitingSince:nil,paper:paper,
+                                 opened:$opened,following:$following)
+                }
                 RichReply(source:line.content).equatable()
                 HStack(spacing:0) {
                     CopyAction(text:line.content,label:"复制回复",alignment:.leading)
@@ -149,18 +154,24 @@ private struct Home: View {
                     ForEach(store.current.messages) { line in row(line) }
                     if let pending = store.pending {
                         row(pending)
-                        if store.partial.isEmpty { ProgressView("正在回复…") }
-                        else {
-                            let sections = store.sections
-                            VStack(alignment:.leading,spacing:12) {
-                                ForEach(sections.finished.indices,id:\.self) { i in
-                                    RichReply(source:sections.finished[i]).equatable()
+                        VStack(alignment:.leading,spacing:4) {
+                            if store.thought != nil || store.partial.isEmpty {
+                                ThoughtPanel(note:store.thought,answerID:store.replyID,
+                                             waitingSince:store.partial.isEmpty ? store.sentAt : nil,
+                                             paper:paper,opened:$opened,following:$following)
+                            }
+                            if !store.partial.isEmpty {
+                                let sections = store.sections
+                                VStack(alignment:.leading,spacing:12) {
+                                    ForEach(sections.finished.indices,id:\.self) { i in
+                                        RichReply(source:sections.finished[i]).equatable()
+                                    }
+                                    if !sections.tail.isEmpty { RichReply(source:sections.tail,streaming:true).equatable() }
                                 }
-                                if !sections.tail.isEmpty { RichReply(source:sections.tail,streaming:true).equatable() }
-                            }.background {
-                                GeometryReader { box in
-                                    Color.clear.preference(key:ReplyHeight.self,value:box.size.height)
-                                }
+                            }
+                        }.background {
+                            GeometryReader { box in
+                                Color.clear.preference(key:ReplyHeight.self,value:box.size.height)
                             }
                         }
                     }
@@ -197,6 +208,7 @@ private struct Home: View {
                 }
             }
             .onChange(of:store.current.id,initial:true) { _, _ in
+                opened.removeAll()
                 following = store.searchLine == nil
                 if let hit = store.searchLine { proxy.scrollTo(hit,anchor:.top) }
                 else { proxy.scrollTo("end") }

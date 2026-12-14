@@ -62,10 +62,14 @@ final class Relay {
                 (unit.matches("[A-Z]{3}") ? " " + unit : "");
     }
 
-    static String answer(JSONObject data) throws Problem {
+    static JSONObject responseMessage(JSONObject data) {
         JSONArray choices = data.optJSONArray("choices");
         JSONObject first = choices == null ? null : choices.optJSONObject(0);
-        JSONObject msg = first == null ? null : first.optJSONObject("message");
+        return first == null ? null : first.optJSONObject("message");
+    }
+
+    static String answer(JSONObject data) throws Problem {
+        JSONObject msg=responseMessage(data);
         Object content = msg == null ? null : msg.opt("content");
         if (!(content instanceof String) || ((String) content).trim().isEmpty())
             throw new Problem("模型没有返回文本。请核对模型及协议，再决定是否重发。");
@@ -107,9 +111,10 @@ final class Relay {
     }
 
     JSONObject call(String address, String key, String route, JSONObject body) throws Exception {
-        return call(address,key,route,body,null);
+        return call(address,key,route,body,null,null);
     }
-    JSONObject call(String address,String key,String route,JSONObject body,Consumer<String> progress) throws Exception {
+    JSONObject call(String address,String key,String route,JSONObject body,
+                    Consumer<String> progress,Consumer<Thought> thinking) throws Exception {
         checkKey(key);
         URL url = new URL(base(address) + "/" + route);
         HttpsURLConnection c = (HttpsURLConnection) url.openConnection();
@@ -137,7 +142,7 @@ final class Relay {
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream buf = new ByteArrayOutputStream()) {
                 String type=c.getContentType();
                 if (stream && type!=null && type.toLowerCase(java.util.Locale.ROOT).startsWith("text/event-stream"))
-                    return events(in,progress);
+                    return events(in,progress,thinking);
                 byte[] block = new byte[8192];
                 for (int n; (n = in.read(block)) != -1;) {
                     if (cancelled) throw new InterruptedException();
@@ -154,6 +159,10 @@ final class Relay {
 
     // 按 SSE 空行分帧。只提交正常结束的文本，连接中断不能伪装成完整回答。
     JSONObject events(InputStream source, Consumer<String> progress) throws Exception {
+        return events(source,progress,null);
+    }
+    JSONObject events(InputStream source,Consumer<String> progress,Consumer<Thought> thinking) throws Exception {
+        Thought.Buffer notes=new Thought.Buffer();
         InputStream limited=new FilterInputStream(source) {
             int remaining=2097152;
             @Override public int read(byte[] b,int off,int len) throws IOException {
@@ -187,7 +196,10 @@ final class Relay {
             if(choice==null || choice.optInt("index",0)!=0) continue;
             if(!choice.isNull("finish_reason")) ended=true;
             JSONObject delta=choice.optJSONObject("delta");
-            if(delta==null || !(delta.opt("content") instanceof String)) continue;
+            if(delta==null) continue;
+            notes.add(delta,text.length()==0?thinking:null);
+            if(!(delta.opt("content") instanceof String) || delta.getString("content").isEmpty()) continue;
+            if(text.length()==0) notes.flush(thinking);
             text.append(delta.getString("content"));
             if(text.length()>64000) throw new Problem("回复太长，请缩小提问范围。");
             long now=System.nanoTime();
@@ -197,7 +209,9 @@ final class Relay {
             }
         }
         if(!ended) throw new Problem("回复中断，未将这次回复加入对话。");
-        return new JSONObject().put("choices",new JSONArray().put(new JSONObject()
-                .put("message",message("assistant",text.toString()))));
+        JSONObject message=message("assistant",text.toString());
+        Thought thought=notes.value();
+        if(thought!=null) thought.save(message);
+        return new JSONObject().put("choices",new JSONArray().put(new JSONObject().put("message",message)));
     }
 }
