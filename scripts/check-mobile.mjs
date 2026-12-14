@@ -29,7 +29,7 @@ const definitions = [...pbx.matchAll(/^\s*([A-F0-9]{24}) = \{/gm)].map(m => m[1]
 const ids = new Set(definitions)
 assert.equal(definitions.length, ids.size, 'duplicate project object')
 for (const m of pbx.matchAll(/\b[A-F0-9]{24}\b/g)) assert.ok(ids.has(m[0]),m[0])
-for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','RichReply.swift','ReadingStyles.swift']) {
+for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','RichReply.swift','ReadingStyles.swift','Personal.swift']) {
   assert.ok(pbx.includes('path = '+filename+';') && existsSync(file('ios/Porta/' + filename)))
 }
 assert.ok(!read('android/build.ps1').includes('..\\..\\artwork'))
@@ -191,3 +191,28 @@ assert.throws(()=>checkNotes(thought.replace('reasoning_content','other'),iosTho
 assert.throws(()=>checkNotes(thought,iosThought.replace('"content":$0.content','"content":$0.thought'),relay),/sent as context/)
 assert.throws(()=>checkNotes(thought,iosThought,relay.replace('line.getString("role")','line.getString("reasoning_content")')),/sent as context/)
 console.log('PASS thought fields, bounded local notes and request isolation')
+
+const spaces = read(root+'Spaces.java')
+const personal = read('ios/Porta/Personal.swift')
+function verifyPersonal(androidSource, iosSource) {
+  for (const source of [androidSource,iosSource]) {
+    for (const required of ['https://api.hlhaya.cn/v1','days=90&timezone=Asia%2FTaipei&start_date=',
+        'daily_usage','actual_cost','quota_limited','钱包余额','密钥剩余额度','退出授权']) {
+      assert.ok(source.includes(required),'missing personal contract '+required)
+    }
+  }
+  assert.ok(androidSource.includes('vault.enqueue(spaces.local,') &&
+    androidSource.includes('spaces.leave(); switchSpace(HOME)') &&
+    androidSource.includes('active=local; secret=""; report=null;') &&
+    !androidSource.includes('space.put("key",'),'guest and official mixed')
+  assert.ok(iosSource.includes('scope == spaceID') && iosSource.includes('store.spaceID == id') &&
+    iosSource.includes('AES.GCM.open') && iosSource.includes('AES.GCM.seal') &&
+    iosSource.includes('guard !official else') && iosSource.includes('suspended = nil'),'scope missing')
+}
+const a = spaces + client + read(root+'PersonalPage.java')
+const i = store + personal
+verifyPersonal(a,i)
+assert.throws(()=>verifyPersonal(a.replace('vault.enqueue(spaces.local,','vault.enqueue(state,'),i),/guest and official/)
+assert.throws(()=>verifyPersonal(a,i.replace('scope == spaceID','true')),/scope missing/)
+assert.throws(()=>verifyPersonal(a,i.replace('https://api.hlhaya.cn','https://other.invalid')),/personal contract/)
+console.log('PASS official origin, account boundaries and usage fields')

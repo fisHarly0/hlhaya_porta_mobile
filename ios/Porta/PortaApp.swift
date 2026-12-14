@@ -6,7 +6,7 @@ import UIKit
     @AppStorage("mode") private var mode = 0
     var body: some Scene {
         WindowGroup {
-            Home().environmentObject(store)
+            Home().id(store.spaceID).environmentObject(store)
                 .preferredColorScheme(mode == 0 ? nil : mode == 2 ? .dark : .light)
         }
     }
@@ -425,7 +425,13 @@ private struct SettingsPage: View {
 
     var body: some View {
         Form {
-            Section("模型服务") {
+            NavigationLink("个人记录") { PersonalView() }
+            if store.official {
+                Picker("官方模型",selection:Binding(get:{store.service.model},set:store.choose)) {
+                    ForEach(store.officialModels,id:\.self) { Text($0).tag($0) }
+                }
+                Button("退出授权",role:.destructive) { store.leave() }
+            } else { Section("模型服务") {
                 Group {
                     TextField("服务地址",text:$address).keyboardType(.URL)
                     SecureField(store.service.key.isEmpty ? "API Key" : "留空保留原密钥",text:$key)
@@ -434,6 +440,7 @@ private struct SettingsPage: View {
                 Text("发送后，问题和最近的对话会交给你选择的服务处理。").font(.footnote)
                 Button("保存",action:save)
                 if !notice.isEmpty { Text(notice).foregroundStyle(.red) }
+            }
             }
             Section("对话") { Toggle("流式回复",isOn:$stream) }
             Section("外观") {
@@ -451,11 +458,11 @@ private struct SettingsPage: View {
                         do { try store.clearHistory(); dismiss() } catch { notice = "清除失败，请检查本机存储。" }
                     }
                 }
-            Button("清除本机数据",role:.destructive) { confirm = true }
+            if !store.official { Button("清除本机数据",role:.destructive) { confirm = true } }
         }
         .navigationTitle("设置").navigationBarTitleDisplayMode(.inline)
         .onAppear { address = store.service.base; model = store.service.model }
-        .confirmationDialog("删除所有本机对话和密钥？",isPresented:$confirm) {
+        .confirmationDialog("删除本机及所有官方空间的对话和密钥？",isPresented:$confirm) {
             Button("清除",role:.destructive) {
                 do { try store.clear(); dismiss() } catch { notice = "清除失败，请检查本机存储。" }
             }

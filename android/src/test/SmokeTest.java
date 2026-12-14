@@ -38,6 +38,14 @@ public final class SmokeTest extends Instrumentation {
         @Override public Certificate[] getServerCertificates(){return null;}
         @Override public OutputStream getOutputStream(){return bytes;}
         @Override public int getResponseCode(){
+            if("api.hlhaya.cn".equals(url.getHost()) && !getInstanceFollowRedirects()) {
+                if(!getRequestProperty("Authorization").matches("Bearer mock-[ABCD]")) return 401;
+                if(url.getPath().endsWith("/usage") && getRequestProperty("Authorization").endsWith("-C")) return 503;
+                if(url.getPath().endsWith("/usage") && getRequestProperty("Authorization").endsWith("-D")) return 403;
+                if(url.getPath().endsWith("/usage") && !url.getQuery().contains("days=90")) return 400;
+                if(url.getPath().endsWith("/completions")) { posts++; body=bytes.toString(); }
+                return 200;
+            }
             if (!"porta.invalid".equals(url.getHost()) || getInstanceFollowRedirects() ||
                     !"Bearer fixture-only".equals(getRequestProperty("Authorization"))) return 401;
             if (url.getPath().equals("/v1/chat/completions")) {
@@ -58,6 +66,26 @@ public final class SmokeTest extends Instrumentation {
                 case "/v1/usage": data = "{\"balance\":12.5,\"unit\":\"USD\"}"; break;
                 case "/v1/chat/completions": data = "{\"choices\":[{\"message\":{\"reasoning_content\":\"fixture detail\",\"content\":\"received\"}}]}"; break;
                 default: throw new IOException();
+            }
+            if("api.hlhaya.cn".equals(url.getHost()) && url.getPath().endsWith("/usage")) {
+                try {
+                    boolean a=getRequestProperty("Authorization").equals("Bearer mock-A");
+                    JSONArray days=new JSONArray();
+                    int sum=0;
+                    for(int i=0;i<90;i++) {
+                        int n=(i*13+9)%23;
+                        if(n<8) continue;
+                        sum+=n;
+                        days.put(new JSONObject().put("date",Spaces.today().minusDays(i).toString())
+                            .put("requests",n).put("total_tokens",n*524).put("actual_cost",n*0.01));
+                    }
+                    JSONObject total=new JSONObject().put("requests",sum).put("total_tokens",sum*524)
+                            .put("actual_cost",sum*0.01).put("model","test-a");
+                    data=a?new JSONObject().put("balance",18.5).put("mode","unrestricted")
+                            .put("daily_usage",days).put("usage",new JSONObject().put("total",total))
+                            .put("model_stats",new JSONArray().put(total)).toString():
+                            "{\"mode\":\"quota_limited\",\"remaining\":0,\"status\":\"active\"}";
+                } catch(Exception e) { throw new IOException(); }
             }
             if(playback && url.getPath().endsWith("/completions")) return ThoughtChecks.replayStream();
             if(url.getPath().endsWith("/completions") && (body.contains("stop-case") || body.contains("note-case"))) {
@@ -158,7 +186,7 @@ public final class SmokeTest extends Instrumentation {
     }
     private View find(View root,String id) {
         if (id.contentEquals(root.getContentDescription() == null ? "" : root.getContentDescription()) ||
-                root instanceof TextView && !id.equals("API Key") && !id.equals("服务地址") &&
+                root instanceof TextView && !id.equals("个人密钥") && !id.equals("API Key") && !id.equals("服务地址") &&
                 !id.equals("模型 ID") && id.contentEquals(((TextView) root).getText())) return root;
         if (root instanceof ViewGroup) {
             ViewGroup g = (ViewGroup) root;
@@ -208,6 +236,19 @@ public final class SmokeTest extends Instrumentation {
         ui(() -> check(find(app.getWindow().getDecorView(),"消息内容").isShown()));
     }
 
+    private void connect(MainActivity app,String id) {
+        ui(()->{
+            click(app,"历史对话"); click(app,"设置"); click(app,"个人记录");
+            edit(app,"个人密钥","mock-"+id); click(app,"授权并查看");
+        });
+    }
+    private void home(MainActivity app) {
+        ui(()->{ click(app,"返回"); click(app,"返回"); });
+    }
+    private void exitSpace(MainActivity app) {
+        ui(()->{ click(app,"历史对话"); click(app,"设置"); click(app,"退出授权"); });
+    }
+
     @Override public void onStart() {
         Bundle result = new Bundle();
         try {
@@ -235,6 +276,12 @@ public final class SmokeTest extends Instrumentation {
             step = "start";
             Vault vault = new Vault(getTargetContext());
             vault.clear();
+            if(reading==9) {
+                vault.save(new JSONObject().put("intro",false));
+                MainActivity demo=launch(); visible(demo,"消息内容");
+                connect(demo,"A"); visible(demo,"钱包余额  18.50 USD");
+                Thread.sleep(45000); ui(demo::finish); finish(Activity.RESULT_OK,result); return;
+            }
             if(reading>=6 && reading<=8) {
                 step="frame probe";
                 vault.save(new JSONObject().put("intro",false));
@@ -474,9 +521,40 @@ public final class SmokeTest extends Instrumentation {
                 check(find(third.getWindow().getDecorView(),"跳过开场动画")==null);
                 check(find(third.getWindow().getDecorView(),"消息内容")!=null);
                 check(find(third.getWindow().getDecorView(),"draft two") instanceof EditText);
-                third.finish();
             });
             check(posts==5);
+            step="official isolation";
+            check(Spaces.denied(new JSONObject().put("status","expired").put("isValid",true)));
+            check(Spaces.balance(new JSONObject().put("mode","unrestricted").put("remaining",-1)).equals("订阅额度不限"));
+            connect(third,"bad");
+            visible(third,"密钥无效或没有访问权限，请核对模型设置。");
+            ui(()->{edit(third,"个人密钥","mock-A"); click(third,"授权并查看");});
+            visible(third,"钱包余额  18.50 USD");
+            home(third);
+            ui(()->{
+                check(find(third.getWindow().getDecorView(),"draft two")==null);
+                edit(third,"消息内容","A-only"); click(third,"发送");
+            });
+            visible(third,"received");
+            check(!body.contains("first") && body.contains("A-only") && posts==6);
+            ui(()->edit(third,"消息内容","private-draft"));
+            exitSpace(third); visible(third,"draft two");
+            connect(third,"B"); visible(third,"密钥剩余额度  0.00 USD");
+            ui(()->check(find(third.getWindow().getDecorView(),"钱包余额  18.50 USD")==null));
+            home(third);
+            ui(()->{
+                check(find(third.getWindow().getDecorView(),"A-only")==null);
+                check(find(third.getWindow().getDecorView(),"private-draft")==null);
+            });
+            exitSpace(third); connect(third,"A"); visible(third,"钱包余额  18.50 USD");
+            home(third); visible(third,"private-draft"); visible(third,"A-only");
+            exitSpace(third); visible(third,"draft two");
+            connect(third,"C"); visible(third,"额度暂不可用");
+            ui(()->click(third,"退出授权")); visible(third,"draft two");
+            connect(third,"D"); visible(third,"密钥无效或没有访问权限，请核对模型设置。");
+            check(vault.load().getJSONObject("official").length()==3);
+            check(!vault.load().toString().contains("mock-"));
+            ui(third::finish);
             vault.clear();
             check(vault.load().length()==0);
             result.putString("result","PASS checks="+checks+" mockPOSTs="+posts);

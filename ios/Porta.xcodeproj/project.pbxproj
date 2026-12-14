@@ -9,6 +9,8 @@
         A00000000000000000000026 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
         A00000000000000000000022 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RichReply.swift; sourceTree = "<group>"; };
         A00000000000000000000023 = { isa = PBXBuildFile; fileRef = A00000000000000000000022; };
+        A00000000000000000000028 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Personal.swift; sourceTree = "<group>"; };
+        A00000000000000000000029 = { isa = PBXBuildFile; fileRef = A00000000000000000000028; };
         A00000000000000000000020 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Opening.swift; sourceTree = "<group>"; };
         A00000000000000000000021 = { isa = PBXBuildFile; fileRef = A00000000000000000000020; };
         A00000000000000000000001 = {
@@ -40,10 +42,10 @@
         };
         A00000000000000000000006 = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; CLANG_ENABLE_MODULES = YES; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; ENABLE_TESTABILITY = YES; }; name = Debug; };
         A00000000000000000000007 = { isa = XCBuildConfiguration; buildSettings = { SDKROOT = iphoneos; CLANG_ENABLE_MODULES = YES; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
-        A00000000000000000000008 = { isa = PBXGroup; children = (A00000000000000000000014, A00000000000000000000015, A00000000000000000000020, A00000000000000000000022, A00000000000000000000024, A00000000000000000000026,); path = Porta; sourceTree = "<group>"; };
+        A00000000000000000000008 = { isa = PBXGroup; children = (A00000000000000000000014, A00000000000000000000015, A00000000000000000000020, A00000000000000000000022, A00000000000000000000024, A00000000000000000000026, A00000000000000000000028,); path = Porta; sourceTree = "<group>"; };
         A00000000000000000000009 = { isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Porta.app; sourceTree = BUILT_PRODUCTS_DIR; };
         A00000000000000000000010 = { isa = XCConfigurationList; buildConfigurations = (A00000000000000000000016, A00000000000000000000017,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
-        A00000000000000000000011 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000018, A00000000000000000000019, A00000000000000000000021, A00000000000000000000023, A00000000000000000000025,); runOnlyForDeploymentPostprocessing = 0; };
+        A00000000000000000000011 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000018, A00000000000000000000019, A00000000000000000000021, A00000000000000000000023, A00000000000000000000025, A00000000000000000000029,); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000012 = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000013 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
         A00000000000000000000014 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortaApp.swift; sourceTree = "<group>"; };

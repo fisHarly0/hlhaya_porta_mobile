@@ -93,8 +93,11 @@ final class Relay {
         return new JSONObject().put("role", role).put("content", text);
     }
 
+    static final class Denied extends Problem {
+        Denied() { super("密钥无效或没有访问权限，请核对模型设置。"); }
+    }
     static Problem status(int code) {
-        if (code == 401 || code == 403) return new Problem("密钥无效或没有访问权限，请核对模型设置。");
+        if (code == 401 || code == 403) return new Denied();
         if (code == 402) return new Problem("可用余额不足，请向服务商核对。");
         if (code == 404) return new Problem("服务未提供该接口。请核对地址、模型和协议。");
         if (code == 429) return new Problem("请求太频繁或额度已用完，请稍后再试。");
@@ -176,6 +179,7 @@ final class Relay {
         BufferedReader r=new BufferedReader(new InputStreamReader(limited,StandardCharsets.UTF_8));
         StringBuilder text=new StringBuilder(), frame=new StringBuilder();
         boolean ended=false, first=true;
+        JSONObject usage=null;
         long last=0;
         for(String line;(line=r.readLine())!=null;) {
             if(cancelled) throw new InterruptedException();
@@ -191,6 +195,7 @@ final class Relay {
             if(raw.isEmpty()) continue;
             JSONObject part=new JSONObject(raw);
             if(part.has("error")) throw new Problem("服务在回复过程中返回错误。");
+            if(part.optJSONObject("usage")!=null) usage=part.optJSONObject("usage");
             JSONArray choices=part.optJSONArray("choices");
             JSONObject choice=choices==null?null:choices.optJSONObject(0);
             if(choice==null || choice.optInt("index",0)!=0) continue;
@@ -212,6 +217,6 @@ final class Relay {
         JSONObject message=message("assistant",text.toString());
         Thought thought=notes.value();
         if(thought!=null) thought.save(message);
-        return new JSONObject().put("choices",new JSONArray().put(new JSONObject().put("message",message)));
+        return new JSONObject().put("choices",new JSONArray().put(new JSONObject().put("message",message))).put("usage",usage);
     }
 }

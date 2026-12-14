@@ -4,9 +4,11 @@
 
 当前阶段为本地测试，尚未公开发布。移动端代码采用 [MIT](LICENSE)。品牌说明及参考实现见 [来源与许可](THIRD_PARTY_NOTICES.md)，数据处理、导出和反馈注意事项见 [安全说明](SECURITY.md)。
 
+打开「设置 → 个人记录」查看本机活动，或用 hlhaya 个人密钥打开独立的官方对话。官方模型、余额、近 90 天热力图和扣费明细由站点返回。查看[授权和本地数据边界](docs/account.md)。
+
 | 目录 | 内容 | 验证范围 |
 | --- | --- | --- |
-| [android](android/README.md) | 原生 Java，Android 8.0 起 | 0.3.4 调试包，Android 14 隔离模拟器。0.3.3 另有真机帧时间记录 |
+| [android](android/README.md) | 原生 Java，Android 8.0 起 | 0.4.0 调试包，Android 14 隔离模拟器。0.3.3 另有真机帧时间记录 |
 | [ios](ios/README.md) | SwiftUI，iOS 17 起 | 开发中，未用 Xcode 编译及上机 |
 | [shared](shared/presentation.json) | 开场、主题、历史与对话入口 | `node scripts/check-mobile.mjs` |
 | [artwork](artwork) | 项目自有图标与矢量参考 | 随移动端维护 |

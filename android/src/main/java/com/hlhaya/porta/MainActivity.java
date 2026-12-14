@@ -11,6 +11,7 @@ import org.json.*;
 public final class MainActivity extends Ui {
     private Vault vault;
     private JSONObject state;
+    private Spaces spaces;
     private int tab;
     private LinearLayout screen;
     private EditText composer;
@@ -42,7 +43,7 @@ public final class MainActivity extends Ui {
         vault.open(worker,data->runOnUiThread(()->{
             if(isDestroyed() || isFinishing()) return;
             if(data==null) { locked(); return; }
-            state=data;
+            spaces=new Spaces(data); state=data;
             appearance(mode());
             entrance=b==null && state.optBoolean("intro",true) && Motion.enabled();
             book=new ChatBook(state);
@@ -59,7 +60,7 @@ public final class MainActivity extends Ui {
     private void reset() {
         try {
             handler.removeCallbacks(saveDraft); dirty=false;
-            vault.clear(); state = new JSONObject(); book=new ChatBook(state); usage = ""; position = 0;
+            vault.clear(); spaces=new Spaces(new JSONObject()); state=spaces.active; book=new ChatBook(state); usage = ""; position = 0;
             draft = ""; notice = ""; tab = HOME; appearance(0); render();
         } catch (Exception e) { toast("清除失败，请检查系统存储后重试。"); }
     }
@@ -70,7 +71,7 @@ public final class MainActivity extends Ui {
         handler.removeCallbacks(saveDraft);
         dirty=false;
         set("active",position);
-        vault.enqueue(state,()->runOnUiThread(()->{
+        vault.enqueue(spaces.local,()->runOnUiThread(()->{
             if(!isDestroyed()) toast("本机加密保存失败。更改可能无法保留，请检查设备存储。");
         }));
     }
@@ -80,7 +81,7 @@ public final class MainActivity extends Ui {
         View v = getCurrentFocus();
         if (v != null) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(),0);
     }
-    private static final int HOME = 0, MODELS = 1, COMPUTER = 2, SETTINGS = 3;
+    private static final int HOME = 0, MODELS = 1, COMPUTER = 2, SETTINGS = 3, PERSONAL = 4;
     private int parent = HOME;
     private FrameLayout root;
     private HistoryDrawer drawer;
@@ -92,7 +93,8 @@ public final class MainActivity extends Ui {
     private void change(int target) {
         if (!canNavigate()) return;
         if (composer != null) draft = composer.getText().toString();
-        if (target == MODELS || target == COMPUTER) parent = tab;
+        if (target==MODELS && spaces.linked()) target=PERSONAL;
+        if (target == MODELS || target == COMPUTER || target==PERSONAL) parent = tab==PERSONAL?SETTINGS:tab;
         hideKeys(); tab = target; notice = ""; render();
     }
     @Override public void onBackPressed() {
@@ -129,7 +131,7 @@ public final class MainActivity extends Ui {
         persist(); render();
     }
     private void forgetChats() {
-        set("chats",new JSONArray()); set("details",new JSONArray()); set("compose",null);
+        set("chats",new JSONArray()); set("details",new JSONArray()); set("compose",null); set("ledger",null);
         book=new ChatBook(state);
         position=0; draft="";
         persist(); change(HOME);
@@ -213,7 +215,7 @@ public final class MainActivity extends Ui {
             LinearLayout bar = stack(true);
             pad(bar,6,4);
             place(bar,action("back","返回",this::onBackPressed),48,48,0);
-            String title = tab == SETTINGS ? "设置" : tab == MODELS ? "模型服务" : "连接电脑";
+            String title = tab == PERSONAL ? "个人记录" : tab == SETTINGS ? "设置" : tab == MODELS ? "模型服务" : "连接电脑";
             place(bar,single(title,19,INK),0,-2,1);
             screen.addView(bar);
         }
@@ -243,6 +245,7 @@ public final class MainActivity extends Ui {
             scroll.addView(page); place(screen,scroll,-1,0,1);
             if(tab==MODELS) settings(page);
             else if(tab==COMPUTER) Companion.show(this,page,get("bot"),bot->{set("bot",bot);persist();});
+            else if(tab==PERSONAL) personal(page);
             else preferences(page);
             Motion.appear(page,0,dp(6),190);
         }
@@ -255,7 +258,61 @@ public final class MainActivity extends Ui {
         int selected = state.optInt("theme",0);
         return selected >= 0 && selected < MODES.length ? selected : 0;
     }
+    private void switchSpace(int next) {
+        hideKeys(); handler.removeCallbacks(saveDraft);
+        dirty=false; state=spaces.active;
+        files=new ChatFiles(this,worker,this::toast);
+        book=new ChatBook(state); position=book.active(); draft=book.draft(position);
+        usage=notice=""; match=-1; parent=SETTINGS; tab=next;
+        appearance(mode()); persist(); render();
+    }
+    private void logout() {
+        if(request!=null) cancel();
+        spaces.leave(); switchSpace(HOME);
+    }
+    private void personal(LinearLayout page) {
+        PersonalPage view=new PersonalPage(this,page,spaces,new PersonalPage.Actions(){
+            public void authorize(EditText field,TextView status) {
+                String key=field.getText().toString().trim();
+                try { Relay.checkKey(key); }
+                catch(Relay.Problem e) { status.setText(e.getMessage()); return; }
+                hideKeys(); field.setText("");
+                catalog(key,status);
+            }
+            public void refresh(TextView status) { catalog(spaces.key(),status); }
+            public void logout() { MainActivity.this.logout(); }
+            public void pick() { pickModel(); }
+        });
+        TextView status=view.show();
+        if(spaces.linked() && spaces.end==null) catalog(spaces.key(),status);
+    }
+    private void catalog(String key,TextView status) {
+        if(request!=null) return;
+        fetch("models",Spaces.BASE,key,null,status,models->{
+            String[] ids=Relay.models(models);
+            java.time.LocalDate end=Spaces.today();
+            fetch(Spaces.route(end),Spaces.BASE,key,null,status,data->{
+                if(Spaces.denied(data)) throw new Relay.Denied();
+                spaces.connect(key,ids);
+                spaces.report=data; spaces.end=end;
+                switchSpace(PERSONAL);
+            }, ()->{
+                try {
+                    spaces.connect(key,ids);
+                    spaces.end=end;
+                    switchSpace(PERSONAL);
+                    toast("模型已连接，用量暂不可用。");
+                }
+                catch(Exception e) { status.setText("连接失败，请重试。"); }
+            });
+        });
+    }
     private void preferences(LinearLayout page) {
+        LinearLayout account=option("chat","个人记录",INK,()->change(PERSONAL));
+        place(account,single(spaces.linked()?"hlhaya":"本机",14,ACCENT),-2,-2,0);
+        place(account,symbol("next",MUTE),18,18,0);
+        page.addView(account);
+        if(spaces.linked()) page.addView(option("back","退出授权",RED,this::logout));
         heading(page,"外观");
         modePicker(page,mode(),index->{
             set("theme",index); persist(); appearance(index); render();
@@ -291,15 +348,17 @@ public final class MainActivity extends Ui {
         place(models,model,-2,-2,0);
         place(models,symbol("next",MUTE),18,18,0);
         page.addView(models);
+        if(!spaces.linked()) {
         LinearLayout computer = option("computer","连接电脑",INK,() -> change(COMPUTER));
         place(computer,symbol("next",MUTE),18,18,0);
         page.addView(computer);
+        }
         gap(page,14); line(page); gap(page,12);
-        heading(page,"本机数据");
+        heading(page,spaces.linked()?"当前空间":"本机数据");
         page.addView(option("chat","清空历史对话",INK,() ->
                 confirm("清空本机对话和草稿？","包括回收站中的对话，删除后无法恢复。模型设置和密钥会保留。",this::forgetChats)));
-        page.addView(option("bin","清除本机数据",RED,() ->
-                confirm("清除本机数据？","将删除所有对话、密钥和电脑连接设置，无法恢复。",this::reset)));
+        if(!spaces.linked()) page.addView(option("bin","清除本机数据",RED,() ->
+                confirm("清除本机数据？","将删除本机及所有官方空间的对话、密钥和电脑连接设置，无法恢复。",this::reset)));
     }
     private void pickModel() {
         if (!canNavigate()) return;
@@ -377,6 +436,7 @@ public final class MainActivity extends Ui {
     private void save(String base,String key,String id,JSONArray list,boolean changed) {
         if (changed) {
             if (!get("key").isEmpty()) draft = "";
+            set("ledger",null); set("compose",null);
             position=0; usage=""; set("chats",new JSONArray()); set("details",new JSONArray());
             book=new ChatBook(state); book.draft(0,draft);
         }
@@ -387,7 +447,7 @@ public final class MainActivity extends Ui {
         if (request != null) return;
         draft = composer.getText().toString().trim();
         if (draft.isEmpty()) { toast("请先输入消息。"); return; }
-        if (get("key").isEmpty() || get("model").isEmpty()) { change(MODELS); return; }
+        if (spaces.key().isEmpty() || get("model").isEmpty()) { change(MODELS); return; }
         if (position >= book.size() && book.size() >= ChatBook.LIMIT) {
             toast("本机已有 100 个会话，含回收站。请先彻底删除不需要的对话。"); return;
         }
@@ -398,10 +458,11 @@ public final class MainActivity extends Ui {
             book.draft(position,text); persist();
             boolean append=history().length()>0 && !transcript.hasNewer() && notice.isEmpty();
             hideKeys(); notice = "";
-            fetch("chat/completions",get("base"),get("key"),payload,null,data -> {
+            fetch("chat/completions",spaces.base(),spaces.key(),payload,null,data -> {
                 String reply = Relay.answer(data);
                 Thought thought=Thought.read(Relay.responseMessage(data));
                 book.complete(position,text,reply,thought);
+                spaces.record(data);
                 draft=""; persist();
                 transcript.finish(reply,thought);
                 replaceComposer(false);
@@ -428,6 +489,9 @@ public final class MainActivity extends Ui {
     }
     interface Completion { void accept(JSONObject data) throws Exception; }
     private void fetch(String route,String base,String key,JSONObject body,TextView status,Completion done) {
+        fetch(route,base,key,body,status,done,null);
+    }
+    private void fetch(String route,String base,String key,JSONObject body,TextView status,Completion done,Runnable unavailable) {
         if (request != null) { toast("请求进行中。"); return; }
         Relay active = new Relay(); request = active; busyStatus = status;
         if (status != null) { status.setTextColor(INK); status.setText("正在连接…"); }
@@ -445,7 +509,9 @@ public final class MainActivity extends Ui {
             } catch (Exception e) {
                 runOnUiThread(() -> {
                     if (request != active || isDestroyed() || isFinishing()) return;
-                    request = null; busyStatus = null; fail(status,e);
+                    request = null; busyStatus = null;
+                    if(unavailable!=null && !(e instanceof Relay.Denied)) unavailable.run();
+                    else fail(status,e);
                 });
             }
         });
@@ -454,6 +520,10 @@ public final class MainActivity extends Ui {
         String msg = e instanceof Relay.Problem ? e.getMessage() :
                 e instanceof JSONException ? "响应格式不兼容，请检查模型服务和设置。" :
                 "无法完成请求，请检查网络、证书和地址。";
+        if(spaces.linked() && tab==PERSONAL && status!=null && !(e instanceof Relay.Denied)) {
+            spaces.report=null; spaces.end=Spaces.today(); render(); toast(msg); return;
+        }
+        if(e instanceof Relay.Denied && spaces.linked()) { logout(); toast(msg); return; }
         if (status == null) {
             notice = msg + " 草稿已保留，请先核对用量。"; interrupted();
         } else { status.setTextColor(RED); status.setText(msg); }

@@ -12,7 +12,7 @@ $id='com.hlhaya.porta.selftest'
 $runner="$id/com.hlhaya.porta.SmokeTest"
 if ((& $adb -s $Serial get-state) -ne 'device') {throw '指定的测试设备未就绪'}
 $info=& $adb -s $Serial shell dumpsys package $id
-if (!($info -match 'versionName=0\.3\.4$')) {throw '请先安装本轮独立自测包'}
+if (!($info -match 'versionName=0\.4\.0$')) {throw '请先安装本轮独立自测包'}
 if ((& $adb -s $Serial shell settings get global animator_duration_scale) -notmatch '^(1(\.0+)?|null)$') {
     throw '本测试按系统动画倍率 1 倍采集，当前倍率与对照组不同。未更改设备设置。'
 }

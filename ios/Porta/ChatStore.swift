@@ -1,5 +1,6 @@
 import Foundation
 import Security
+import CryptoKit
 import SwiftUI
 
 struct Line: Identifiable, Codable {
@@ -79,7 +80,7 @@ struct Service: Codable {
     }
 }
 
-private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+final class NoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask,
                     willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
                     completionHandler: @escaping (URLRequest?) -> Void) {
@@ -141,6 +142,7 @@ private enum Reply {
         let session = URLSession(configuration:config,delegate:NoRedirect(),delegateQueue:nil)
         defer { session.invalidateAndCancel() }
         let (bytes,response) = try await session.bytes(for:request)
+        if let http = response as? HTTPURLResponse, [401,403].contains(http.statusCode) { throw Official.Failure.denied }
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode)
             else { throw URLError(.badServerResponse) }
         let sse = http.mimeType?.lowercased() == "text/event-stream"
@@ -214,11 +216,89 @@ private enum Reply {
     private var drafts: [UUID:String] = [:]
     private var empty = Conversation()
 
+    @Published private(set) var officialModels: [String] = []
+    @Published private(set) var report: UsageSnapshot?
+    @Published private(set) var spaceID = UUID()
+    private var counts: [String:Int] = [:]
+    private var suspended: (Service, Library)?
+    var official: Bool { suspended != nil }
+    var localDays: [UsagePoint] {
+        counts.map { UsagePoint(date:$0.key, requests:$0.value) }
+    }
+    private func snapshot() -> Library {
+        Library(chats:chats,drafts:drafts,blank:empty,selected:current.id,counts:counts)
+    }
+    private func restore(_ library: Library) {
+        delayed?.cancel()
+        chats = library.chats
+        drafts = library.drafts
+        counts = library.counts ?? [:]
+        empty = library.blank
+        current = chats.first { $0.id == library.selected && $0.removed != true } ?? empty
+        draft = drafts[current.id] ?? ""
+        interrupted = ""
+        searchLine = nil
+        pending = nil
+        thought = nil
+        partial = ""
+        error = ""
+        spaceID = UUID()
+    }
+    private func privateFile(_ key: String) throws -> URL {
+        let digest = SHA256.hash(data:Data((Official.base + "\n" + key).utf8))
+        let id = digest.map { String(format:"%02x",$0) }.joined()
+        return try historyFile().deletingLastPathComponent().appending(path:"official-" + id + ".bin")
+    }
+    private func encryptionKey(_ key:String) -> SymmetricKey {
+        SymmetricKey(data:SHA256.hash(data:Data(("Porta history v1\n" + key).utf8)))
+    }
+    func connect(_ key:String, models:[String], usage:UsageSnapshot?, scope:UUID) throws {
+        guard scope == spaceID, pending == nil, !locked, let first = models.first else { throw CancellationError() }
+        if official {
+            guard service.key == key else { throw CancellationError() }
+            officialModels = models
+            if !models.contains(service.model) { service.model = first }
+            report = usage
+            return
+        }
+        try persist()
+        let path = try privateFile(key)
+        let library: Library
+        if FileManager.default.fileExists(atPath:path.path) {
+            let sealed = try AES.GCM.SealedBox(combined:Data(contentsOf:path))
+            library = try JSONDecoder().decode(Library.self,from:AES.GCM.open(sealed,using:encryptionKey(key)))
+        } else {
+            let blank = Conversation()
+            library = Library(chats:[],drafts:[:],blank:blank,selected:blank.id)
+        }
+        suspended = (service,snapshot())
+        service = Service(base:Official.base,key:key,model:first)
+        officialModels = models
+        report = usage
+        restore(library)
+    }
+    func leave() {
+        guard let (original,library) = suspended else { return }
+        task?.cancel()
+        task = nil
+        let saved = (try? persist()) != nil
+        suspended = nil
+        report = nil
+        officialModels = []
+        service = original
+        restore(library)
+        if !saved { error = "已退出授权。部分对话未保存，请检查设备存储。" }
+    }
+    func choose(_ model: String) {
+        if official && officialModels.contains(model) && pending == nil { service.model = model }
+    }
+    func invalidateReport() { report = nil }
     private struct Library: Codable {
         var chats: [Conversation]
         var drafts: [UUID:String]
         var blank: Conversation
         var selected: UUID
+        var counts: [String:Int]? = nil
     }
     private var delayed: Task<Void,Never>?
     private(set) var sections = StreamingSections()
@@ -299,6 +379,7 @@ private enum Reply {
             if FileManager.default.fileExists(atPath:file.path) {
                 let data = try Data(contentsOf:file)
                 if let library = try? JSONDecoder().decode(Library.self,from:data) {
+                    counts = library.counts ?? [:]
                     chats = library.chats
                     drafts = library.drafts
                     empty = library.blank
@@ -324,8 +405,15 @@ private enum Reply {
     private func persist() throws {
         delayed?.cancel()
         remember()
-        let library = Library(chats:chats,drafts:drafts,blank:empty,selected:current.id)
-        try JSONEncoder().encode(library).write(to:historyFile(),options:[.atomic,.completeFileProtection])
+        let data = try JSONEncoder().encode(snapshot())
+        if official {
+            guard let bytes = try AES.GCM.seal(data,using:encryptionKey(service.key)).combined else {
+                throw CocoaError(.fileWriteUnknown)
+            }
+            try bytes.write(to:privateFile(service.key),options:[.atomic,.completeFileProtection])
+        } else {
+            try data.write(to:historyFile(),options:[.atomic,.completeFileProtection])
+        }
     }
 
     func select(_ chat: Conversation? = nil, hit: UUID? = nil) {
@@ -341,7 +429,13 @@ private enum Reply {
 
     func clear() throws {
         guard pending == nil, !locked else { return }
+        guard !official else { throw CocoaError(.fileWriteNoPermission) }
         try clearHistory()
+        let dir = try historyFile().deletingLastPathComponent()
+        for file in try FileManager.default.contentsOfDirectory(at:dir,includingPropertiesForKeys:nil)
+            where file.lastPathComponent.hasPrefix("official-") && file.pathExtension == "bin" {
+            try FileManager.default.removeItem(at:file)
+        }
         try Service.clear()
         service = Service()
     }
@@ -349,6 +443,7 @@ private enum Reply {
     func clearHistory() throws {
         guard pending == nil, !locked else { throw CocoaError(.fileWriteNoPermission) }
         chats.removeAll()
+        counts.removeAll()
         interrupted = ""
         searchLine = nil
         drafts.removeAll()
@@ -361,11 +456,24 @@ private enum Reply {
 
     func save(_ next: Service) throws {
         guard !locked, pending == nil else { throw CocoaError(.fileWriteNoPermission) }
+        guard !official else { throw CocoaError(.fileWriteNoPermission) }
         guard !requiresCleanup(for:next) else { throw CocoaError(.fileWriteFileExists) }
         _ = try next.endpoint()
         // 用户可能刚刚手动删空了草稿，先确保磁盘也已更新，再切换钥匙串。
-        if next.key != service.key || next.base != service.base { try persist() }
-        try next.write()
+        if next.key != service.key || next.base != service.base {
+            let previous = counts
+            counts = [:]
+            do {
+                try persist()
+                try next.write()
+            } catch {
+                counts = previous
+                try? persist()
+                throw error
+            }
+        } else {
+            try next.write()
+        }
         service = next
     }
 
@@ -404,6 +512,11 @@ private enum Reply {
                     if self.partial != value { self.partial = value }
                 }
                 guard !Task.isCancelled, pending?.id == question.id else { return }
+                if official { report = nil }
+                else {
+                    counts[Official.day(),default:0] += 1
+                    counts = counts.filter { $0.key >= Official.day(-89) }
+                }
                 current.updated = Date()
                 current.messages += [question,Line(id:replyID,role:"assistant",content:reply,thought:note)]
                 if current.id == empty.id { empty = Conversation() }
@@ -414,6 +527,11 @@ private enum Reply {
                 do { try persist() } catch { self.error = "本次对话未保存，请检查本机存储。" }
             } catch {
                 if !Task.isCancelled, pending?.id == question.id {
+                    if official, case Official.Failure.denied = error {
+                        leave()
+                        self.error = "授权已失效，已返回本机空间。"
+                        return
+                    }
                     interrupted = partial
                     self.error = "请求失败，已保留草稿。请核对模型、网络和用量。"
                 }
