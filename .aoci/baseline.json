@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-14T07:41:38Z",
-  "updated_at": "2026-12-14T07:47:30Z",
+  "updated_at": "2026-12-14T11:04:28Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -35,9 +35,9 @@
     },
     ".github/workflows/acceptance.yml": {
       "role": "index",
-      "sha256": "b275f3829969439237f2b83a9b4bc4bfbd23d6a24bae590549eb26f3536f39a9",
-      "size": 851,
-      "normalized_sha256": "b275f3829969439237f2b83a9b4bc4bfbd23d6a24bae590549eb26f3536f39a9"
+      "sha256": "a55c6e8ec6a1a95c7207b8c316c890456b6da20f0854b3b4620eac66034f2eca",
+      "size": 1022,
+      "normalized_sha256": "a55c6e8ec6a1a95c7207b8c316c890456b6da20f0854b3b4620eac66034f2eca"
     },
     ".gitignore": {
       "role": "index",
@@ -51,11 +51,17 @@
       "size": 16422,
       "normalized_sha256": "9396442b9257975ce4037e3c0b486a03705e8281225ba642e55043da7d185b9a"
     },
+    "CHANGELOG.md": {
+      "role": "index",
+      "sha256": "e0a3db5c5a5e3b2b7e457195aad81a15d9e00e0a59cafad804873f1153af67a0",
+      "size": 315,
+      "normalized_sha256": "e0a3db5c5a5e3b2b7e457195aad81a15d9e00e0a59cafad804873f1153af67a0"
+    },
     "CONTRIBUTING.md": {
       "role": "index",
-      "sha256": "42145dcd271355f6828f99e9036bafcc61346297ffbb6aea9272d1a729e21d79",
-      "size": 5587,
-      "normalized_sha256": "42145dcd271355f6828f99e9036bafcc61346297ffbb6aea9272d1a729e21d79"
+      "sha256": "a30db5d63cc4ba9b24374e0e7e0c250c55c9a8a875620dc90361d4ed36c33d2f",
+      "size": 5789,
+      "normalized_sha256": "a30db5d63cc4ba9b24374e0e7e0c250c55c9a8a875620dc90361d4ed36c33d2f"
     },
     "LICENSE": {
       "role": "index",
@@ -89,15 +95,15 @@
     },
     "android/build.ps1": {
       "role": "index",
-      "sha256": "626da9443b3206d34387a25b6d09da501c95fcea966306fe18f04ad8a8ff06fe",
-      "size": 3863,
-      "normalized_sha256": "626da9443b3206d34387a25b6d09da501c95fcea966306fe18f04ad8a8ff06fe"
+      "sha256": "1847e2b90f117eacece78a61e185351714891472fd73efea413877ff75ab51fc",
+      "size": 3959,
+      "normalized_sha256": "1847e2b90f117eacece78a61e185351714891472fd73efea413877ff75ab51fc"
     },
     "android/measure.ps1": {
       "role": "index",
-      "sha256": "911ae8ea2ee321f24a9966ef111ddd4a986ad36e3c985190f8ffd411fc73af59",
-      "size": 1857,
-      "normalized_sha256": "911ae8ea2ee321f24a9966ef111ddd4a986ad36e3c985190f8ffd411fc73af59"
+      "sha256": "a8adf0602260fb18a602b7af54462ece6498192056e7f48ad6b3247f94a1e15c",
+      "size": 2064,
+      "normalized_sha256": "a8adf0602260fb18a602b7af54462ece6498192056e7f48ad6b3247f94a1e15c"
     },
     "android/src/main/AndroidManifest.xml": {
       "role": "index",
@@ -353,9 +359,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "f07ba8ea44058735dbfb599e82b4268c16d5ab7349127e8762ff5392d3ddd206",
-      "size": 18800,
-      "normalized_sha256": "f07ba8ea44058735dbfb599e82b4268c16d5ab7349127e8762ff5392d3ddd206"
+      "sha256": "176619e8734b0846b073294b6d2b89ac5f2c77e64528d537a8a964c329cae830",
+      "size": 20173,
+      "normalized_sha256": "176619e8734b0846b073294b6d2b89ac5f2c77e64528d537a8a964c329cae830"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -400,15 +406,21 @@
     },
     "docs/standards.md": {
       "role": "index",
-      "sha256": "3c64ed48fe7eb591669c48020db8cd91a51520af47158814522f7e1d45075e7e",
-      "size": 2523,
-      "normalized_sha256": "3c64ed48fe7eb591669c48020db8cd91a51520af47158814522f7e1d45075e7e"
+      "sha256": "433fa0fded58bf44801d2841af98639c57bc0b8c01af203c89f309f61a9565b1",
+      "size": 2491,
+      "normalized_sha256": "433fa0fded58bf44801d2841af98639c57bc0b8c01af203c89f309f61a9565b1"
     },
     "docs/verification.md": {
       "role": "index",
       "sha256": "f82261a200dad2a48933d2e36f5d4447f9c65df4e8f4fca353fd5ebf91d57e03",
       "size": 43317,
       "normalized_sha256": "f82261a200dad2a48933d2e36f5d4447f9c65df4e8f4fca353fd5ebf91d57e03"
+    },
+    "docs/versioning.md": {
+      "role": "index",
+      "sha256": "ae11a7686ccb9ef6af069ad507aad6a9399a09c423b62a0c2d554f840bd56538",
+      "size": 2152,
+      "normalized_sha256": "ae11a7686ccb9ef6af069ad507aad6a9399a09c423b62a0c2d554f840bd56538"
     },
     "ios/Porta.xcodeproj/project.pbxproj": {
       "role": "index",
@@ -466,9 +478,9 @@
     },
     "scripts/acceptance.mjs": {
       "role": "index",
-      "sha256": "b8ce3243b9dffdcfcd800540a63d6b60ce653ed5f308f5b5fe0e6d28b09bb6af",
-      "size": 5541,
-      "normalized_sha256": "b8ce3243b9dffdcfcd800540a63d6b60ce653ed5f308f5b5fe0e6d28b09bb6af"
+      "sha256": "84778589a98833778308600ca668077221fd630b36036c26d3c85b300702c54e",
+      "size": 5533,
+      "normalized_sha256": "84778589a98833778308600ca668077221fd630b36036c26d3c85b300702c54e"
     },
     "scripts/acceptance.test.mjs": {
       "role": "index",
@@ -494,6 +506,18 @@
       "size": 3371,
       "normalized_sha256": "ae8eefe1cc6b38a32fedda4a526be3b784ad416b2baf98105e5fdb01d1ff39f9"
     },
+    "scripts/version.mjs": {
+      "role": "index",
+      "sha256": "12b8a8da9ec028d0cfd85750a940de01f5ab2ecf14ee4bc069a8105e05d62f6d",
+      "size": 4371,
+      "normalized_sha256": "12b8a8da9ec028d0cfd85750a940de01f5ab2ecf14ee4bc069a8105e05d62f6d"
+    },
+    "scripts/version.test.mjs": {
+      "role": "index",
+      "sha256": "b16bb01502479461129546b9f7787873fca76b4d10a424bd86114dda10b5b491",
+      "size": 1350,
+      "normalized_sha256": "b16bb01502479461129546b9f7787873fca76b4d10a424bd86114dda10b5b491"
+    },
     "shared/account.json": {
       "role": "index",
       "sha256": "506d3136db82c174ef1d5a16661a2107084b3b2b98c65918362ce04076a855c6",
@@ -505,6 +529,12 @@
       "sha256": "3d4821dcf7c573c93b4e12cd9cd9d204f128e6a5afbfc3538df26def21446a4b",
       "size": 1068,
       "normalized_sha256": "3d4821dcf7c573c93b4e12cd9cd9d204f128e6a5afbfc3538df26def21446a4b"
+    },
+    "versions.json": {
+      "role": "index",
+      "sha256": "219e7e8cfec9e44186d546c27bee0c68849d0cc281461dd06b3d63a68c154e23",
+      "size": 195,
+      "normalized_sha256": "219e7e8cfec9e44186d546c27bee0c68849d0cc281461dd06b3d63a68c154e23"
     }
   },
   "managed_scope": {

@@ -51,7 +51,7 @@ export function boundaries(file, source) {
 
 function checkVersions(paths, readText, errors) {
   const manifest = readText('android/src/main/AndroidManifest.xml');
-  const version = /android:versionName="(\d+\.\d+\.\d+)"/.exec(manifest)?.[1];
+  const version = /android:versionName="([^"]+)"/.exec(manifest)?.[1];
   if (!version || !readText('android/README.md').startsWith('# Porta Android '+version+' ')) {
     errors.push('Android 说明与清单版本不一致');
   }

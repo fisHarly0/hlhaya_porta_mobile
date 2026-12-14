@@ -1,0 +1,16 @@
+{
+  "android": [
+    {
+      "version": "0.4.0",
+      "build": 9,
+      "task": "045"
+    }
+  ],
+  "ios": [
+    {
+      "version": "0.1.0",
+      "build": 1,
+      "task": "1dac13e"
+    }
+  ]
+}

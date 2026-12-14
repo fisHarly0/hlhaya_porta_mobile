@@ -4,11 +4,13 @@
 .gitattributes[FC4T]: F:统一源码检出换行并保留图像二进制 | R:- | A:LF | S:-
 .gitignore[FS6T]: F:排除移动签名、调试构建、IDE 和环境文件 | R:code:scripts/acceptance.mjs | A:Git 排除模式 | S:不能保护已跟踪的凭据
 AGENTS.md[SG8S]: F:约定移动开发、授权和验证边界及索引维护 | R:code:CONTRIBUTING.md,code:docs/standards.md,code:docs/frontend-handoff.md | A:协作入口 | S:两仓独立，禁止把别的仓库索引或宿主配置带入
-CONTRIBUTING.md[SQ7T]: F:规定移动 Issue 分流、风险审批、平台验收和回退条件 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md | A:贡献指南 | S:合并不能代替原路径复验，未覆盖平台单列
+CONTRIBUTING.md[SQ7T]: F:规定移动 Issue 分流、风险审批、平台验收和回退条件 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md,code:docs/versioning.md | A:贡献指南 | S:合并不能代替原路径复验，未覆盖平台单列
 LICENSE[SG5T]: F:授予移动软件 MIT 使用许可并列明免责声明 | R:code:THIRD_PARTY_NOTICES.md | A:MIT | S:-
 README.md[SG7T]: F:介绍独立移动工程、版本、验收范围和贡献入口 | R:code:android/README.md,code:ios/README.md,code:CONTRIBUTING.md | A:移动仓首页 | S:Android 和 iOS 共享仓库但独立构建发版
 SECURITY.md[SS8T]: F:说明会话、密钥、导出和私密问题处置 | R:code:docs/account.md,code:CONTRIBUTING.md | A:私密报告流程 | S:清空资料不会撤回已导出的明文或吊销站点密钥
 THIRD_PARTY_NOTICES.md[SG5T]: F:区分自有品牌、交互参考、平台工具和第三方许可 | R:code:LICENSE | A:第三方声明 | S:参考交互不代表随包提供上游实现
+CHANGELOG.md[SV5T]: F:区分移动双端当前基线与尚未交付的变化 | R:code:docs/versioning.md | A:Unreleased | S:Android 和 iOS 各自记录验收版本
+versions.json[FV8T]: F:按顺序保存Android 和 iOS 独立产品版本、构建号与任务引用 | R:code:scripts/version.mjs | A:version,build,task | S:首条是迁移起点，末条驱动同步，旧记录须与 Git 基线一致
 
 ===/<repository>/.github/ISSUE_TEMPLATE/===
 bug.yml[FQ4T]: F:收集移动故障的环境、最短复现与用户影响 | R:code:CONTRIBUTING.md | A:bug 表单 | S:-
@@ -19,12 +21,12 @@ feature.yml[FQ4T]: F:征集需求、可替代方案与行为验收条件 | R:cod
 PULL_REQUEST_TEMPLATE.md[SQ5T]: F:规定改动、验证、复核和恢复五段说明 | R:code:scripts/acceptance.mjs | A:PR 描述模板 | S:HTML 注释不会计作正文
 
 ===/<repository>/.github/workflows/===
-acceptance.yml[OQ7T]: F:在贡献请求和主线推送上运行离线仓库与移动回归检查 | R:code:scripts/acceptance.mjs,code:scripts/check-mobile.mjs | A:Mobile acceptance | S:只有只读仓库权限，不构建签名安装包也不代替设备测试
+acceptance.yml[OQ7T]: F:在贡献请求和主线推送上运行离线仓库与移动回归检查 | R:code:scripts/acceptance.mjs,code:scripts/check-mobile.mjs,code:scripts/version.mjs | A:Mobile acceptance | S:只有只读仓库权限，不构建签名安装包也不代替设备测试
 
 ===/<repository>/android/===
 README.md[SV7T]: F:描述 Android 安装升级、自测、构建和记录页入口 | R:code:android/build.ps1,code:android/measure.ps1 | A:调试包与独立测试包用法 | S:相同证书可覆盖，卸载会丢失本机资料
-build.ps1[OV9T]: F:收集 Java 和资源，经 AAPT2、D8、调试签名及校验输出 APK | R:code:android/src/main/AndroidManifest.xml,code:android/tools/DebugSigner.java,code:android/src/test/SmokeTest.java | A:SelfTest,OutputRoot | S:仅自测包改写清单包名、注册测试入口和编入测试源码，签名材料位于仓库外
-measure.ps1[TP6T]: F:在指定设备自测包采集入口、流式与回读指标 | R:code:android/src/test/SmokeTest.java,code:android/src/test/FrameProbe.java | A:Serial | S:核对自测包版本和动画倍率，不强改系统倍率
+build.ps1[OV9T]: F:收集 Java 和资源，经 AAPT2、D8、调试签名及校验输出 APK | R:code:android/src/main/AndroidManifest.xml,code:android/tools/DebugSigner.java,code:android/src/test/SmokeTest.java,code:scripts/version.mjs | A:SelfTest,OutputRoot | S:仅自测包改写清单包名、注册测试入口和编入测试源码，签名材料位于仓库外
+measure.ps1[TP6T]: F:在指定设备自测包采集入口、流式与回读指标 | R:code:android/src/test/SmokeTest.java,code:android/src/test/FrameProbe.java,code:versions.json | A:Serial | S:核对自测包版本和构建号和动画倍率，不强改系统倍率
 
 ===/<repository>/android/src/main/===
 AndroidManifest.xml[FC8T]: F:声明 Android 启动活动、网络能力、备份和主题 | R:code:android/src/main/java/com/hlhaya/porta/MainActivity.java,code:android/build.ps1 | A:com.hlhaya.porta | S:禁明文流量与备份，构建脚本依赖原始包名和活动名替换自测入口
@@ -90,8 +92,9 @@ DebugSigner.java[OV7T]: F:从调试密钥库签署 APK 并核对签名与证书 
 account.md[SI8T]: F:说明个人密钥授权、空间切换和后续浏览器授权方案 | R:code:shared/account.json,code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:ios/Porta/ChatStore.swift | A:移动端账号边界 | S:授权码仍是协议提案，个人密钥不能证明网站用户身份
 frontend-handoff.md[SU7T]: F:界定移动 UI 交接文件与可复验交互路径 | R:code:docs/standards.md,code:shared/presentation.json | A:平台验收清单 | S:禁止以另一平台截图代验或在界面任务中更改授权
 round-030.md[SQ4T]: F:记录早期移动进场、阅读和历史恢复验收计划 | R:code:docs/verification.md | A:0.3.0 验收范围 | S:-
-standards.md[SQ7T]: F:规定双平台模块、数据边界、体积、兼容和交付要求 | R:code:docs/account.md,code:scripts/acceptance.mjs | A:移动工程约定 | S:超限旧文件只允许持平或缩减，平台独立发版
+standards.md[SQ7T]: F:规定双平台模块、数据边界、体积、兼容和交付要求 | R:code:docs/account.md,code:scripts/acceptance.mjs,code:docs/versioning.md | A:移动工程约定 | S:超限旧文件只允许持平或缩减，平台独立发版
 verification.md[SQ6M]: F:分版本记录移动原生回归、构建证据、贡献规则正反例和未验范围 | R:code:android/src/test/SmokeTest.java,code:scripts/check-mobile.mjs,code:scripts/acceptance.test.mjs | A:验收记录 | S:模拟服务与静态检查不能证明真实授权、远端工作流或 iOS 编译成功
+versioning.md[SV7T]: F:说明移动双平台版本分离和原生构建号的衔接与交付核验 | R:code:versions.json,code:scripts/version.mjs,code:CHANGELOG.md | A:交付操作、平台映射 | S:仅可在对应平台末尾追加交付，任务编号不触发产品升版
 
 ===/<repository>/ios/Porta.xcodeproj/===
 project.pbxproj[FV7T]: F:组织 iOS 源码编译阶段、应用目标和构建配置 | R:code:ios/Porta/Info.plist,code:ios/Porta/PortaApp.swift | A:Porta 工程 | S:加入新 Swift 源码需同时加入文件组及 Sources 阶段
@@ -114,6 +117,8 @@ acceptance.test.mjs[TQ5T]: F:用正反用例验证模板、敏感文件及移动
 check-mobile.mjs[TQ8M]: F:静态检查平台交互、工程引用、授权分区与数据传输约束 | R:code:shared/presentation.json,code:ios/Porta/ChatStore.swift,code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:移动离线回归入口 | S:含已知错误的反例验证，匹配源码结构不能证明编译成功或授权实际可用
 read-frames.mjs[XP5T]: F:分析窗口帧统计中的卡顿和阶段耗时 | R:- | A:命令行帧数据文件 | S:只统计首个完整块，各阶段不可相加
 read-probe.mjs[XP5T]: F:按动画分段统计独立包帧探针输出 | R:code:android/measure.ps1 | A:命令行采样文件 | S:触发时钟与屏幕实际显示时刻不同
+version.mjs[XV8T]: F:校验产品版本与构建记录，生成并按需同步Android 清单、说明及 Xcode 配置 | R:code:versions.json,code:scripts/version.test.mjs | A:order,validate,plan,--sync,--base | S:本地默认比对 HEAD，持续集成读取事件基线。iOS 营销版本去掉预发布后缀，构建记录保留完整版本
+version.test.mjs[TV6T]: F:验证预发布格式、递增与历史保护，对模拟配置执行重复同步 | R:code:scripts/version.mjs,code:versions.json | A:node --test | S:只在内存规划改动，不写回原生工程
 
 ===/<repository>/shared/===
 account.json[FI7T]: F:声明游客、自填及官方模式和拟议的授权与隔离策略 | R:code:docs/account.md | A:porta-account/v1 | S:授权码是离线方案，默认不导入游客历史、写 CLI 或签发永久密钥

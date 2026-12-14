@@ -11,6 +11,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
+& node (Join-Path $PSScriptRoot '..\scripts\version.mjs')
 $platform = Join-Path $SdkRoot 'platforms\android-34\android.jar'
 $aapt = if ($env:PORTA_AAPT2) { $env:PORTA_AAPT2 } else { (Get-Item -Path "$GradleCache\8.11.1\transforms\*\transformed\aapt2-8.7.2-12006047-windows\aapt2.exe" | Select-Object -First 1).FullName }
 $sig = (Get-Item -Path "$GradleCache\modules-2\files-2.1\com.android.tools.build\apksig\8.7.2\*\apksig-8.7.2.jar" | Select-Object -First 1).FullName
@@ -46,7 +47,7 @@ try {
 } finally { $zip.Dispose() }
 & "$JavaHome\bin\javac.exe" -encoding UTF-8 -cp $sig -d "$base\sign" "$PSScriptRoot\tools\DebugSigner.java"
 $versionName = ([xml]$manifest).manifest.GetAttribute('versionName','http://schemas.android.com/apk/res/android')
-if ($versionName -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Android version name' }
+if ($versionName -cnotmatch '^\d+\.\d+\.\d+(?:-(?:dev|alpha|beta|rc)\.[1-9]\d*)?$') { throw 'Invalid Android version name' }
 $apk = "$base\Porta-$versionName-$variant.apk"
 & "$JavaHome\bin\java.exe" -cp "$base\sign;$sig" DebugSigner $KeyStore "$base\unsigned.apk" $apk
 & $aapt dump badging $apk | Select-String '^package:|^sdkVersion|^targetSdkVersion|^uses-permission|^launchable-activity'
