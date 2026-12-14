@@ -142,6 +142,14 @@ final class ChatPage {
         input.setMinHeight(u.dp(48));
         input.setGravity(Gravity.CENTER_VERTICAL);
         input.setSaveEnabled(false);
+        input.setImeOptions(android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI |
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_FULLSCREEN);
+        input.setOnKeyListener((v,key,event)->{
+            if(key!=KeyEvent.KEYCODE_ENTER || !event.isCtrlPressed() || busy) return false;
+            if(event.getAction()==KeyEvent.ACTION_DOWN && event.getRepeatCount()==0 && input.isEnabled())
+                submit.run();
+            return true;
+        });
         input.setContentDescription("消息内容");
         input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(8000)});
         input.setEnabled(!busy);

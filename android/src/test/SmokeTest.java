@@ -20,10 +20,11 @@ public final class SmokeTest extends Instrumentation {
     private String step;
     private int checks;
     private boolean preview;
+    private int reading;
     private static volatile String body;
     private static volatile int posts;
 
-    @Override public void onCreate(Bundle b) { super.onCreate(b); preview = b != null && "1".equals(b.getString("preview")); start(); }
+    @Override public void onCreate(Bundle b) { super.onCreate(b); preview = b != null && "1".equals(b.getString("preview")); reading=b==null?0:Integer.parseInt(b.getString("reader","0")); start(); }
     private static class Local extends HttpsURLConnection {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         Local(URL url){ super(url); }
@@ -251,6 +252,12 @@ public final class SmokeTest extends Instrumentation {
             step = "start";
             Vault vault = new Vault(getTargetContext());
             vault.clear();
+            if(reading>0) {
+                vault.save(ReaderChecks.sample(reading));
+                result.putString("result","READER");
+                finish(Activity.RESULT_OK,result);
+                return;
+            }
             if (preview) {
                 // 使用独立包内的虚构内容验收排版，不写入用户安装的应用。
                 JSONArray h = new JSONArray()
@@ -368,6 +375,8 @@ public final class SmokeTest extends Instrumentation {
                     check(find(content,"复制代码")!=null && find(content,"const x = 1;")!=null);
                 } catch(Exception e) { throw new AssertionError(e); }
             });
+            step = "long reading";
+            ui(()->checks+=new ReaderChecks().run(second));
             step = "drawer";
             ui(() -> {
                 click(second,"新建对话");

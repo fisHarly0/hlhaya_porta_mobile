@@ -12,7 +12,8 @@ final class Opening extends FrameLayout {
     static final int DURATION = 1720;
     private final Ui ui;
     private final PortaMark logo;
-    private final View stamp;
+    private final View stamp,color,type;
+    private boolean sealed,written;
     private final float[] positions=new float[5];
     private final Paint letters = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.SUBPIXEL_TEXT_FLAG);
     private final ValueAnimator clock = ValueAnimator.ofFloat(0,DURATION);
@@ -48,11 +49,14 @@ final class Opening extends FrameLayout {
         letters.setColor(u.INK);
         wordWidth = letters.measureText(word);
         for(int i=1;i<positions.length;i++) positions[i]=letters.measureText(word,0,i);
-        // 只有这一小块绘图需要逐帧更新，移动由合成器处理，整页负责接住跳过手势。
-        stamp=new View(u) {
-            @Override protected void onDraw(Canvas c) { drawStamp(c); }
+        stamp=mark(false);
+        color=mark(true);
+        type=new View(u) {
+            @Override protected void onDraw(Canvas c) { drawWord(c); }
         };
-        addView(stamp,new FrameLayout.LayoutParams(u.dp(184),u.dp(214),Gravity.TOP|Gravity.LEFT));
+        type.setPivotY(u.dp(40));
+        type.setAlpha(0);
+        addView(type,new FrameLayout.LayoutParams(u.dp(152),u.dp(70),Gravity.TOP|Gravity.LEFT));
         setContentDescription("跳过开场动画");
         setOnClickListener(v -> finish());
         clock.setDuration(DURATION);
@@ -114,12 +118,38 @@ final class Opening extends FrameLayout {
         float fly=ease((ms-910)/445);
         float x=mix(getWidth()*.5f,endX,fly);
         float y=mix(getHeight()*.5f-ui.dp(31)*out(ms/470),endY,fly);
-        stamp.setTranslationX(x-stamp.getWidth()*.5f);
-        stamp.setTranslationY(y-ui.dp(82));
-        boolean settled=ms>=1355;
-        if(settled && target!=null) target.setAlpha(1);
-        stamp.setVisibility(settled || (target==null && ms>=1220) ? INVISIBLE:VISIBLE);
-        if(!settled && !(ms>=800 && ms<905)) stamp.invalidate();
+        float size=Math.min(ui.dp(122),Math.min(getHeight()*.34f,getWidth()*.42f));
+        float side=mix(size,endSize,fly);
+        float dock=target==null ? ease((ms-955)/265) : ease((ms-970)/342);
+        boolean landed=ms>=(target==null?1220:1355);
+        if(landed && target!=null) target.setAlpha(1);
+        // 组装完成后两个图层的路径不再变化。合成器只需要移动、缩放并交接颜色。
+        move(stamp,x,y,side,landed?0:1-dock);
+        if(target!=null) move(color,x,y,side,landed?0:dock);
+        if(!sealed) {
+            stamp.invalidate();
+            sealed=ms>=790;
+        }
+        float fade=ease((ms-905)/280);
+        float scale=1-.19f*fade;
+        float base=y+side*.5f+ui.dp(38)*scale;
+        type.setTranslationX(x-type.getWidth()*.5f);
+        type.setTranslationY(base-ui.dp(40));
+        type.setScaleX(scale); type.setScaleY(scale);
+        type.setAlpha(ms<365?0:1-fade);
+        if(ms>=365 && !written) {
+            type.invalidate();
+            written=ms>=765;
+        }
+    }
+
+    private void move(View view,float x,float y,float size,float alpha) {
+        view.setAlpha(alpha);
+        if(alpha<=0 || view.getWidth()==0) return;
+        float half=view.getWidth()*.5f;
+        view.setTranslationX(x-half); view.setTranslationY(y-half);
+        float scale=size/view.getWidth();
+        view.setScaleX(scale); view.setScaleY(scale);
     }
 
     void finish() {
@@ -138,38 +168,29 @@ final class Opening extends FrameLayout {
         super.onDetachedFromWindow();
     }
 
-    private void drawStamp(Canvas c) {
-        float fly = ease((ms-910)/445);
-        float center=stamp.getWidth()*.5f;
-        float size=Math.min(ui.dp(122),Math.min(getHeight()*.34f,getWidth()*.42f));
-        float xNow=center, yNow=ui.dp(82);
-        float side=mix(size,endSize,fly);
-        // 字标始终跟随图标的下沿，先让出空间，再由首页标题接上。
-        if (target!=null || ms<1220) {
-            if (target==null && ms>955) {
-                float half=side*.55f;
-                c.saveLayerAlpha(xNow-half,yNow-half,xNow+half,yNow+half,
-                        Math.round(255*(1-ease((ms-955)/265))));
+    private View mark(final boolean docked) {
+        View view=new View(ui) {
+            @Override protected void onDraw(Canvas c) {
+                float center=getWidth()*.5f;
+                logo.draw(c,center,center,getWidth(),docked?DURATION:Math.min(ms,790),docked?1:0);
             }
-            logo.draw(c,xNow,yNow,side,ms,ease((ms-970)/342));
-            if (target==null && ms>955) c.restore();
+        };
+        view.setAlpha(0);
+        addView(view,new FrameLayout.LayoutParams(ui.dp(122),ui.dp(122),Gravity.TOP|Gravity.LEFT));
+        return view;
+    }
+
+    private void drawWord(Canvas c) {
+        float left=(type.getWidth()-wordWidth)*.5f;
+        if(ms>=765) {
+            letters.setAlpha(255);
+            c.drawText(word,left,ui.dp(40),letters);
+            return;
         }
-        if (ms<365 || ms>=1185) return;
-        float fade=ease((ms-905)/280);
-        float scale=1-.19f*fade;
-        c.save();
-        c.translate(center-wordWidth*.5f*scale,yNow+side*.5f+ui.dp(38)*scale);
-        c.scale(scale,scale);
-        if (ms<765) {
-            for (int i=0;i<word.length();i++) {
-                float t=out((ms-365-i*35)/260);
-                letters.setAlpha(Math.round(255*t));
-                c.drawText(word,i,i+1,positions[i],ui.dp(16)*(1-t),letters);
-            }
-        } else {
-            letters.setAlpha(Math.round(255*(1-fade)));
-            c.drawText(word,0,0,letters);
+        for(int i=0;i<word.length();i++) {
+            float t=out((ms-365-i*35)/260);
+            letters.setAlpha(Math.round(255*t));
+            c.drawText(word,i,i+1,left+positions[i],ui.dp(40)+ui.dp(16)*(1-t),letters);
         }
-        c.restore();
     }
 }

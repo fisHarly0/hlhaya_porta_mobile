@@ -102,6 +102,13 @@ private func unit(_ t: CGFloat) -> CGFloat { min(1,max(0,t)) }
 private func smooth(_ t: CGFloat) -> CGFloat { let p = unit(t); return p*p*(3-2*p) }
 private func fall(_ t: CGFloat) -> CGFloat { let p = 1-unit(t); return 1-p*p*p }
 
+private struct MarkLayer: View, Equatable {
+    let time: CGFloat
+    let dock: CGFloat
+    let paper: Color
+    var body: some View { PortaSymbol(time:time,dock:dock,paper:paper) }
+}
+
 struct Opening: View {
     let anchor: Anchor<CGRect>?
     let paper: Color
@@ -123,12 +130,20 @@ struct Opening: View {
         let wordScale = 1 - 0.19*fade
         let yNow = y + (endY-y)*p
         let contentStart: CGFloat = destination == nil ? 1220 : 1190
+        let handoff = destination == nil ? smooth((time-955)/265) : smooth((time-970)/342)
         return ZStack {
             paper.ignoresSafeArea().opacity(Double(1-smooth((time-contentStart)/295)))
-            PortaSymbol(time:time,dock:smooth((time-970)/342),paper:paper)
-                .frame(width:width,height:width)
-                .position(x:x+(endX-x)*p,y:yNow)
-                .opacity(destination == nil ? Double(1-smooth((time-955)/265)) : 1)
+            ZStack {
+                MarkLayer(time:min(time,790),dock:0,paper:paper).equatable()
+                    .opacity(Double(1-handoff))
+                if destination != nil {
+                    MarkLayer(time:1720,dock:1,paper:paper).equatable()
+                        .opacity(Double(handoff))
+                }
+            }
+            .frame(width:side,height:side)
+            .scaleEffect(width/max(1,side))
+            .position(x:x+(endX-x)*p,y:yNow)
             HStack(spacing:0) {
                 ForEach(0..<5,id:\.self) { i in
                     let k = fall((time-365-CGFloat(i)*35)/260)

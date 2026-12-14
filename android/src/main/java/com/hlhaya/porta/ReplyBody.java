@@ -1,0 +1,267 @@
+package com.hlhaya.porta;
+
+import android.graphics.*;
+import android.text.Layout;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import java.util.function.Consumer;
+import java.util.regex.*;
+
+/** 完成的段落直接留在原处。流式更新只替换尚未结束的区块，围栏内的空行不分段。 */
+final class ReplyBody extends LinearLayout {
+    private final Ui u;
+    private final Consumer<String> copy;
+    private int fixed, frozen, cursor, lineStart, tableCells;
+    private String fence;
+    private String previous="";
+    private int openAt=-1;
+    private TextView streamingCode;
+    private static final int MAX_BLOCKS=112;
+    private static final Pattern OPEN=Pattern.compile("^ {0,3}(`{3,}|~{3,})([^`]*)$");
+    private static final Pattern RULE=Pattern.compile("^ {0,3}(?:-{3,}|\\*{3,}|_{3,}) *$");
+    private static final Pattern TITLE=Pattern.compile("^ {0,3}#{1,6}[ \\t]+.*");
+    private static final Pattern DIVIDER=Pattern.compile(":?-{3,}:?");
+
+    ReplyBody(Ui ui,Consumer<String> copy) {
+        super(ui);
+        u=ui; this.copy=copy;
+        setOrientation(VERTICAL);
+    }
+
+    int stableLength() { return frozen; }
+
+    void display(String raw,boolean done) {
+        // Relay 只追加文字。历史重载或服务端修订已有内容时重建这一条。
+        if(!previous.isEmpty() && !raw.startsWith(previous)) {
+            fixed=frozen=cursor=lineStart=tableCells=0;
+            fence=null; openAt=-1; streamingCode=null;
+        }
+        // 保持未闭合代码面板的横向阅读位置。收口后继续使用同一个面板。
+        if(streamingCode!=null && openAt==frozen && fence!=null && getChildCount()==fixed+1) {
+            int first=raw.indexOf('\n',frozen)+1;
+            int scan=lineStart;
+            while(scan<raw.length()) {
+                int e=raw.indexOf('\n',scan);
+                if(e<0) break;
+                String line=raw.substring(scan,e);
+                scan=e+1;
+                if(closes(line,fence)) {
+                    updateCode(raw.substring(first,scan-line.length()-1));
+                    streamingCode=null; openAt=-1; fence=null;
+                    fixed=getChildCount(); frozen=cursor=lineStart=scan;
+                    break;
+                }
+            }
+            if(fence!=null) {
+                lineStart=scan; cursor=raw.length();
+                String tail=raw.substring(scan);
+                int end=closes(tail,fence)?scan:raw.length();
+                updateCode(raw.substring(first,end));
+                if(done) { frozen=cursor; fixed=getChildCount(); streamingCode=null; }
+                previous=done?"":raw;
+                return;
+            }
+        }
+        if(getChildCount()>fixed) removeViews(fixed,getChildCount()-fixed);
+        int stableCells=tableCells;
+        while(cursor<raw.length() && fixed<MAX_BLOCKS) {
+            int e=raw.indexOf('\n',cursor);
+            if(e<0) { cursor=raw.length(); break; }
+            String line=raw.substring(lineStart,e);
+            cursor=e+1;
+            if(line.endsWith("\r")) line=line.substring(0,line.length()-1);
+            if(fence!=null) {
+                if(closes(line,fence)) { fence=null; commit(raw,cursor); }
+            } else {
+                Matcher open=OPEN.matcher(line);
+                if(open.matches()) {
+                    commit(raw,lineStart);
+                    fence=open.group(1);
+                } else if(line.trim().isEmpty() || (cursor-frozen>=2400 && !line.contains("|"))) {
+                    commit(raw,cursor);
+                }
+            }
+            lineStart=cursor;
+            stableCells=tableCells;
+        }
+        // 未写完的代码或表格仍保持相同版式。最后一帧只需收尾。
+        if(frozen<raw.length()) section(raw.substring(frozen));
+        if(done) { fixed=getChildCount(); frozen=raw.length(); }
+        else tableCells=stableCells;
+        previous=done?"":raw;
+    }
+    private void commit(String raw,int end) {
+        if(end<=frozen) return;
+        section(raw.substring(frozen,end));
+        fixed=getChildCount();
+        frozen=end;
+    }
+    private static boolean closes(String line,String fence) {
+        int i=0;
+        while(i<line.length() && line.charAt(i)==' ') i++;
+        if(i>3 || !line.startsWith(fence,i)) return false;
+        i+=fence.length();
+        while(i<line.length() && line.charAt(i)==fence.charAt(0)) i++;
+        return line.substring(i).trim().isEmpty();
+    }
+    private void addBlock(View view,int space) {
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        if(getChildCount()>0) lp.topMargin=u.dp(space);
+        addView(view,lp);
+    }
+
+    private TextView prose(String raw) {
+        TextView t=u.label("",16,u.INK,false);
+        t.setText(ReplyText.format(u,raw));
+        t.setTextIsSelectable(true);
+        t.setLineSpacing(u.dp(6),1);
+        t.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
+        return t;
+    }
+
+    private void section(String raw) {
+        String block=raw.replace("\r\n","\n");
+        int end=block.length();
+        while(end>0 && block.charAt(end-1)=='\n') end--;
+        if(end==0) return;
+        block=block.substring(0,end);
+        int first=block.indexOf('\n');
+        Matcher open=OPEN.matcher(first<0?block:block.substring(0,first));
+        if(open.matches() && getChildCount()<MAX_BLOCKS) {
+            String source=first<0?"":block.substring(first+1);
+            int last=source.lastIndexOf('\n')+1;
+            if(closes(source.substring(last),open.group(1))) source=source.substring(0,last);
+            code(open.group(2).trim(),source);
+            return;
+        }
+        if(block.trim().isEmpty()) return;
+        String[] lines=block.split("\n",-1);
+        for(int i=0;i<lines.length;) {
+            String line=lines[i];
+            if(getChildCount()>=MAX_BLOCKS) {
+                TextView rest=u.label(join(lines,i,lines.length),16,u.INK,false);
+                rest.setTextIsSelectable(true); rest.setLineSpacing(u.dp(6),1);
+                addBlock(rest,12);
+                return;
+            }
+            if(line.trim().isEmpty()){ i++; continue; }
+            if(TITLE.matcher(line).matches()) { addBlock(prose(line),18); i++; continue; }
+            if(RULE.matcher(line).matches()) {
+                View rule=new View(u); rule.setBackgroundColor(u.LINE); rule.setMinimumHeight(u.dp(1));
+                addBlock(rule,14); i++; continue;
+            }
+            if(line.startsWith(">")) {
+                StringBuilder quote=new StringBuilder();
+                while(i<lines.length && lines[i].startsWith(">")) {
+                    if(quote.length()>0) quote.append('\n');
+                    quote.append(lines[i++].substring(1).trim());
+                }
+                LinearLayout row=u.stack(true);
+                View stripe=new View(u); stripe.setBackground(u.shape(u.ACCENT,2,false));
+                u.place(row,stripe,3,-1,0);
+                TextView words=prose(quote.toString());
+                words.setTextColor(u.MUTE); u.pad(words,13,3);
+                u.place(row,words,0,-2,1);
+                addBlock(row,12); continue;
+            }
+            if(hasTable(lines,i)) {
+                int next=table(lines,i);
+                if(next>i) { i=next; continue; }
+            }
+            int start=i++;
+            while(i<lines.length && !lines[i].startsWith(">") && !TITLE.matcher(lines[i]).matches()
+                    && !RULE.matcher(lines[i]).matches() && !hasTable(lines,i)) i++;
+            addBlock(prose(join(lines,start,i)),10);
+        }
+    }
+
+    private static String join(String[] lines,int start,int end) {
+        if(end==start+1) return lines[start];
+        return String.join("\n",Arrays.copyOfRange(lines,start,end));
+    }
+    private static String[] cells(String s) {
+        String t=s.trim();
+        if(t.startsWith("|")) t=t.substring(1);
+        if(t.endsWith("|") && !t.endsWith("\\|")) t=t.substring(0,t.length()-1);
+        return t.split("(?<!\\\\)\\|",-1);
+    }
+    private static boolean hasTable(String[] lines,int i) {
+        if(i+1>=lines.length || !lines[i].contains("|") || !lines[i+1].contains("|")
+                || !lines[i+1].contains("---") || lines[i+1].length()>500) return false;
+        String[] align=cells(lines[i+1]);
+        if(align.length<2 || align.length>10 || align.length!=cells(lines[i]).length) return false;
+        for(String a:align) if(!DIVIDER.matcher(a.trim()).matches()) return false;
+        return true;
+    }
+    private int table(String[] lines,int start) {
+        int stop=start+2;
+        while(stop<lines.length && lines[stop].contains("|")) stop++;
+        String[] align=cells(lines[start+1]);
+        int count=(stop-start-1)*align.length;
+        if(count+tableCells>144) return start;
+        for(int i=start;i<stop;i++) if(cells(lines[i]).length!=align.length) return start;
+        tableCells+=count;
+        TableLayout grid=new TableLayout(u);
+        grid.setStretchAllColumns(true);
+        grid.setBackground(u.shape(u.LINE,14,true));
+        grid.setClipToOutline(true);
+        for(int i=start;i<stop;i++) {
+            if(i==start+1) continue;
+            TableRow row=new TableRow(u);
+            row.setBackgroundColor(i==start?u.BUBBLE:u.SURFACE);
+            String[] parts=cells(lines[i]);
+            for(int col=0;col<align.length;col++) {
+                TextView cell=prose(parts[col].trim().replace("\\|","|"));
+                cell.setTextSize(14);
+                cell.setMaxWidth(u.dp(206)); cell.setMinWidth(u.dp(72));
+                cell.setLineSpacing(u.dp(3),1);
+                u.pad(cell,13,10);
+                if(i==start) { cell.setTypeface(Typeface.DEFAULT_BOLD); cell.setTextColor(u.ACCENT); }
+                String direction=align[col].trim();
+                cell.setGravity(!direction.endsWith(":")?Gravity.START:
+                        direction.startsWith(":")?Gravity.CENTER_HORIZONTAL:Gravity.END);
+                row.addView(cell);
+            }
+            TableLayout.LayoutParams lp=new TableLayout.LayoutParams(-1,-2);
+            lp.setMargins(1,1,1,i==stop-1?1:0);
+            grid.addView(row,lp);
+        }
+        HorizontalScrollView pan=pan();
+        pan.setFillViewport(true);
+        pan.addView(grid);
+        addBlock(pan,12);
+        return stop;
+    }
+
+    private HorizontalScrollView pan() {
+        HorizontalScrollView v=new HorizontalScrollView(u);
+        v.setHorizontalScrollBarEnabled(false);
+        v.setOverScrollMode(OVER_SCROLL_IF_CONTENT_SCROLLS);
+        return v;
+    }
+    private void updateCode(String source) {
+        String normalized=source.replace("\r\n","\n");
+        streamingCode.setTag(normalized);
+        streamingCode.setText(normalized.endsWith("\n")?normalized.substring(0,normalized.length()-1):normalized);
+    }
+    private void code(String lang,String source) {
+        LinearLayout panel=u.stack(false);
+        panel.setBackground(u.shape(u.ICE,16,false));
+        LinearLayout head=u.stack(true);
+        head.setPadding(u.dp(14),0,u.dp(4),0);
+        u.place(head,u.single(lang.isEmpty()?"代码":lang,13,u.MUTE),0,-2,1);
+        TextView body=u.label("",14,u.INK,false);
+        body.setTag(source);
+        u.place(head,u.action("copy","复制代码",()->copy.accept((String)body.getTag())),44,44,0);
+        panel.addView(head);
+        u.line(panel);
+        HorizontalScrollView pan=pan();
+        String text=source.endsWith("\n")?source.substring(0,source.length()-1):source;
+        body.setText(text);
+        if(fence!=null) { openAt=frozen; streamingCode=body; }
+        body.setTypeface(Typeface.MONOSPACE); body.setTextIsSelectable(true);
+        body.setLineSpacing(u.dp(5),1); u.pad(body,14,13);
+        pan.addView(body); panel.addView(pan); addBlock(panel,12);
+    }
+}

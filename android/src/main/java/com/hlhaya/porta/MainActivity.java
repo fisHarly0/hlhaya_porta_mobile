@@ -32,6 +32,7 @@ public final class MainActivity extends Ui {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         appearance(0);
+        if(android.os.Build.VERSION.SDK_INT>=30) getWindow().setDecorFitsSystemWindows(false);
         vault = new Vault(this);
         files = new ChatFiles(this,worker,this::toast);
         if (android.os.Build.VERSION.SDK_INT>=31)
@@ -254,6 +255,7 @@ public final class MainActivity extends Ui {
             Motion.appear(page,0,dp(6),190);
         }
         if (opening != null) opening.attach(root,screen);
+        Keyboard.attach(root);
         setContentView(root);
         entrance = false;
     }
@@ -409,7 +411,7 @@ public final class MainActivity extends Ui {
         try {
             JSONObject payload = Relay.payload(get("model"),history(),text,state.optBoolean("stream",true));
             book.draft(position,text); persist();
-            boolean append=history().length()>0 && notice.isEmpty();
+            boolean append=history().length()>0 && !transcript.hasNewer() && notice.isEmpty();
             hideKeys(); notice = "";
             fetch("chat/completions",get("base"),get("key"),payload,null,data -> {
                 String reply = Relay.answer(data);
@@ -443,7 +445,7 @@ public final class MainActivity extends Ui {
         if (status != null) { status.setTextColor(INK); status.setText("正在连接…"); }
         worker.execute(() -> {
             try {
-                JSONObject data = active.call(base,key,route,body,partial -> runOnUiThread(()-> {
+                JSONObject data = active.call(base,key,route,body,Transcript.coalesced(handler,partial -> {
                     if(request==active && !isDestroyed() && !isFinishing() && transcript!=null)
                         transcript.update(partial);
                 }));

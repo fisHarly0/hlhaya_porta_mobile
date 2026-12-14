@@ -4,7 +4,7 @@
 
 ## 交互参考
 
-- [cccodroid](https://github.com/greyoak111/cccodroid)，本地查阅版本 `de93e43`，© 2026 greyoak111 and contributors，Apache-2.0。阅读了 `gateway/web/app/01-core.js`、`03-perm-status.js`、`05-composer.js`、`07-sessions.js` 及 Android 分享入口，参考其阅读时暂停跟随、历史分组、回收站和系统分享等交互。Porta 以原生视图独立实现，没有打包其源文件、网关、字体、开发环境或第三方组件。
+- [cccodroid](https://github.com/greyoak111/cccodroid)，本地查阅版本 `de93e43`，© 2026 greyoak111 and contributors，Apache-2.0。阅读了 `gateway/web/app/01-core.js`、`03-perm-status.js`、`05-composer.js`、`07-sessions.js` 及 Android 分享入口，同时查阅了 `02-chat-view.js` 的 TextBlock 和 safeSplit。参考其阅读时暂停跟随、按围栏外空行分段、表格横向滚动、历史分组、回收站和系统分享等交互。Porta 以原生视图独立实现，没有打包其源文件、网关、字体、开发环境或第三方组件。
 - ChatGPT、Claude 的移动对话体验用于评估导航、留白与长文阅读。两者的商标、界面素材及客户端代码不随本项目分发。
 
 ## 构建与系统依赖

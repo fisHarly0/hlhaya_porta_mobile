@@ -179,7 +179,8 @@ private struct Reply: Decodable {
         var selected: UUID
     }
     private var delayed: Task<Void,Never>?
-    @Published var partial = ""
+    private(set) var sections = StreamingSections()
+    @Published var partial = "" { didSet { sections.update(partial) } }
     @Published var interrupted = ""
     @Published var searchLine: UUID?
     private func schedule() {

@@ -116,7 +116,7 @@ private struct Home: View {
                 .frame(maxWidth:.infinity,alignment:.trailing)
         } else {
             VStack(alignment:.leading,spacing:4) {
-                Text(line.content).lineSpacing(6).textSelection(.enabled)
+                RichReply(source:line.content).equatable()
                 HStack(spacing:0) {
                     Button { UIPasteboard.general.string = line.content } label: {
                         Image(systemName:"doc.on.doc").font(.subheadline).frame(width:44,height:44,alignment:.leading)
@@ -147,10 +147,18 @@ private struct Home: View {
                     if let pending = store.pending {
                         row(pending)
                         if store.partial.isEmpty { ProgressView("正在回复…") }
-                        else { Text(store.partial).lineSpacing(6).frame(maxWidth:.infinity,alignment:.leading) }
+                        else {
+                            let sections = store.sections
+                            VStack(alignment:.leading,spacing:12) {
+                                ForEach(sections.finished.indices,id:\.self) { i in
+                                    RichReply(source:sections.finished[i]).equatable()
+                                }
+                                if !sections.tail.isEmpty { RichReply(source:sections.tail).equatable() }
+                            }
+                        }
                     }
                     if !store.interrupted.isEmpty {
-                        Text(store.interrupted).textSelection(.enabled).lineSpacing(6)
+                        RichReply(source:store.interrupted).equatable()
                             .frame(maxWidth:.infinity,alignment:.leading)
                         Button("复制未完成的回复",systemImage:"doc.on.doc") {
                             UIPasteboard.general.string = store.interrupted
@@ -160,6 +168,12 @@ private struct Home: View {
                 }.padding(18)
             }
             .scrollDismissesKeyboard(.interactively)
+            .onChange(of:typing) { _, focused in
+                if focused && following { proxy.scrollTo("end",anchor:.bottom) }
+            }
+            .onReceive(NotificationCenter.default.publisher(for:UIResponder.keyboardDidShowNotification)) { _ in
+                if typing && following { proxy.scrollTo("end",anchor:.bottom) }
+            }
             .simultaneousGesture(DragGesture(minimumDistance:9).onChanged { gesture in
                 if gesture.translation.height > 8 { following = false }
             })
@@ -181,7 +195,7 @@ private struct Home: View {
             }
             .onChange(of:store.current.messages.last?.id) { _, _ in if following { proxy.scrollTo("end") } }
             .onChange(of:store.pending?.id) { _, id in if id != nil { following = true; proxy.scrollTo("end") } }
-            .onChange(of:store.partial) { _, _ in if following { proxy.scrollTo("end") } }
+            .onChange(of:store.partial.utf8.count) { _, _ in if following { proxy.scrollTo("end") } }
         }
     }
 

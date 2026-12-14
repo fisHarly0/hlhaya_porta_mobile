@@ -29,7 +29,7 @@ const definitions = [...pbx.matchAll(/^\s*([A-F0-9]{24}) = \{/gm)].map(m => m[1]
 const ids = new Set(definitions)
 assert.equal(definitions.length, ids.size, 'duplicate project object')
 for (const m of pbx.matchAll(/\b[A-F0-9]{24}\b/g)) assert.ok(ids.has(m[0]),m[0])
-for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift']) {
+for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','RichReply.swift']) {
   assert.ok(pbx.includes('path = '+filename+';') && existsSync(file('ios/Porta/' + filename)))
 }
 assert.ok(!read('android/build.ps1').includes('..\\..\\artwork'))
@@ -100,3 +100,23 @@ assert.throws(() => checkDraftSwitch(store.replace(' && !newChatDraft.isEmpty', 
 assert.ok(swift.includes('blank.localizedCaseInsensitiveContains(query)') && swift.includes('store.requiresCleanup(for:next)'))
 assert.ok(read('LICENSE').startsWith('MIT License'))
 console.log('PASS local history, reply actions, request isolation and streaming contract')
+
+// 防止长回复跨过旧阈值后丢失格式，及搜索时从命中处一路渲染到结尾。
+const transcript = read(root+'Transcript.java')
+const formatted = read(root+'ReplyBody.java')
+const markup = read('ios/Porta/RichReply.swift')
+function readerCheck(view,body) {
+  assert.doesNotMatch(view,/text\.length\(\)\s*<=\s*4096/,'long reply loses formatting')
+  assert.ok(view.includes('batch(first,true)') && view.includes('hasNewer()'), 'unbounded search')
+  assert.ok(body.includes('closes(line,fence)') && body.includes('if(fence!=null)') &&
+    body.includes('removeViews(fixed,') && !body.includes('removeAllViews('),'unstable stream')
+}
+readerCheck(transcript,formatted)
+assert.throws(()=>readerCheck(transcript+'text.length()<=4096',formatted),/loses formatting/)
+assert.throws(()=>readerCheck(transcript.replace('batch(first,true)','data.length()'),formatted),/unbounded search/)
+assert.throws(()=>readerCheck(transcript,formatted.replaceAll('closes(line,fence)','true')),/unstable stream/)
+assert.ok(markup.includes('StreamingSections') && store.includes('sections.update(partial)'))
+assert.ok(markup.includes('复制代码') && swift.includes('RichReply(source:line.content).equatable()'))
+assert.ok(read(root+'Keyboard.java').includes('WindowInsets.Type.ime()') && swift.includes('typing && following'))
+assert.ok(read(root+'Opening.java').includes('sealed=ms>=790') && iosMark.includes('MarkLayer(time:min(time,790)'))
+console.log('PASS message windows, streamed Markdown, IME and logo handoff')
