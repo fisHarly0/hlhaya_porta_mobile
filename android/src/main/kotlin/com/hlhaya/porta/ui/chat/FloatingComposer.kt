@@ -1,0 +1,303 @@
+package com.hlhaya.porta.ui.chat
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hlhaya.porta.ui.PortaTags
+import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.StudioBadge
+import com.hlhaya.porta.ui.components.portaPressGrow
+import com.hlhaya.porta.ui.components.portaPressScale
+import com.hlhaya.porta.ui.components.portaTouchGlow
+import com.hlhaya.porta.ui.components.portaTouchLean
+import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.portaGlassSurface
+import dev.chrisbanes.haze.HazeState
+
+/**
+ * Floating frosted 2-tier editorial input island with dynamic multi-line fullscreen studio trigger.
+ */
+@Composable
+fun FloatingComposer(
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    hint: String,
+    busy: Boolean,
+    hasPhoto: Boolean,
+    extended: Boolean,
+    extract: Boolean,
+    hazeState: HazeState,
+    onRemovePhoto: () -> Unit,
+    onOpenTools: () -> Unit,
+    onOpenFullScreen: () -> Unit,
+    onOpenContext: () -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPortaColors.current
+    val motion = LocalPortaMotion.current
+    val view = LocalView.current
+    var lineCount by remember { mutableIntStateOf(1) }
+    val showExpand = lineCount >= 2 || draft.contains('\n') || draft.length >= 36
+    val canSend = draft.isNotBlank() && !busy
+    val islandShape = RoundedCornerShape(26.dp)
+
+    val bottomScrim = remember(colors.bg) {
+        Brush.verticalGradient(
+            0.00f to Color.Transparent,
+            0.34f to colors.bg.copy(alpha = 0.78f),
+            0.74f to colors.bg.copy(alpha = 0.97f),
+            1.00f to colors.bg,
+        )
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(bottomScrim)
+            .navigationBarsPadding()
+            .imePadding()
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .portaGlassSurface(shape = islandShape, hazeState = hazeState, alpha = 0.84f, elevation = 14.dp)
+                .animateContentSize(motion.enterSpring())
+                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+        ) {
+            // Optional attachment / context strip
+            AnimatedVisibility(
+                visible = hasPhoto || extended || extract,
+                enter = fadeIn(motion.enterSpring()) + expandVertically(motion.enterSpring()),
+                exit = fadeOut(motion.exitTween()) + shrinkVertically(motion.exitTween()),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (hasPhoto) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.accentSoft)
+                                .clickable { PortaHaptics.tick(view); onRemovePhoto() }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                        ) {
+                            Icon(Icons.Rounded.Image, null, tint = colors.accent, modifier = Modifier.size(14.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("已选图片", color = colors.accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Rounded.Close, "移除图片", tint = colors.accent, modifier = Modifier.size(13.dp))
+                        }
+                    }
+                    if (extended) {
+                        StudioBadge(
+                            "64 轮长上下文",
+                            fg = colors.copper,
+                            bg = colors.copperSoft,
+                            modifier = Modifier.clickable { onOpenContext() },
+                        )
+                    }
+                    if (extract) {
+                        StudioBadge(
+                            "短摘已开",
+                            fg = colors.accent,
+                            bg = colors.accentSoft,
+                            modifier = Modifier.clickable { onOpenContext() },
+                        )
+                    }
+                }
+            }
+
+            // Tier 1: Full-width transparent editor + animated top-right fullscreen expand button
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Top,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(top = 4.dp, bottom = 6.dp, end = 4.dp),
+                ) {
+                    if (draft.isEmpty()) {
+                        Text(hint, color = colors.subText, fontSize = 15.5.sp, lineHeight = 22.sp)
+                    }
+                    BasicTextField(
+                        value = draft,
+                        onValueChange = onDraftChange,
+                        enabled = !busy,
+                        minLines = 1,
+                        maxLines = 5,
+                        cursorBrush = SolidColor(colors.accent),
+                        textStyle = TextStyle(color = colors.text, fontSize = 15.5.sp, lineHeight = 22.sp),
+                        onTextLayout = { layout -> lineCount = layout.lineCount.coerceAtLeast(1) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag(PortaTags.INPUT),
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = showExpand && !busy,
+                    enter = fadeIn(motion.enterSpring()) + scaleIn(initialScale = 0.8f, animationSpec = motion.enterSpring()),
+                    exit = fadeOut(motion.exitTween()) + scaleOut(targetScale = 0.8f, animationSpec = motion.exitTween()),
+                ) {
+                    val expSrc = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .portaPressScale(expSrc, 0.88f)
+                            .clip(CircleShape)
+                            .background(colors.panelHi)
+                            .clickable(interactionSource = expSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                                PortaHaptics.tick(view)
+                                onOpenFullScreen()
+                            }
+                            .semantics { contentDescription = "展开全屏输入" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.OpenInFull, "展开全屏输入", tint = colors.icon, modifier = Modifier.size(16.dp))
+                    }
+                }
+            }
+
+            // Tier 2: Bottom action dock (+ tools, line/char chip, send/stop liquid button)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val plusSrc = remember { MutableInteractionSource() }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .portaPressScale(plusSrc, 0.88f)
+                            .portaTouchLean(plusSrc, 4.dp)
+                            .clip(CircleShape)
+                            .background(colors.panelHi)
+                            .clickable(interactionSource = plusSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                                PortaHaptics.tick(view)
+                                onOpenTools()
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.Add, "工具与附件", tint = colors.icon, modifier = Modifier.size(20.dp))
+                    }
+
+                    AnimatedVisibility(
+                        visible = showExpand && !busy,
+                        enter = fadeIn(motion.enterSpring()),
+                        exit = fadeOut(motion.exitTween()),
+                    ) {
+                        val chipSrc = remember { MutableInteractionSource() }
+                        val logicalLines = maxOf(lineCount, draft.count { it == '\n' } + 1)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .portaPressScale(chipSrc, 0.95f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(colors.panelHi)
+                                .clickable(interactionSource = chipSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                                    PortaHaptics.tick(view)
+                                    onOpenFullScreen()
+                                }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                text = "$logicalLines 行 · ${draft.length} 字 · 全屏",
+                                color = colors.subText,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                style = TextStyle(fontFeatureSettings = "tnum"),
+                            )
+                        }
+                    }
+                }
+
+                // Primary Send / Stop button
+                val sendSrc = remember { MutableInteractionSource() }
+                val sendBg by animateColorAsState(
+                    targetValue = when {
+                        busy -> colors.error
+                        canSend -> colors.accent
+                        else -> colors.panelHi
+                    },
+                    animationSpec = motion.enterSpring(),
+                    label = "sendBg",
+                )
+                val sendFg = when {
+                    busy -> Color.White
+                    canSend -> colors.onAccent
+                    else -> colors.subText.copy(alpha = 0.6f)
+                }
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .testTag(PortaTags.SEND)
+                        .then(if (canSend || busy) Modifier.portaPressGrow(sendSrc, 0.05f).portaTouchLean(sendSrc, 5.dp) else Modifier)
+                        .clip(CircleShape)
+                        .background(sendBg)
+                        .portaTouchGlow(sendSrc, radius = 28.dp)
+                        .clickable(
+                            enabled = canSend || busy,
+                            interactionSource = sendSrc,
+                            indication = null,
+                        ) {
+                            PortaHaptics.tap(view)
+                            if (busy) onStop() else onSend()
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = if (busy) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                        contentDescription = if (busy) "停止回复" else "发送消息",
+                        tint = sendFg,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}

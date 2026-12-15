@@ -1,5 +1,24 @@
 # 移动端验收记录
 
+## 2026-12-16 · Android Compose Studio v2 八大页面全量落地、三轮视觉精修与压测（`feat/android-compose-ui`）
+
+基线为 `feat/android-compose-ui@f67520e`（Gradle 9.5.0、AGP 9.3.1、Kotlin Compose 2.4.10、Compose BOM 2026.05.00、Haze 1.5.3，纯 MIT / Apache-2.0 洁净室原创实现；Java 8 归档线保留在 `main@24501fe`）。完成全部 8 个正式页面、Haze 24dp 实时毛玻璃浮岛、V8.1 `<H> → PORTA` Compose 开场仪式、液态弹簧触控反馈、三套视觉主题（暖纸浅色 `#F5F2E9` / 深石墨暗色 `#131416` / 可选终端暗夜 `#000000`）与 `PortaController` 全功能接线（26 个 Kotlin 文件，全部 `<= 500` 行，Kotlin 编译器 **0 报错 0 警告**）。
+
+同时排查并修复 1 处 Astra 控制器桥接回归：`PortaController.java:217` 的 `addMemory` 原传入空字符串 `""` 作为 `source`，导致 `Memories.clean(..., optional = false)` 必抛异常；已对齐旧版 `MemorySheets.java:320` 传入 `"用户手动确认"`（单行修复，未改变存储/加密/网络/计费契约）。
+
+| 入口与操作 | 预期 | 实测 |
+| --- | --- | --- |
+| 三轮全场景 Compose 视觉审计与 8 大固定 `PortaTags`（`PortaUiAudit`） | 覆盖 `OPENING / HOME / INPUT / SEND / DRAWER / SETTINGS / PERSONAL / PLAZA` 全链路：暖纸浅色首页、软键盘弹起 `2×2` 不压扁、多行输入胶囊与 QQ 式全屏写作台、富文本（嵌套加粗内嵌代码、平衡花括号 LaTeX 公式 `ζ = c / (2√(m · k)) ≈ 0.82`、4 列自适应无裁切表格、语法高亮代码与像素对齐行号查看器、思考摘要预览）、毛玻璃滚屏与顶/底防撞渐隐、抽屉对话/项目与左滑关闭、联体卡片设置、5 协议全称与单价、三层显式记忆、90/365/7 天热力图、广场门禁、深石墨暗色与终端暗夜 | 隔离 Android 14 模拟器 `net_api34`（1080×2400，420 dpi）三轮构建、实拍与逐张目检闭环；终版锁包全套端内测试 `PortaSmoke`（8 项）+ `PortaUiAudit`（24 帧全流程）**9/9 全部通过**（`OK (9 tests)`，69.08s），24 张实拍归档于本机 `F:\Codex\work\porta-mobile-ui\screenshots\compose-v2\round3` |
+| 极端条件压测：深色系统默认浅色冷启、减弱动效 `0.0`、`1.3x` 大字号 | 纯净交付包在系统强开深色（`cmd uimode night yes`）下冷启默认暖纸浅色、零连接文案泄露；`animator_duration_scale=0.0` 下开场与首页不卡死；`font_scale=1.3` 全页无裁切重叠 | `Porta-standard-debug.apk` 深色系统冷启实拍 `21-clean-standard-dark-os-default-light.png` 目检通过（`COLD`，直接呈现浅色暖纸）；减弱动效 `PortaSmoke#home` 通过（`OK (1 test)`，23.8s）；`font_scale=1.3` 全套 `PortaUiAudit` 通过（`OK (1 test)`，64.9s） |
+| 离线门禁、零警告构建、v2/v3 验签与纯净 DEX 隔离 | 全套脚本单测、行数限制、13 组跨端契约、`git diff --check` 全过；交付包零测试/夹具符号且双包同证 | `acceptance.test.mjs` 4/4、`acceptance.mjs`（26 个 `.kt` 全部 `<= 500` 行）、`check-mobile.mjs` 13/13、`git diff --check` 全过；Kotlin 编译零警告；`apksigner` v2/v3 及证书指纹 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4` 一致；12 个 DEX 均无测试类或 `porta.invalid` 残留 |
+
+- 最终锁定产物（位于 `F:\dev\build\hlhaya_porta_mobile\`，未入库）：
+  - `Porta-standard-debug.apk`：`19,624,168` 字节（18.71 MB），SHA-256 `3712FDEF172554FAB9EC6176594495FB43B8074789306EA6ED7A799BCD903A13`
+  - `Porta-selftest-debug.apk`：`19,645,052` 字节（18.74 MB），SHA-256 `4E5CB2752529A0B689396E1B13A4A60302DFA471F610921E7A6C939FE4FE463E`
+- 测后模拟器已安全关停（`QEMU_RUNNING=0`）；未触碰已连接真机 `2955b5ce`。
+- 未验证项：OnePlus `PJE110` 真机 120Hz OLED 触感/手势/实时毛玻璃肉眼实测与覆盖安装体验、真实外部多协议 HTTPS 端点流式回复、真实系统 SAF 导入导出 PORTA3 与语音听写、生产 `api.hlhaya.cn` 开启 `PORTA_ENABLED=true` 后的正式 App Link 浏览器 OAuth 回跳与扣费联调、iOS 端 SwiftUI 同步（Windows 无 Xcode）及独立上下文第三方复审。
+- 回退方式：`feat/android-compose-ui` 为独立分支，随时可切回 `main@24501fe` 恢复原 Java 8 版本；或按单个 Compose UI 文件与 `PortaController.java:217` 单行回退。
+
 ## 2026-12-15 · 第六阶段（真机实测问题收口：默认浅色、矢量自适应图标、多行与 QQ 式全屏输入及上下文内联体验）
 
 基线为 Android `0.15.0-dev.2` 构建 13 工作树。针对 OnePlus `PJE110`（Android 16 · API 36 · 1264×2780 · 120Hz OLED）真机实测暴露出的默认深色、旧版白框图标、多行输入框比例失调与弹窗软键盘避让问题，完成纯前端体验与视觉升级（新增 `ComposerSheet.java` 与 `mipmap-anydpi-v26/ic_launcher.xml` 自适应矢量图标套件，更新 `MainActivity / ChatPage / ChatSheets / StatsSheets / MemorySheets / HistoryDrawer / PersonalPage / Transcript / ReaderSheet / AndroidManifest.xml / values-night/style.xml`，全部文件均未超行限）。

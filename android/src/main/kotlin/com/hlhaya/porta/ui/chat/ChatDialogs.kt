@@ -1,0 +1,289 @@
+package com.hlhaya.porta.ui.chat
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.StudioBadge
+import com.hlhaya.porta.ui.components.StudioDialog
+import com.hlhaya.porta.ui.components.StudioPillButton
+import com.hlhaya.porta.ui.components.StudioTextField
+import com.hlhaya.porta.ui.components.portaPressScale
+import com.hlhaya.porta.ui.theme.ChatMsg
+import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.copyPlainText
+
+@Composable
+fun ChatToolsDialog(
+    isOfficial: Boolean,
+    isTemporary: Boolean,
+    hasMessages: Boolean,
+    onPickPhoto: () -> Unit,
+    onImportDoc: () -> Unit,
+    onDictate: () -> Unit,
+    onOpenContext: () -> Unit,
+    onOpenMemories: () -> Unit,
+    onToggleTemporary: () -> Unit,
+    onExportMarkdown: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    StudioDialog(onDismiss = onDismiss) {
+        Text("输入与对话工具", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolGridCard(Icons.Rounded.Image, "添加图片", !isOfficial, Modifier.weight(1f)) { onDismiss(); onPickPhoto() }
+                ToolGridCard(Icons.Rounded.Description, "导入文档", true, Modifier.weight(1f)) { onDismiss(); onImportDoc() }
+                ToolGridCard(Icons.Rounded.Mic, "语音听写", true, Modifier.weight(1f)) { onDismiss(); onDictate() }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolGridCard(Icons.Rounded.Tune, "上下文范围", true, Modifier.weight(1f)) { onDismiss(); onOpenContext() }
+                ToolGridCard(Icons.Rounded.AutoStories, "显式记忆", !isTemporary, Modifier.weight(1f)) { onDismiss(); onOpenMemories() }
+                ToolGridCard(
+                    Icons.Rounded.VisibilityOff,
+                    if (isTemporary) "退出临时" else "临时对话",
+                    true,
+                    Modifier.weight(1f),
+                ) {
+                    onDismiss()
+                    onToggleTemporary()
+                }
+            }
+            if (hasMessages) {
+                StudioPillButton("复制整段对话 Markdown", primary = false, modifier = Modifier.fillMaxWidth()) {
+                    onDismiss()
+                    onExportMarkdown()
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun QuickModelDialog(
+    snapshot: PortaSnapshot,
+    onOpenPlaza: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val allModels = remember(snapshot.models, snapshot.profiles, snapshot.model) {
+        buildList {
+            if (snapshot.model.isNotBlank()) add(snapshot.model)
+            snapshot.models.forEach { if (it !in this) add(it) }
+            snapshot.profiles.keys.forEach { if (it !in this) add(it) }
+        }
+    }
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(allModels, search) {
+        val q = search.trim()
+        if (q.isEmpty()) allModels else allModels.filter { it.contains(q, ignoreCase = true) }
+    }
+
+    StudioDialog(onDismiss = onDismiss) {
+        Text("当前对话模型", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            if (snapshot.model.isBlank()) "尚未配置可用模型，请前往设置页完成模型连接。" else "当前使用：${snapshot.model}",
+            color = colors.subText,
+            fontSize = 13.sp,
+        )
+        if (allModels.size > 5) {
+            Spacer(Modifier.height(10.dp))
+            StudioTextField(value = search, onValueChange = { search = it }, placeholder = "搜索模型名称")
+        }
+        if (filtered.isNotEmpty()) {
+            Spacer(Modifier.height(10.dp))
+            Column(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                filtered.forEach { m ->
+                    val active = m == snapshot.model
+                    val proto = snapshot.profiles[m]?.protocol
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (active) colors.accentSoft else colors.panelHi)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                    ) {
+                        Text(m, color = if (active) colors.accent else colors.text, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (proto != null) StudioBadge(proto, colors.subText, colors.panel)
+                            if (active) StudioBadge("使用中", colors.accent, colors.panel)
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioPillButton("官方广场", primary = false, modifier = Modifier.weight(1f)) { onDismiss(); onOpenPlaza() }
+            StudioPillButton("前往设置", modifier = Modifier.weight(1f)) { onDismiss(); onOpenSettings() }
+        }
+    }
+}
+
+@Composable
+fun TempExitConfirmDialog(
+    onConfirmExit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    StudioDialog(onDismiss = onDismiss) {
+        Text("退出临时对话？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text("临时对话中的消息和草稿不会写入本机历史，退出后将直接丢弃。", color = colors.subText, fontSize = 13.5.sp)
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioPillButton("继续临时聊", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+            StudioPillButton("丢弃并退出", danger = true, modifier = Modifier.weight(1f)) { onDismiss(); onConfirmExit() }
+        }
+    }
+}
+
+@Composable
+fun UserTurnActionsDialog(
+    target: ChatMsg,
+    currentMark: String,
+    isTemporary: Boolean,
+    onEditAndBranch: () -> Unit,
+    onMarkTurn: (String) -> Unit,
+    onSaveMemory: () -> Unit,
+    onCopyFeedback: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val context = LocalContext.current
+    val turn = target.line / 2
+    StudioDialog(onDismiss = onDismiss) {
+        Text("提问操作 · 第 ${turn + 1} 轮", color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(12.dp))
+        SheetMenuRow(Icons.Rounded.ContentCopy, "复制提问") {
+            copyPlainText(context, target.content)
+            onCopyFeedback("已复制提问")
+            onDismiss()
+        }
+        SheetMenuRow(Icons.AutoMirrored.Rounded.CallSplit, "编辑提问并新开分支") {
+            onDismiss()
+            onEditAndBranch()
+        }
+        if (!isTemporary) {
+            SheetMenuRow(
+                Icons.Rounded.PushPin,
+                if (currentMark == "PIN") "取消固定上下文" else "固定此轮到上下文",
+            ) {
+                onMarkTurn(if (currentMark == "PIN") "NORMAL" else "PIN")
+                onDismiss()
+            }
+            SheetMenuRow(
+                Icons.Rounded.VisibilityOff,
+                if (currentMark == "EXCLUDE") "恢复发送此轮" else "排除此轮 · 不发送",
+            ) {
+                onMarkTurn(if (currentMark == "EXCLUDE") "NORMAL" else "EXCLUDE")
+                onDismiss()
+            }
+            SheetMenuRow(Icons.Rounded.BookmarkAdd, "存为记忆") {
+                onSaveMemory()
+                onDismiss()
+            }
+        }
+    }
+}
+
+@Composable
+fun EditBranchDialog(
+    target: ChatMsg,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    var text by remember(target) { mutableStateOf(target.content) }
+    StudioDialog(onDismiss = onDismiss) {
+        Text("编辑提问并新开分支", color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Text("将从此处分叉出新对话并保留草稿，原对话不会被覆盖。", color = colors.subText, fontSize = 12.5.sp)
+        Spacer(Modifier.height(12.dp))
+        StudioTextField(value = text, onValueChange = { text = it }, placeholder = "修改提问内容", singleLine = false, minLines = 3, maxLines = 7)
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+            StudioPillButton("创建分支", enabled = text.isNotBlank(), modifier = Modifier.weight(1f)) {
+                onConfirm(text.trim())
+                onDismiss()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ToolGridCard(
+    icon: ImageVector,
+    label: String,
+    enabled: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val view = LocalView.current
+    val src = remember { MutableInteractionSource() }
+    Column(
+        modifier = modifier
+            .portaPressScale(src, 0.94f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.panelHi.copy(alpha = if (enabled) 1f else 0.45f))
+            .clickable(enabled = enabled, interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+                PortaHaptics.tick(view)
+                onClick()
+            }
+            .padding(vertical = 14.dp, horizontal = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(icon, label, tint = if (enabled) colors.accent else colors.subText, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(8.dp))
+        Text(label, color = if (enabled) colors.text else colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SheetMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
+    val colors = LocalPortaColors.current
+    val view = LocalView.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { PortaHaptics.tick(view); onClick() }
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+    ) {
+        Icon(icon, null, tint = colors.icon, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label, color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+    }
+}

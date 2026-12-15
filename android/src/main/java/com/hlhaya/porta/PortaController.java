@@ -214,7 +214,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     private Memories memories(String scope) throws Exception {
         return switch(scope){case "global" -> library().global(); case "session" -> library().session(); case "project" -> library().projectMemory(library().currentProject());default -> throw new IllegalArgumentException();};
     }
-    public void addMemory(String scope,String category,String label,String text){act(()->memories(scope).add(Memories.Category.valueOf(category),label,text,""));}
+    public void addMemory(String scope,String category,String label,String text){act(()->memories(scope).add(Memories.Category.valueOf(category),label,text,"用户手动确认"));}
     public void reviseMemory(String scope,String id,int revision,String category,String label,String text,boolean enabled){act(()->memories(scope).revise(id,revision,Memories.Category.valueOf(category),label,text,enabled));}
     public void deleteMemory(String scope,String id,int revision){act(()->memories(scope).delete(id,revision));}
     public void configure(String url,String key,String model,boolean confirmed){act(()->{

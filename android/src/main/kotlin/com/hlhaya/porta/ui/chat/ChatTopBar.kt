@@ -1,0 +1,269 @@
+package com.hlhaya.porta.ui.chat
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddComment
+import androidx.compose.material.icons.rounded.ArrowDownward
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hlhaya.porta.ui.PortaMarkStatic
+import com.hlhaya.porta.ui.PortaTags
+import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.portaPressScale
+import com.hlhaya.porta.ui.components.portaTouchLean
+import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.portaGlassSurface
+import dev.chrisbanes.haze.HazeState
+
+/**
+ * Floating frosted top island bar with soft status-bar fade scrim, drawer trigger,
+ * interactive model/space capsule, new-chat trigger, and optional floating project badge.
+ */
+@Composable
+fun ChatFloatingTopBar(
+    snapshot: PortaSnapshot,
+    hasConversation: Boolean,
+    hazeState: HazeState,
+    onAnchorBounds: (Rect) -> Unit,
+    onOpenDrawer: () -> Unit,
+    onTapModelPill: () -> Unit,
+    onNewChat: () -> Unit,
+    onOpenProject: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPortaColors.current
+    val view = LocalView.current
+    val topScrim = remember(colors.bg) {
+        Brush.verticalGradient(
+            0.00f to colors.bg,
+            0.54f to colors.bg.copy(alpha = 0.88f),
+            0.84f to colors.bg.copy(alpha = 0.36f),
+            1.00f to Color.Transparent,
+        )
+    }
+
+    Box(modifier = modifier.fillMaxWidth()) {
+        // Soft top scrim prevents scrolled text from colliding directly with status bar clock
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(topScrim)
+                .statusBarsPadding()
+                .height(if (snapshot.currentProject != null) 98.dp else 66.dp),
+        )
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                FloatingTopCircle(
+                    icon = Icons.Rounded.Menu,
+                    desc = "打开历史对话侧栏",
+                    hazeState = hazeState,
+                    onClick = onOpenDrawer,
+                )
+
+                val pillSrc = remember { MutableInteractionSource() }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .padding(horizontal = 10.dp)
+                        .portaPressScale(pillSrc, 0.95f)
+                        .portaGlassSurface(
+                            shape = RoundedCornerShape(22.dp),
+                            hazeState = hazeState,
+                            alpha = 0.86f,
+                            elevation = 8.dp,
+                            surfaceOverride = if (snapshot.isTemporary) colors.copperSoft else colors.panel,
+                        )
+                        .clickable(interactionSource = pillSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                            PortaHaptics.tick(view)
+                            onTapModelPill()
+                        }
+                        .padding(horizontal = 14.dp, vertical = 9.dp),
+                ) {
+                    if (hasConversation) {
+                        PortaMarkStatic(
+                            modifier = Modifier
+                                .size(16.dp)
+                                .testTag(PortaTags.HOME)
+                                .onGloballyPositioned { onAnchorBounds(it.boundsInRoot()) },
+                        )
+                    } else {
+                        Box(
+                            Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        snapshot.isTemporary -> colors.copper
+                                        snapshot.model.isNotBlank() -> colors.accent
+                                        else -> colors.subText.copy(alpha = 0.45f)
+                                    }
+                                )
+                        )
+                    }
+                    Text(
+                        text = when {
+                            snapshot.isTemporary -> "临时对话 · 点此退出"
+                            snapshot.isOfficial -> snapshot.currentGroup?.let { "${it.name} · ${snapshot.model}" } ?: snapshot.model.ifBlank { "选择模型" }
+                            else -> snapshot.model.ifBlank { "Porta" }
+                        },
+                        color = if (snapshot.isTemporary) colors.copper else colors.text,
+                        fontSize = 13.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = null,
+                        tint = if (snapshot.isTemporary) colors.copper else colors.subText,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+
+                FloatingTopCircle(
+                    icon = Icons.Rounded.AddComment,
+                    desc = "新建对话",
+                    hazeState = hazeState,
+                    onClick = onNewChat,
+                )
+            }
+
+            snapshot.currentProject?.let { proj ->
+                Spacer(Modifier.height(6.dp))
+                val pSrc = remember { MutableInteractionSource() }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier
+                        .portaPressScale(pSrc, 0.95f)
+                        .portaGlassSurface(RoundedCornerShape(14.dp), hazeState, alpha = 0.86f, elevation = 4.dp)
+                        .clickable(interactionSource = pSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                            PortaHaptics.tick(view)
+                            onOpenProject(proj.id)
+                        }
+                        .padding(horizontal = 11.dp, vertical = 5.dp),
+                ) {
+                    Icon(Icons.Rounded.FolderOpen, null, tint = colors.copper, modifier = Modifier.size(13.dp))
+                    Text(
+                        text = "项目 · ${proj.name}",
+                        color = colors.text,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FloatingTopCircle(
+    icon: ImageVector,
+    desc: String,
+    hazeState: HazeState,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val view = LocalView.current
+    val src = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(42.dp)
+            .portaPressScale(src, 0.88f)
+            .portaTouchLean(src, 4.dp)
+            .portaGlassSurface(CircleShape, hazeState, alpha = 0.86f, elevation = 8.dp)
+            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+                PortaHaptics.tick(view)
+                onClick()
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = desc, tint = colors.icon, modifier = Modifier.size(20.dp))
+    }
+}
+
+/**
+ * Floating frosted "Jump to latest" pill rendered OUTSIDE hazeSource to avoid recursive self-blur.
+ */
+@Composable
+fun JumpToLatestPill(
+    visible: Boolean,
+    hazeState: HazeState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPortaColors.current
+    val motion = LocalPortaMotion.current
+    val view = LocalView.current
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(motion.enterSpring()) + scaleIn(initialScale = 0.85f, animationSpec = motion.enterSpring()),
+        exit = fadeOut(motion.exitTween()) + scaleOut(targetScale = 0.85f, animationSpec = motion.exitTween()),
+        modifier = modifier,
+    ) {
+        val src = remember { MutableInteractionSource() }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .portaPressScale(src, 0.92f)
+                .portaGlassSurface(RoundedCornerShape(20.dp), hazeState, alpha = 0.88f, elevation = 10.dp)
+                .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+                    PortaHaptics.tick(view)
+                    onClick()
+                }
+                .padding(horizontal = 13.dp, vertical = 8.dp),
+        ) {
+            Icon(Icons.Rounded.ArrowDownward, "回到最新", tint = colors.accent, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(5.dp))
+            Text("回到最新", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
