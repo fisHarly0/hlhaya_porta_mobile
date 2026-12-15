@@ -3,10 +3,12 @@ import UIKit
 
 @main @MainActor struct PortaApp: App {
     @StateObject private var store = ChatStore()
+    // 空间切换会重建 Home，开场只应在冷启动或手动重播时出现。
+    @State private var first = true
     @AppStorage("mode") private var mode = 0
     var body: some Scene {
         WindowGroup {
-            Home().id(store.spaceID).environmentObject(store)
+            Home(first:$first).id(store.spaceID).environmentObject(store)
                 .preferredColorScheme(mode == 0 ? nil : mode == 2 ? .dark : .light)
         }
     }
@@ -34,22 +36,26 @@ private struct Home: View {
     @Environment(\.colorScheme) var scheme
     @Environment(\.accessibilityReduceMotion) var reduced
     @AppStorage("intro") var intro = true
+    @AppStorage("introSeen") private var introSeen = false
     @Environment(\.scenePhase) private var phase
     @AppStorage("stream") private var stream = true
     @State private var following = true
     @State private var opened = Set<UUID>()
-    @State private var first = true
+    @Binding var first: Bool
     @State private var replay = false
     @State private var sheet: Sheet?
+    @State private var choosing = false
+    @State private var leaving = false
     @FocusState private var typing: Bool
 
     private var dark: Bool { scheme == .dark }
-    private var accent: Color { .ink(dark ? 0x85d6be : 0x146859) }
-    private var paper: Color { .ink(dark ? 0x141b1b : 0xfaf9f5) }
-    private var surface: Color { .ink(dark ? 0x202a29 : 0xffffff) }
-    private var bubble: Color { .ink(dark ? 0x23433d : 0xe3efe9) }
+    private var accent: Color { .ink(dark ? 0x3ae8a5 : 0x0e6b47) }
+    private var paper: Color { .ink(dark ? 0x000000 : 0xf5f2e9) }
+    private var surface: Color { .ink(dark ? 0x061a12 : 0xfaf8f2) }
+    private var bubble: Color { .ink(dark ? 0x0a2a1e : 0xe2ede7) }
     private var playing: Bool { !reduced && (first && intro || replay) }
     private func finishOpening() {
+        if first && intro && !reduced { introSeen = true }
         first = false
         replay = false
     }
@@ -141,7 +147,7 @@ private struct Home: View {
                     .accessibilityLabel("引用回复")
                     Button { store.branch(before:line); typing = true } label: {
                         Image(systemName:"arrow.triangle.branch").frame(width:44,height:44)
-                    }.accessibilityLabel("编辑提问并新开分支")
+                    }.accessibilityLabel("编辑提问并新开分支").disabled(store.temporary)
                 }.font(.subheadline).foregroundStyle(.secondary).disabled(store.pending != nil)
             }.frame(maxWidth:.infinity,alignment:.leading)
         }
@@ -228,6 +234,17 @@ private struct Home: View {
     private var composer: some View {
         HStack(alignment:.bottom,spacing:2) {
             Menu {
+                Button("添加图片",systemImage:"photo") {
+                    if store.service.model.isEmpty { sheet = .settings }
+                    else { choosing = true }
+                }.disabled(store.loadingPhoto != nil)
+                if !store.temporary {
+                    Button("临时对话",systemImage:"bubble.left") {
+                        if store.service.model.isEmpty { sheet = .settings }
+                        else { store.toggleTemporary() }
+                    }
+                }
+                Divider()
                 ForEach(ideas.indices,id:\.self) { i in Button(ideas[i].0) { use(i) } }
             } label: {
                 Image(systemName:"plus").frame(width:44,height:44)
@@ -246,7 +263,7 @@ private struct Home: View {
                         .frame(width:44,height:44).contentShape(Circle())
                 }
                 .accessibilityLabel(store.pending == nil ? "发送" : "停止")
-                .disabled(store.pending == nil && store.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                .disabled(store.loadingPhoto != nil || store.pending == nil && store.draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             }
         }.padding(6).background(surface,in:RoundedRectangle(cornerRadius:28))
             .overlay(RoundedRectangle(cornerRadius:28).stroke(.secondary.opacity(0.18)))
@@ -255,7 +272,19 @@ private struct Home: View {
 
     var body: some View {
         VStack(spacing:0) {
-            header
+            if store.temporary {
+                HStack {
+                    VStack(alignment:.leading) {
+                        Text("临时对话").font(.headline)
+                        Text("本机不保存，服务方仍可能留存和计费").font(.caption)
+                    }
+                    Spacer()
+                    Button("结束") { leaving = true }.disabled(store.pending != nil)
+                        .confirmationDialog("结束后将清除本次对话和草稿",isPresented:$leaving,titleVisibility:.visible) {
+                            Button("结束临时对话",role:.destructive) { store.toggleTemporary() }
+                        }
+                }.padding(.horizontal).frame(minHeight:54)
+            } else { header }
             if store.current.messages.isEmpty && store.pending == nil && store.interrupted.isEmpty {
                 ViewThatFits(in:.vertical) {
                     welcome
@@ -263,11 +292,12 @@ private struct Home: View {
                 }.frame(maxWidth:.infinity,maxHeight:.infinity)
             } else { messages }
             if !store.error.isEmpty { Text(store.error).font(.footnote).foregroundStyle(.red).padding(10) }
+            PhotoControls(choosing:$choosing)
             composer
         }
         .background(paper.ignoresSafeArea()).tint(accent)
         .simultaneousGesture(DragGesture(minimumDistance:18).onEnded { drag in
-            guard !playing, !typing, !store.locked, store.pending == nil, sheet == nil,
+            guard !playing, !typing, !store.temporary, !store.locked, store.pending == nil, sheet == nil,
                   drag.startLocation.x < 18, drag.translation.width > 68,
                   drag.translation.width > abs(drag.translation.height)*1.5 else { return }
             sheet = .history
@@ -275,7 +305,7 @@ private struct Home: View {
         .allowsHitTesting(!playing)
         .accessibilityHidden(playing)
         .overlayPreferenceValue(MarkAnchor.self) { target in
-            if playing { Opening(anchor:target,paper:paper,finish:finishOpening) }
+            if playing { Opening(anchor:target,paper:paper,full:replay || !introSeen,finish:finishOpening) }
         }
         .onAppear { if !intro || reduced { finishOpening() } }
         .onChange(of:reduced) { _, off in if off { finishOpening() } }
@@ -295,31 +325,12 @@ private struct History: View {
     @Environment(\.dismiss) var dismiss
     @State private var query = ""
     @State private var bin = false
+    @State private var archived = false
+    @State private var limit = 24
     @State private var renameItem: Conversation?
     @State private var title = ""
     @State private var eraseItem: Conversation?
 
-    private func clean(_ text: String) -> String {
-        text.replacingOccurrences(of:"**",with:"").replacingOccurrences(of:"`",with:"")
-            .replacingOccurrences(of:"\n",with:" ")
-    }
-    private func preview(_ item: Conversation) -> String {
-        let draft = store.savedDraft(item)
-        if !query.isEmpty, let line = item.messages.first(where:{ $0.content.localizedCaseInsensitiveContains(query) }),
-           let range = line.content.range(of:query,options:.caseInsensitive) {
-            let from = line.content.index(range.lowerBound,offsetBy:-8,limitedBy:line.content.startIndex) ?? line.content.startIndex
-            return clean(String(line.content[from...].prefix(72)))
-        }
-        return draft.isEmpty ? clean(String((item.messages.last?.content ?? "").prefix(72))) : "草稿 · " + String(draft.prefix(72))
-    }
-    private var results: [Conversation] {
-        store.chats.filter { item in
-            guard (item.removed == true) == bin else { return false }
-            return query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
-                || store.savedDraft(item).localizedCaseInsensitiveContains(query)
-                || item.messages.contains { $0.content.localizedCaseInsensitiveContains(query) }
-        }
-    }
     private func group(_ item: Conversation) -> String {
         if bin { return "回收站" }
         if item.pinned == true { return "置顶" }
@@ -331,18 +342,18 @@ private struct History: View {
         return days < 7 ? "近七天" : "更早"
     }
 
-    @ViewBuilder private func entry(_ item: Conversation) -> some View {
+    @ViewBuilder private func entry(_ row: HistoryMatch) -> some View {
+        let item = row.chat
         HStack {
             Button {
                 if !bin {
-                    let hit = query.isEmpty ? nil : item.messages.first { $0.content.localizedCaseInsensitiveContains(query) }?.id
-                    store.select(item,hit:hit)
+                    store.select(item,hit:row.line)
                     dismiss()
                 }
             } label: {
                 VStack(alignment:.leading,spacing:4) {
                     Text(item.title).lineLimit(1).foregroundStyle(.primary)
-                    Text(preview(item)).font(.footnote).lineLimit(1).foregroundStyle(.secondary)
+                    Text(row.preview).font(.footnote).lineLimit(1).foregroundStyle(.secondary)
                 }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
             }.buttonStyle(.plain).disabled(bin)
             Menu {
@@ -350,7 +361,8 @@ private struct History: View {
                     Button("恢复对话",systemImage:"arrow.uturn.left") { store.trash(item) }
                     Button("彻底删除",systemImage:"trash",role:.destructive) { eraseItem = item }
                 } else {
-                    Button(item.pinned == true ? "取消置顶" : "置顶",systemImage:"pin") { store.pin(item) }
+                    Button(item.pinned == true ? "取消置顶" : "置顶",systemImage:"pin") { store.toggle(item,\.pinned) }
+                    Button(item.archived == true ? "取消归档" : "归档对话",systemImage:"archivebox") { store.toggle(item,\.archived) }
                     Button("重命名",systemImage:"pencil") { title = item.title; renameItem = item }
                     Button("移入回收站",systemImage:"trash",role:.destructive) { store.trash(item) }
                 }
@@ -360,18 +372,22 @@ private struct History: View {
     }
 
     var body: some View {
-        let groups = Dictionary(grouping:results,by:group)
+        let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
+        let cap = term.isEmpty ? Int.max : limit
+        let rows = HistoryMatch.rows(store.chats,query:term,bin:bin,archived:archived,
+                                     limit:term.isEmpty ? Int.max : cap+1,draft:store.savedDraft)
+        let groups = Dictionary(grouping:rows.prefix(cap)) { group($0.chat) }
         let blank = store.newChatDraft
-        let showDraft = !bin && !blank.isEmpty && (query.isEmpty || blank.localizedCaseInsensitiveContains(query))
+        let showDraft = !bin && !archived && !blank.isEmpty && (term.isEmpty || blank.localizedCaseInsensitiveContains(term))
         List {
-            if !bin && query.isEmpty { Button("新建对话",systemImage:"square.and.pencil") { store.select(); dismiss() } }
+            if !bin && !archived && term.isEmpty { Button("新建对话",systemImage:"square.and.pencil") { store.select(); dismiss() } }
             if showDraft {
                 Button { store.select(); dismiss() } label: {
-                    Label("草稿 · " + clean(String(blank.prefix(72))),systemImage:"pencil").lineLimit(1)
+                    Label("草稿 · " + HistoryMatch.snippet(blank,near:blank.range(of:term,options:.caseInsensitive)?.lowerBound),systemImage:"pencil").lineLimit(1)
                 }
             }
             if groups.isEmpty && !showDraft {
-                Text(query.isEmpty ? (bin ? "回收站为空" : "聊过的内容会出现在这里") : "没有匹配的对话")
+                Text(term.isEmpty ? (bin ? "回收站为空" : archived ? "没有已归档对话" : "聊过的内容会出现在这里") : "没有匹配的对话")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(["置顶","今天","昨天","近七天","更早","回收站"],id:\.self) { name in
@@ -379,12 +395,19 @@ private struct History: View {
                     Section(name) { ForEach(items) { item in entry(item) } }
                 }
             }
-            Button(bin ? "返回对话列表" : "回收站",systemImage:bin ? "chevron.left" : "trash") {
-                bin.toggle(); query = ""
+            if rows.count > cap { Button("更多匹配消息") { limit += 24 } }
+            if bin || archived {
+                Button("返回对话列表",systemImage:"chevron.left") { bin = false; archived = false; query = "" }
+            } else {
+                if store.chats.contains(where:{ $0.archived == true && $0.removed != true }) {
+                    Button("已归档",systemImage:"archivebox") { archived = true; query = "" }
+                }
+                Button("回收站",systemImage:"trash") { bin = true; query = "" }
             }
             NavigationLink("设置") { SettingsPage(playAgain:playAgain) }
         }
-        .navigationTitle(bin ? "回收站" : "Porta").searchable(text:$query,prompt:"搜索对话")
+        .navigationTitle(bin ? "回收站" : archived ? "已归档" : "Porta").searchable(text:$query,prompt:"搜索对话")
+        .onChange(of:query) { _, _ in limit = 24 }
         .alert("重命名对话",isPresented:Binding(get:{renameItem != nil},set:{if !$0 { renameItem = nil }}),presenting:renameItem) { item in
             TextField("对话标题",text:$title)
             Button("保存") { store.rename(item,to:title) }
@@ -403,6 +426,7 @@ private struct SettingsPage: View {
     @Environment(\.dismiss) var dismiss
     @AppStorage("mode") var mode = 0
     @AppStorage("intro") var intro = true
+    @AppStorage("introSeen") private var introSeen = false
     @AppStorage("stream") private var stream = true
     @State private var clearChats = false
     @State private var address = ""
@@ -452,6 +476,7 @@ private struct SettingsPage: View {
                 Toggle("开场动画",isOn:$intro)
                 Button("重播开场",action:playAgain).disabled(reduced)
             }
+            NavigationLink("加密备份与恢复") { BackupPage() }
             Button("清空历史对话",role:.destructive) { clearChats = true }
                 .confirmationDialog("清空对话、草稿和回收站？",isPresented:$clearChats) {
                     Button("确认清空",role:.destructive) {

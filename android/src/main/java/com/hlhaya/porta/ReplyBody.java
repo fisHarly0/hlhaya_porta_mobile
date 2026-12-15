@@ -141,10 +141,10 @@ final class ReplyBody extends LinearLayout {
     }
 
     private TextView prose(String raw) {
-        TextView t=u.label("",16,u.INK,false);
+        TextView t=u.label("",15.5f,u.INK_BODY,false);
         t.setText(ReplyText.format(u,raw));
         t.setTextIsSelectable(true);
-        t.setLineSpacing(u.dp(6),1);
+        t.setLineSpacing(u.dp(6.5f),1);
         t.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         return t;
     }
@@ -180,23 +180,26 @@ final class ReplyBody extends LinearLayout {
         if(streaming && block.length()==raw.length() && first<0 && isProse(block)) {
             tail=prose(block);
             plain=simple(block,0);
-            addBlock(tail,10);
+            addBlock(tail,11);
             return;
         }
         String[] lines=block.split("\n",-1);
         for(int i=0;i<lines.length;) {
             String line=lines[i];
             if(getChildCount()>=MAX_BLOCKS) {
-                TextView rest=u.label(join(lines,i,lines.length),16,u.INK,false);
-                rest.setTextIsSelectable(true); rest.setLineSpacing(u.dp(6),1);
+                TextView rest=u.label(join(lines,i,lines.length),15.5f,u.INK_BODY,false);
+                rest.setTextIsSelectable(true); rest.setLineSpacing(u.dp(6.5f),1);
                 addBlock(rest,12);
                 return;
             }
             if(line.trim().isEmpty()){ i++; continue; }
-            if(TITLE.matcher(line).matches()) { addBlock(prose(line),18); i++; continue; }
+            if(TITLE.matcher(line).matches()) {
+                int space=line.trim().startsWith("###") ? 16 : 20;
+                addBlock(prose(line),space); i++; continue;
+            }
             if(RULE.matcher(line).matches()) {
                 View rule=new View(u); rule.setBackgroundColor(u.LINE); rule.setMinimumHeight(u.dp(1));
-                addBlock(rule,14); i++; continue;
+                addBlock(rule,18); i++; continue;
             }
             if(line.startsWith(">")) {
                 StringBuilder quote=new StringBuilder();
@@ -204,13 +207,19 @@ final class ReplyBody extends LinearLayout {
                     if(quote.length()>0) quote.append('\n');
                     quote.append(lines[i++].substring(1).trim());
                 }
-                LinearLayout row=u.stack(true);
-                View stripe=new View(u); stripe.setBackground(u.shape(u.ACCENT,2,false));
-                u.place(row,stripe,3,-1,0);
+                LinearLayout card=u.stack(true);
+                card.setGravity(Gravity.FILL_VERTICAL);
+                card.setBackground(u.card(u.COPPER_SOFT,14,u.dark ? 0xff453216 : 0xffe2d0b4));
+                card.setPadding(u.dp(13),u.dp(11),u.dp(14),u.dp(11));
+                View stripe=new View(u); stripe.setBackground(u.card(u.COPPER,2,0));
+                LinearLayout.LayoutParams slp=new LinearLayout.LayoutParams(u.dp(2),-1);
+                slp.topMargin=u.dp(2); slp.bottomMargin=u.dp(2);
+                card.addView(stripe,slp);
                 TextView words=prose(quote.toString());
-                words.setTextColor(u.MUTE); u.pad(words,13,3);
-                u.place(row,words,0,-2,1);
-                addBlock(row,12); continue;
+                words.setTextSize(15);
+                words.setTextColor(u.MUTE); words.setPadding(u.dp(12),0,0,0);
+                u.place(card,words,0,-2,1);
+                addBlock(card,14); continue;
             }
             if(mathStart(line)) {
                 int next=equation(lines,i);
@@ -219,11 +228,11 @@ final class ReplyBody extends LinearLayout {
                     int length=join(lines,i,lines.length).length();
                     if(length<=404) {
                         pendingMath=frozen+block.length()-length;
-                        TextView dots=u.centered("· · ·",20,u.MUTE,false);
+                        TextView dots=u.centered("· · ·",20,u.COPPER,false);
                         dots.setContentDescription("正在排版公式");
-                        dots.setBackground(u.shape(u.ICE,16,false));
-                        dots.setMinimumHeight(u.dp(72));
-                        addBlock(dots,12);
+                        dots.setBackground(u.card(u.dark?u.PAPER_ALT:u.SURFACE,16,u.LINE));
+                        dots.setMinimumHeight(u.dp(74));
+                        addBlock(dots,14);
                         return;
                     }
                 }
@@ -235,7 +244,7 @@ final class ReplyBody extends LinearLayout {
             int start=i++;
             while(i<lines.length && !lines[i].startsWith(">") && !TITLE.matcher(lines[i]).matches()
                     && !RULE.matcher(lines[i]).matches() && !mathStart(lines[i]) && !hasTable(lines,i)) i++;
-            addBlock(prose(join(lines,start,i)),10);
+            addBlock(prose(join(lines,start,i)),11);
         }
     }
 
@@ -254,13 +263,14 @@ final class ReplyBody extends LinearLayout {
         String source=raw.substring(2,raw.length()-2).trim();
         Formula math=Formula.parse(source,true);
         if(math==null) {
-            TextView fallback=u.label(raw,15,u.INK,false);
-            fallback.setTextIsSelectable(true); addBlock(fallback,10);
+            TextView fallback=u.label(raw,15,u.INK_BODY,false);
+            fallback.setTextIsSelectable(true); addBlock(fallback,11);
             return end+1;
         }
         LinearLayout row=u.stack(true);
-        row.setBackground(u.shape(u.ICE,16,false));
-        row.setMinimumHeight(u.dp(72)); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setBackground(u.card(u.dark?u.PAPER_ALT:u.SURFACE,16,u.LINE));
+        row.setMinimumHeight(u.dp(76)); row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(u.dp(6),u.dp(2),u.dp(6),u.dp(2));
         HorizontalScrollView scroll=pan();
         scroll.setFillViewport(true);
         TextView expression=u.label("",19,u.INK,false);
@@ -268,11 +278,11 @@ final class ReplyBody extends LinearLayout {
         span.setSpan(math,0,1,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         expression.setText(span); expression.setGravity(Gravity.CENTER);
         expression.setContentDescription(source);
-        u.pad(expression,12,16);
+        u.pad(expression,12,18);
         scroll.addView(expression);
         u.place(row,scroll,0,-2,1);
-        u.place(row,u.action("copy","复制公式",()->copy.accept(source)),44,48,0);
-        addBlock(row,12);
+        u.place(row,u.action("copy","复制公式",u.MUTE,18,()->copy.accept(source)),44,44,0);
+        addBlock(row,14);
         return end+1;
     }
 
@@ -302,35 +312,45 @@ final class ReplyBody extends LinearLayout {
         if(count+tableCells>144) return start;
         for(int i=start;i<stop;i++) if(cells(lines[i]).length!=align.length) return start;
         tableCells+=count;
+
+        FrameLayout frame=new FrameLayout(u);
+        frame.setBackground(u.card(u.SURFACE,14,0));
+        frame.setForeground(u.card(Color.TRANSPARENT,14,u.LINE));
+        frame.setClipToOutline(true);
         TableLayout grid=new TableLayout(u);
         grid.setStretchAllColumns(true);
-        grid.setBackground(u.shape(u.LINE,14,true));
-        grid.setClipToOutline(true);
+        int rowIdx=0;
         for(int i=start;i<stop;i++) {
             if(i==start+1) continue;
             TableRow row=new TableRow(u);
-            row.setBackgroundColor(i==start?u.BUBBLE:u.SURFACE);
+            boolean head=i==start;
+            row.setBackgroundColor(head ? u.SURFACE_HEAD : (rowIdx%2==0 ? u.SURFACE : u.PAPER));
             String[] parts=cells(lines[i]);
             for(int col=0;col<align.length;col++) {
                 TextView cell=prose(parts[col].trim().replace("\\|","|"));
-                cell.setTextSize(14);
+                cell.setTextSize(13.5f);
                 cell.setMaxWidth(u.dp(206)); cell.setMinWidth(u.dp(72));
                 cell.setLineSpacing(u.dp(3),1);
-                u.pad(cell,13,10);
-                if(i==start) { cell.setTypeface(Typeface.DEFAULT_BOLD); cell.setTextColor(u.ACCENT); }
+                cell.setPadding(u.dp(14),u.dp(11),u.dp(14),u.dp(11));
+                if(head) { cell.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL)); cell.setTextColor(u.ACCENT); }
                 String direction=align[col].trim();
                 cell.setGravity(!direction.endsWith(":")?Gravity.START:
                         direction.startsWith(":")?Gravity.CENTER_HORIZONTAL:Gravity.END);
                 row.addView(cell);
             }
-            TableLayout.LayoutParams lp=new TableLayout.LayoutParams(-1,-2);
-            lp.setMargins(1,1,1,i==stop-1?1:0);
-            grid.addView(row,lp);
+            grid.addView(row,new TableLayout.LayoutParams(-1,-2));
+            if(i<stop-1) {
+                View sep=new View(u);
+                sep.setBackgroundColor(head ? u.LINE : u.LINE_SOFT);
+                grid.addView(sep,new TableLayout.LayoutParams(-1,1));
+            }
+            if(!head) rowIdx++;
         }
         HorizontalScrollView pan=pan();
         pan.setFillViewport(true);
         pan.addView(grid);
-        addBlock(pan,12);
+        frame.addView(pan,new FrameLayout.LayoutParams(-1,-2));
+        addBlock(frame,14);
         return stop;
     }
 
@@ -348,40 +368,60 @@ final class ReplyBody extends LinearLayout {
     }
     private void code(String lang,String source) {
         LinearLayout panel=u.stack(false);
-        panel.setBackground(u.shape(u.ICE,16,false));
+        panel.setBackground(u.card(u.PAPER_ALT,16,0));
+        panel.setForeground(u.card(Color.TRANSPARENT,16,u.LINE));
+        panel.setClipToOutline(true);
         LinearLayout head=u.stack(true);
-        head.setPadding(u.dp(14),0,u.dp(4),0);
-        u.place(head,u.single(lang.isEmpty()?"代码":lang,13,u.MUTE),0,-2,1);
-        TextView body=u.label("",14,u.INK,false);
+        head.setBackgroundColor(u.SURFACE_HEAD);
+        head.setPadding(u.dp(14),0,u.dp(6),0);
+        head.setMinimumHeight(u.dp(42));
+        View dot=new View(u);
+        dot.setBackground(u.card(lang.isEmpty()?u.FAINT:u.COPPER,4,0));
+        u.place(head,dot,7,7,0);
+        u.place(head,new Space(u),8,1,0);
+        TextView langLabel=u.single(lang.isEmpty()?"代码":lang,12.5f,u.MUTE);
+        langLabel.setTypeface(Typeface.create(Typeface.MONOSPACE,Typeface.NORMAL));
+        u.place(head,langLabel,0,-2,1);
+
+        TextView body=u.label("",13.5f,u.INK,false);
         body.setTag(source);
         HorizontalScrollView pan=pan();
         pan.setHorizontalFadingEdgeEnabled(true);
-        pan.setFadingEdgeLength(u.dp(12));
-        TextView wrap=u.centered("换行",13,u.MUTE,false);
-        wrap.setContentDescription("代码自动换行");
-        u.tap(wrap,Color.TRANSPARENT,18,()->{
+        pan.setFadingEdgeLength(u.dp(14));
+
+        FrameLayout wrapHit=new Motion.Pressable(u);
+        TextView wrap=u.centered("换行",12,u.MUTE,true);
+        wrap.setBackground(u.card(Color.TRANSPARENT,11,u.LINE));
+        wrap.setPadding(u.dp(10),u.dp(4),u.dp(10),u.dp(4));
+        wrapHit.setContentDescription("代码自动换行");
+        wrapHit.addView(wrap,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER));
+        u.tap(wrapHit,Color.TRANSPARENT,16,()->{
+            Motion.tick(wrapHit);
             boolean on=!wrap.isSelected();
             wrap.setSelected(on);
             wrap.setText(on?"横滑":"换行");
-            wrap.setContentDescription(on?"代码横向滚动":"代码自动换行");
+            wrapHit.setContentDescription(on?"代码横向滚动":"代码自动换行");
             wrap.setTextColor(on?u.ACCENT:u.MUTE);
+            wrap.setBackground(u.card(on?u.SURFACE:Color.TRANSPARENT,11,on?u.BUBBLE_LINE:u.LINE));
             pan.scrollTo(0,0);
             body.setMaxWidth(on && pan.getWidth()>0?pan.getWidth():Integer.MAX_VALUE);
         });
         pan.addOnLayoutChangeListener((v,l,t,r,b,ol,ot,or,ob)->{
             if(wrap.isSelected() && r>l && body.getMaxWidth()!=r-l) body.setMaxWidth(r-l);
         });
-        u.place(head,wrap,52,44,0);
-        u.place(head,u.action("copy","复制代码",()->copy.accept((String)body.getTag())),44,44,0);
+        u.place(head,wrapHit,58,42,0);
+        u.place(head,u.action("expand","全屏查看代码",u.MUTE,16,()->ReaderSheet.code(u,lang,(String)body.getTag(),copy)),40,42,0);
+        u.place(head,u.action("copy","复制代码",u.MUTE,17,()->copy.accept((String)body.getTag())),42,42,0);
         panel.addView(head);
-        u.line(panel);
+        View sep=new View(u); sep.setBackgroundColor(u.LINE);
+        panel.addView(sep,new LayoutParams(-1,1));
         String text=source.endsWith("\n")?source.substring(0,source.length()-1):source;
         body.setText(CodeColor.style(lang,text,u.dark));
         if(fence!=null) { openAt=frozen; streamingCode=body; codeLanguage=lang; }
         body.setTypeface(Typeface.MONOSPACE); body.setTextIsSelectable(true);
         body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         body.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE);
-        body.setLineSpacing(u.dp(5),1); u.pad(body,14,13);
-        pan.addView(body); panel.addView(pan); addBlock(panel,12);
+        body.setLineSpacing(u.dp(5.5f),1); body.setPadding(u.dp(15),u.dp(14),u.dp(15),u.dp(14));
+        pan.addView(body); panel.addView(pan); addBlock(panel,14);
     }
 }

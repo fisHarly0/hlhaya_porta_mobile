@@ -6,15 +6,17 @@ import android.animation.ValueAnimator;
 import android.graphics.Color;
 import android.os.SystemClock;
 import android.text.Layout;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.Space;
 import android.widget.TextView;
 
-/** 等待和思考共用一个标志。折叠时不排版正文，展开状态由读者决定。 */
+/** 等待和思考共用一个徽章胶囊。活跃期轻呼吸反馈，折叠时不排版正文。 */
 final class ThoughtPanel extends LinearLayout {
     private final Ui u;
     private final LinearLayout header;
+    private final View mark;
     private final TextView title, elapsed;
     private final View arrow;
     private final Runnable onExpand;
@@ -23,7 +25,7 @@ final class ThoughtPanel extends LinearLayout {
     private LinearLayout detail;
     private TextView body;
     private boolean active=true, expanded, touched;
-    private ValueAnimator folding;
+    private ValueAnimator folding, pulse;
     private float reveal=1;
     private final Runnable tick=this::tick;
 
@@ -33,33 +35,61 @@ final class ThoughtPanel extends LinearLayout {
         this.onExpand=onExpand;
         setOrientation(VERTICAL);
         header=u.stack(true);
-        header.setMinimumHeight(u.dp(44));
-        u.place(header,new PortaMark.Home(u),21,21,0);
+        header.setMinimumHeight(u.dp(40));
+        header.setBackground(u.card(u.PAPER_ALT,14,u.LINE_SOFT));
+        header.setPadding(u.dp(11),u.dp(7),u.dp(12),u.dp(7));
+        mark=new PortaMark.Home(u);
+        u.place(header,mark,19,19,0);
         u.place(header,new Space(u),8,1,0);
-        title=u.label("正在回复…",14,u.MUTE,true);
+        title=u.label("正在回复…",13.5f,u.MUTE,true);
         title.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
         header.addView(title);
-        elapsed=u.label("",13,u.MUTE,false);
+        elapsed=u.label("",12.5f,u.FAINT,false);
+        elapsed.setFontFeatureSettings("tnum");
         header.addView(elapsed);
         arrow=u.symbol("next",u.MUTE);
         arrow.setVisibility(GONE);
-        u.place(header,arrow,18,18,0);
-        ((LayoutParams)arrow.getLayoutParams()).setMarginStart(u.dp(4));
-        addView(header,new LayoutParams(-2,-2));
+        u.place(header,arrow,15,15,0);
+        ((LayoutParams)arrow.getLayoutParams()).setMarginStart(u.dp(5));
+        LayoutParams hlp=new LayoutParams(-2,-2);
+        hlp.bottomMargin=u.dp(10);
+        addView(header,hlp);
+    }
+
+    private void startPulse() {
+        if(!active || !Motion.enabled() || pulse!=null || !isAttachedToWindow()) return;
+        pulse=ValueAnimator.ofFloat(0f,1f);
+        pulse.setDuration(1550);
+        pulse.setRepeatCount(ValueAnimator.INFINITE);
+        pulse.setRepeatMode(ValueAnimator.REVERSE);
+        pulse.addUpdateListener(a->{
+            float p=(float)a.getAnimatedValue();
+            mark.setAlpha(0.56f + 0.44f*p);
+            float s=0.93f + 0.08f*p;
+            mark.setScaleX(s); mark.setScaleY(s);
+        });
+        pulse.start();
+    }
+
+    private void stopPulse() {
+        if(pulse!=null) { pulse.cancel(); pulse=null; }
+        mark.setAlpha(1f); mark.setScaleX(1f); mark.setScaleY(1f);
     }
 
     private void tick() {
         if(!active || !isAttachedToWindow()) return;
         long ms=SystemClock.elapsedRealtime()-started;
-        if(ms>=1000) elapsed.setText("  ·  已等待 "+ms/1000+" 秒  ");
+        if(ms>=1000) elapsed.setText("  ·  已等待 "+ms/1000+" 秒");
         postDelayed(tick,1000-ms%1000);
     }
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         tick();
+        startPulse();
     }
     @Override protected void onDetachedFromWindow() {
         removeCallbacks(tick);
+        stopPulse();
         if(folding!=null) folding.end();
         super.onDetachedFromWindow();
     }
@@ -78,9 +108,10 @@ final class ThoughtPanel extends LinearLayout {
         title.setTextColor(active?u.ACCENT:u.MUTE);
         arrow.setVisibility(VISIBLE);
         header.setContentDescription((expanded?"收起":"展开")+note.title());
-        u.tap(header,Color.TRANSPARENT,14,this::toggle);
+        u.tapCard(header,active?u.ACCENT_SOFT:u.PAPER_ALT,14,active?u.BUBBLE_LINE:u.LINE_SOFT,this::toggle);
     }
     private void toggle() {
+        Motion.tick(header);
         if(folding!=null) folding.end();
         touched=true;
         expanded=!expanded;
@@ -103,16 +134,23 @@ final class ThoughtPanel extends LinearLayout {
     private void showBody() {
         if(body==null) {
             detail=u.stack(true);
-            detail.setPadding(u.dp(10),0,0,u.dp(12));
+            detail.setGravity(Gravity.FILL_VERTICAL);
+            detail.setBackground(u.card(u.PAPER_ALT,14,u.LINE_SOFT));
+            detail.setPadding(u.dp(12),u.dp(11),u.dp(14),u.dp(11));
             View rule=new View(u);
-            rule.setBackgroundColor(u.LINE);
-            u.place(detail,rule,2,-1,0);
-            body=u.label("",14,u.MUTE,false);
-            body.setPadding(u.dp(16),0,0,0);
-            body.setLineSpacing(u.dp(4),1);
+            rule.setBackground(u.card(u.COPPER,2,0));
+            rule.setAlpha(0.65f);
+            LinearLayout.LayoutParams rlp=new LinearLayout.LayoutParams(u.dp(2),-1);
+            rlp.topMargin=u.dp(2); rlp.bottomMargin=u.dp(2);
+            detail.addView(rule,rlp);
+            body=u.label("",13.5f,u.MUTE,false);
+            body.setPadding(u.dp(12),0,0,0);
+            body.setLineSpacing(u.dp(5),1);
             body.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
             u.place(detail,body,0,-2,1);
-            addView(detail,new LayoutParams(-1,-2));
+            LayoutParams dlp=new LayoutParams(-1,-2);
+            dlp.bottomMargin=u.dp(12);
+            addView(detail,dlp);
         }
         detail.setVisibility(VISIBLE);
         body.setTextIsSelectable(expanded && !active);
@@ -162,9 +200,16 @@ final class ThoughtPanel extends LinearLayout {
         boolean first=active;
         active=false;
         removeCallbacks(tick);
-        elapsed.setVisibility(GONE);
+        stopPulse();
+        long secs=(SystemClock.elapsedRealtime()-started)/1000;
         if(value!=null) note=value;
-        if(note==null) { setVisibility(GONE); return; }
+        if(note==null) { elapsed.setVisibility(GONE); setVisibility(GONE); return; }
+        if(first && secs>=1) {
+            elapsed.setText("  ·  "+secs+" 秒");
+            elapsed.setVisibility(VISIBLE);
+        } else {
+            elapsed.setVisibility(GONE);
+        }
         setVisibility(VISIBLE);
         header();
         if(expanded) showBody();

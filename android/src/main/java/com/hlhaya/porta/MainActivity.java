@@ -1,37 +1,60 @@
 package com.hlhaya.porta;
 
-import android.app.AlertDialog;
 import android.os.Bundle;
 import android.view.*;
-import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.util.concurrent.*;
 import org.json.*;
 
 public final class MainActivity extends Ui {
     private Vault vault;
-    private JSONObject state;
-    private Spaces spaces;
-    private int tab;
+    JSONObject state;
+    Spaces spaces;
+    int position;
+    private int tab, lastTab, match=-1, parent=MainActivity.HOME;
     private LinearLayout screen;
     private EditText composer;
     private String draft = "", notice = "", usage = "";
-    private int position;
     private Relay request;
     private TextView busyStatus;
-    private ChatBook book;
+    ChatBook book, normal;
+    private BackupFiles backups;
     private Transcript transcript;
     private ChatPage chat;
-    private ChatFiles files;
-    private int match=-1;
+    ChatFiles files;
     private boolean dirty;
     private final android.os.Handler handler=new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable saveDraft=this::persist;
     private Opening opening;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final AnswerActions.Queue answers=new AnswerActions.Queue(worker,this::runOnUiThread);
+    final OfficialAccess official=new OfficialAccess(this,worker,()->spaces,
+            ()->spaces!=null && request==null && normal==null && !answers.busy() && !isDestroyed() && !isFinishing(),
+            ()->{ persist(); },()->switchSpace(HOME),this::logout);
+    void chooseDocument(DraftInputs.Listener listener) { files.inputs.document(composer,listener); }
+    void dictate(DraftInputs.Listener listener) { files.inputs.dictate(composer,listener); }
+    MobileLibrary library() {
+        return new MobileLibrary(book,position,(b,i)->b==book && i==position && normal==null && request==null && !answers.busy()
+                && !files.loading && files.photo==null && !isFinishing() && !isDestroyed(),this::persist,this::openChat,spaces);
+    }
+    JSONArray requestDays() { return normal==null?RequestLog.days(state):new JSONArray(); }
+    void backupAllVersions() { if(tab==SETTINGS && normal==null && backups!=null) backups.start(true,spaces,book,true); }
+    ChatContext.Control contextControl() {
+        EditText field=composer;
+        return new ChatContext.Control(book,position,()->field!=null && field==composer && request==null &&
+                !answers.busy() && !isFinishing() && !isDestroyed(),this::persist);
+    }
+    AnswerActions answerAt(int line) throws AnswerVersions.Rejected {
+        EditText field=composer;
+        if(field==null || request!=null || files.loading || files.photo!=null)
+            throw new AnswerVersions.Rejected(AnswerVersions.Issue.BUSY);
+        return new AnswerActions(answers,book,position,line,normal!=null,spaces,
+                ()->field==composer && request==null && files.photo==null && !files.loading && !isFinishing() && !isDestroyed(),
+                index->openChat(index,line),this::logout,this::persist);
+    }
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        appearance(0);
+        appearance(1);
         if(android.os.Build.VERSION.SDK_INT>=30) getWindow().setDecorFitsSystemWindows(false);
         vault = new Vault(this);
         files = new ChatFiles(this,worker,this::toast);
@@ -46,30 +69,29 @@ public final class MainActivity extends Ui {
             spaces=new Spaces(data); state=data;
             appearance(mode());
             entrance=b==null && state.optBoolean("intro",true) && Motion.enabled();
+            fullEntrance=entrance && !state.optBoolean("introSeen",false);
             book=new ChatBook(state);
             position=book.active(); draft=book.draft(position);
             render();
         }));
     }
     private void locked() {
-        new AlertDialog.Builder(this).setTitle("本机数据无法解密")
-                .setMessage("可以退出后重试。重置会删除这台手机保存的密钥和会话。")
-                .setCancelable(false).setNegativeButton("退出",(d,w) -> finish())
-                .setPositiveButton("确认重置",(d,w) -> reset()).show();
+        PortaDialog.confirm(this,"本机数据无法解密",
+                "可以退出后重试。重置会删除这台手机保存的密钥和会话。",
+                "确认重置","退出",true,false,this::reset,this::finish);
     }
     private void reset() {
         try {
             handler.removeCallbacks(saveDraft); dirty=false;
-            vault.clear(); spaces=new Spaces(new JSONObject()); state=spaces.active; book=new ChatBook(state); usage = ""; position = 0;
-            draft = ""; notice = ""; tab = HOME; appearance(0); render();
+            official.cancel(); files.clearPhoto(); vault.clear(); spaces=new Spaces(new JSONObject()); state=spaces.active; book=new ChatBook(state); usage = ""; position = 0;
+            draft = ""; notice = ""; tab = HOME; appearance(1); render();
         } catch (Exception e) { toast("清除失败，请检查系统存储后重试。"); }
     }
-    private void set(String key, Object value) {
-        try { state.put(key,value); } catch (JSONException e) { throw new IllegalStateException(e); }
-    }
+    private void set(String key,Object value) { ChatBook.put(state,key,value); }
     private void persist() {
         handler.removeCallbacks(saveDraft);
         dirty=false;
+        if(normal!=null) return;
         set("active",position);
         vault.enqueue(spaces.local,()->runOnUiThread(()->{
             if(!isDestroyed()) toast("本机加密保存失败。更改可能无法保留，请检查设备存储。");
@@ -77,16 +99,12 @@ public final class MainActivity extends Ui {
     }
     private String get(String key) { return state.optString(key, ""); }
     private JSONArray history() { return book.messages(position); }
-    private void hideKeys() {
-        View v = getCurrentFocus();
-        if (v != null) getSystemService(InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(),0);
-    }
+    private void hideKeys() { hideSoftKeys(null); }
     private static final int HOME = 0, MODELS = 1, COMPUTER = 2, SETTINGS = 3, PERSONAL = 4;
-    private int parent = HOME;
     private FrameLayout root;
     private HistoryDrawer drawer;
     private boolean canNavigate() {
-        if (request == null) return true;
+        if (request == null && !answers.busy()) return true;
         toast("请先等待回复或停止当前请求。");
         return false;
     }
@@ -95,16 +113,34 @@ public final class MainActivity extends Ui {
         if (composer != null) draft = composer.getText().toString();
         if (target==MODELS && spaces.linked()) target=PERSONAL;
         if (target == MODELS || target == COMPUTER || target==PERSONAL) parent = tab==PERSONAL?SETTINGS:tab;
-        hideKeys(); tab = target; notice = ""; render();
+        hideKeys(); lastTab = tab; tab = target; notice = ""; render();
     }
     @Override public void onBackPressed() {
         if (opening != null && opening.isAttachedToWindow()) { opening.finish(); return; }
         if (drawer != null) { if(!drawer.back()) closeDrawer(); return; }
+        if(answers.busy()) { answers.cancel(); return; }
         if (request != null) { cancel(); return; }
+        if(normal!=null) { temporary(); return; }
         if (tab == HOME) super.onBackPressed();
         else change(tab == SETTINGS ? HOME : parent);
     }
+    private void temporary() {
+        if(!canNavigate()) return;
+        if(normal!=null) {
+            confirm("结束临时对话？","此处的对话和草稿将消失。服务方仍可能留存及计费。",()->{
+                handler.removeCallbacks(saveDraft); dirty=false;
+                files.clearPhoto(); book=normal; normal=null;
+                position=book.active(); draft=book.draft(position); notice=""; render();
+            });
+            return;
+        }
+        if(get("model").isEmpty() || spaces.key().isEmpty()) { change(MODELS); return; }
+        persist(); normal=book; book=new ChatBook(new JSONObject());
+        ChatBook.put(book.state,"profiles",state.optJSONObject("profiles"));
+        position=0; draft=""; notice=""; files.clearPhoto(); render();
+    }
     private void newChat() {
+        if(normal!=null) { temporary(); return; }
         if (!canNavigate()) return;
         openChat(book.size());
         focusInput(composer);
@@ -122,21 +158,22 @@ public final class MainActivity extends Ui {
         }));
     }
     private void openChat(int index) { openChat(index,-1); }
-    private void openChat(int index,int line) {
+    void openChat(int index,int line) {
         if(!canNavigate()) return;
         hideKeys();
-        position=index;
+        files.clearPhoto(); position=index;
         draft=book.draft(index);
-        notice=""; tab=HOME; match=line;
+        notice=""; lastTab=tab; tab=HOME; match=line;
         persist(); render();
     }
     private void forgetChats() {
-        set("chats",new JSONArray()); set("details",new JSONArray()); set("compose",null); set("ledger",null);
+        files.clearPhoto(); book.clearHistory(false);
         book=new ChatBook(state);
         position=0; draft="";
         persist(); change(HOME);
     }
     private void drop(int i,boolean permanent) {
+        files.clearPhoto();
         if(permanent) position=book.erase(i,position);
         else {
             book.trash(i,true);
@@ -148,10 +185,12 @@ public final class MainActivity extends Ui {
         if(permanent) drawer.setBin(true);
     }
     private void showDrawer() {
+        if(normal!=null) { temporary(); return; }
         if (!canNavigate() || drawer != null) return;
         hideKeys();
-        drawer = new HistoryDrawer(this,book,position,this::closeDrawer,this::newChat,
-                ()->change(SETTINGS),new HistoryDrawer.Actions(){
+        drawer = new HistoryDrawer(this,book,position,spaces.linked(),this::closeDrawer,this::newChat,
+                ()->{ closeDrawer(); WorkspaceSheets.open(this); },
+                ()->change(PERSONAL),()->change(SETTINGS),new HistoryDrawer.Actions(){
                     public void open(int i,int line) { openChat(i,line); }
                     public void changed() { persist(); }
                     public void remove(int i,boolean erase) {
@@ -167,6 +206,7 @@ public final class MainActivity extends Ui {
         root.addView(drawer);
     }
     private void editQuestion(int question) {
+        if(normal!=null) { toast("临时对话不创建历史分支。"); return; }
         if(!canNavigate()) return;
         confirm("从这里重新提问？","在新对话中保留之前的上下文，原对话和草稿不变。编辑后点发送才会请求模型。",()->{
             int index=book.branch(position,question);
@@ -193,172 +233,160 @@ public final class MainActivity extends Ui {
         screen.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
     }
     private void confirm(String title,String detail,Runnable yes) {
-        new AlertDialog.Builder(this).setTitle(title).setMessage(detail)
-                .setNegativeButton("取消",null).setPositiveButton("确认",(d,w) -> yes.run()).show();
+        boolean danger=title.contains("删除") || title.contains("清空") || title.contains("清除");
+        PortaDialog.confirm(this,title,detail,danger,yes);
     }
     private void render() {
+        backups=null;
         composer = null;
         drawer = null;
         root = tab==HOME ? new SwipeRoot(this,()->{
-            if(request!=null) return null;
+            if(request!=null || answers.busy() || normal!=null) return null;
             showDrawer();
             return drawer;
         }) : new FrameLayout(this);
         screen = stack(false);
         screen.setFocusableInTouchMode(true);
         root.addView(screen);
-        opening = tab == HOME && entrance ? new Opening(this) : null;
+        opening = tab == HOME && entrance ? new Opening(this,fullEntrance,
+                fullEntrance ? ()->{ set("introSeen",true); persist(); } : null) : null;
         chat = tab == HOME ? new ChatPage(this,opening,files) : null;
         if (chat != null) {
-            screen.addView(chat.bar(get("model"),this::showDrawer,this::pickModel,this::newChat));
+            ChatSheets.wire(this,chat,normal==null,position<book.size(),this::temporary,()->draft);
+            screen.addView(normal==null
+                    ? chat.bar(get("model"),spaces.linked(),this::showDrawer,this::pickModel,this::newChat)
+                    : chat.tempBar(get("model"),this::temporary));
         } else {
             LinearLayout bar = stack(true);
-            pad(bar,6,4);
+            bar.setPadding(dp(8),dp(6),dp(14),dp(6));
             place(bar,action("back","返回",this::onBackPressed),48,48,0);
             String title = tab == PERSONAL ? "个人记录" : tab == SETTINGS ? "设置" : tab == MODELS ? "模型服务" : "连接电脑";
-            place(bar,single(title,19,INK),0,-2,1);
+            TextView tv = single(title,18.5f,INK);
+            tv.setPadding(dp(6),0,0,0);
+            place(bar,tv,0,-2,1);
             screen.addView(bar);
+            line(screen);
         }
         if (chat != null) {
             boolean waiting=request!=null;
             transcript=new Transcript(this,new Transcript.Actions(){
                 public void edit(int q) { editQuestion(q); }
                 public void quote(String text) { quoteReply(text); }
+                public void versions(int line) { ChatSheets.openVersions(MainActivity.this,line); }
             });
             place(screen,transcript,-1,0,1);
             if(history().length()==0 && !waiting) chat.welcome(transcript.page());
-            else transcript.build(history(),waiting?draft:null,match);
+            else transcript.build(history(),waiting?(files.photo==null?draft:"[图片] "+draft):null,match);
             match=-1;
-            if (!notice.isEmpty()) {
-                TextView t=label(notice,14,RED,false);
-                t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-                pad(t,16,5); screen.addView(t);
-            }
+            if (!notice.isEmpty()) screen.addView(chat.noticeCard(notice,()->notice=""));
             composer=chat.composer(screen,draft,waiting,waiting?this::cancel:this::send);
             trackComposer();
         } else {
             transcript=null;
             ScrollView scroll=new ScrollView(this);
             scroll.setFillViewport(true);
+            scroll.setVerticalScrollBarEnabled(false);
             LinearLayout page=stack(false);
-            pad(page,tab==SETTINGS?12:20,16);
+            pad(page,16,12);
             scroll.addView(page); place(screen,scroll,-1,0,1);
-            if(tab==MODELS) settings(page);
+            if(tab==MODELS) showModels(page);
             else if(tab==COMPUTER) Companion.show(this,page,get("bot"),bot->{set("bot",bot);persist();});
             else if(tab==PERSONAL) personal(page);
-            else preferences(page);
-            Motion.appear(page,0,dp(6),190);
+            else showPreferences(page);
+            int dir = lastTab == tab ? 0 : (lastTab == HOME || lastTab == SETTINGS ? 1 : -1);
+            if(dir == 0) Motion.appear(page,0,dp(6),180);
+            else Motion.slideX(page,dp(dir * 18),195);
         }
         if (opening != null) opening.attach(root,screen);
         Keyboard.attach(root);
         setContentView(root);
-        entrance = false;
+        entrance = false; fullEntrance = false;
     }
     private int mode() {
-        int selected = state.optInt("theme",0);
-        return selected >= 0 && selected < MODES.length ? selected : 0;
+        int selected = state.optInt("theme",1);
+        return selected >= 0 && selected < MODES.length ? selected : 1;
     }
     private void switchSpace(int next) {
         hideKeys(); handler.removeCallbacks(saveDraft);
-        dirty=false; state=spaces.active;
+        normal=null; dirty=false; state=spaces.active;
         files=new ChatFiles(this,worker,this::toast);
         book=new ChatBook(state); position=book.active(); draft=book.draft(position);
-        usage=notice=""; match=-1; parent=SETTINGS; tab=next;
+        usage=notice=""; match=-1; parent=SETTINGS; lastTab=tab; tab=next;
         appearance(mode()); persist(); render();
     }
     private void logout() {
         if(request!=null) cancel();
+        answers.cancel(); official.cancel();
         spaces.leave(); switchSpace(HOME);
     }
     private void personal(LinearLayout page) {
         PersonalPage view=new PersonalPage(this,page,spaces,new PersonalPage.Actions(){
             public void authorize(EditText field,TextView status) {
                 String key=field.getText().toString().trim();
-                try { Relay.checkKey(key); }
-                catch(Relay.Problem e) { status.setText(e.getMessage()); return; }
-                hideKeys(); field.setText("");
-                catalog(key,status);
+                try { Relay.checkKey(key); } catch(Relay.Problem e) { status.setText(e.getMessage()); return; }
+                hideKeys(); field.setText(""); if(!state.has("theme")) set("theme",1); catalog(key,status);
             }
             public void refresh(TextView status) { catalog(spaces.key(),status); }
             public void logout() { MainActivity.this.logout(); }
             public void pick() { pickModel(); }
+            public void openActivity() { StatsSheets.openActivity(MainActivity.this); }
+            public void openBudgets() { StatsSheets.openBudgets(MainActivity.this,()->{ if(tab==PERSONAL) render(); }); }
+            public void openPlaza() {
+                if(spaces.plaza!=null) official.refresh();
+                else if(PlazaSheet.LOGIN_ENABLED) official.login(g->{ if(tab==PERSONAL) render(); PlazaSheet.show(MainActivity.this,g); });
+            }
         });
         TextView status=view.show();
         if(spaces.linked() && spaces.end==null) catalog(spaces.key(),status);
     }
     private void catalog(String key,TextView status) {
         if(request!=null) return;
-        fetch("models",Spaces.BASE,key,null,status,models->{
-            String[] ids=Relay.models(models);
-            java.time.LocalDate end=Spaces.today();
-            fetch(Spaces.route(end),Spaces.BASE,key,null,status,data->{
-                if(Spaces.denied(data)) throw new Relay.Denied();
-                spaces.connect(key,ids);
-                spaces.report=data; spaces.end=end;
-                switchSpace(PERSONAL);
-            }, ()->{
-                try {
-                    spaces.connect(key,ids);
-                    spaces.end=end;
-                    switchSpace(PERSONAL);
-                    toast("模型已连接，用量暂不可用。");
-                }
-                catch(Exception e) { status.setText("连接失败，请重试。"); }
-            });
+        if(spaces.plaza!=null) { official.refresh(); return; }
+        official.cancel();
+        OfficialAccess.legacy(key,status,spaces,this::fetch,()->switchSpace(PERSONAL),this::toast);
+    }
+    @Override protected void onNewIntent(android.content.Intent intent) {
+        super.onNewIntent(intent);
+        if(android.content.Intent.ACTION_VIEW.equals(intent.getAction())) official.callback(intent.getDataString());
+    }
+    private void showPreferences(LinearLayout page) {
+        backups=new BackupFiles(this,worker,()->tab==SETTINGS && page.isAttachedToWindow() && request==null,
+                additions->{
+                    position=ChatArchive.append(book,additions,position);
+                    persist(); change(HOME); showDrawer();
+                });
+        SettingsPage.preferences(this,page,spaces.linked(),mode(),"开场动画",state.optBoolean("intro",true),
+                "流式回复",state.optBoolean("stream",true),get("model"),new SettingsPage.PrefActions(){
+            public void openPersonal() { change(PERSONAL); }
+            public void logout() { MainActivity.this.logout(); }
+            public void theme(int index) { set("theme",index); persist(); appearance(index); lastTab=tab; render(); }
+            public void intro(boolean on) { set("intro",on); persist(); }
+            public void replay() {
+                if (!Motion.enabled()) { toast("系统已关闭动画。"); return; }
+                entrance = true; fullEntrance = true; change(HOME);
+            }
+            public void stream(boolean on) { set("stream",on); persist(); }
+            public void openModels() { change(MODELS); }
+            public void openComputer() { change(COMPUTER); }
+            public void backup(boolean save) { if(save) ChatSheets.backupMode(MainActivity.this,()->backups.start(true,spaces,book),MainActivity.this::backupAllVersions); else backups.start(false,spaces,book); }
+            public void clearChats() {
+                confirm("清空本机对话和草稿？","包括回收站中的对话，删除后无法恢复。模型设置和密钥会保留。",MainActivity.this::forgetChats);
+            }
+            public void resetAll() {
+                confirm("清除本机数据？","将删除本机及所有官方空间的对话、密钥和电脑连接设置，无法恢复。",MainActivity.this::reset);
+            }
         });
     }
-    private void preferences(LinearLayout page) {
-        LinearLayout account=option("chat","个人记录",INK,()->change(PERSONAL));
-        place(account,single(spaces.linked()?"hlhaya":"本机",14,ACCENT),-2,-2,0);
-        place(account,symbol("next",MUTE),18,18,0);
-        page.addView(account);
-        if(spaces.linked()) page.addView(option("back","退出授权",RED,this::logout));
-        heading(page,"外观");
-        modePicker(page,mode(),index->{
-            set("theme",index); persist(); appearance(index); render();
+    private void showModels(LinearLayout page) {
+        SettingsPage.models(this,page,get("base"),!get("key").isEmpty(),get("model"),usage,new SettingsPage.ModelActions(){
+            public void configure(EditText url,EditText key,EditText model,boolean discover,TextView status) { MainActivity.this.configure(url,key,model,discover,status); }
+            public void checkUsage(EditText url,EditText key,TextView status,TextView balance) {
+                if (get("key").isEmpty()) { toast("请先保存模型设置。"); return; }
+                if (!url.getText().toString().equals(get("base")) || key.length() != 0) { toast("地址或密钥有改动，请先保存。"); return; }
+                fetch("usage",get("base"),get("key"),null,status,data -> { usage = Relay.usage(data); balance.setText(usage); balance.setTextColor(INK); });
+            }
+            public void configureProtocol(String model,Runnable onSaved) { ModelSheets.open(MainActivity.this,model,onSaved); }
         });
-        gap(page,6);
-        Switch intro = new Switch(this);
-        intro.setText("开场动画");
-        intro.setTextColor(INK);
-        intro.setTextSize(16);
-        intro.setChecked(state.optBoolean("intro",true));
-        intro.setOnCheckedChangeListener((v,on) -> { set("intro",on); persist(); });
-        pad(intro,12,12);
-        place(page,intro,-1,-2,0);
-        TextView replay = button("重播开场",false,() -> {
-            if (!Motion.enabled()) { toast("系统已关闭动画。"); return; }
-            entrance = true;
-            change(HOME);
-        });
-        replay.setTextColor(ACCENT);
-        page.addView(replay);
-        gap(page,10); line(page); gap(page,10);
-        heading(page,"对话");
-        Switch stream=new Switch(this);
-        stream.setText("流式回复"); stream.setTextColor(INK); stream.setTextSize(16);
-        stream.setChecked(state.optBoolean("stream",true));
-        stream.setOnCheckedChangeListener((v,on)->{set("stream",on);persist();});
-        pad(stream,12,10); page.addView(stream);
-        TextView hint=label("边生成边显示。服务不支持时可关闭。",13,MUTE,false);
-        pad(hint,12,3); page.addView(hint);
-        LinearLayout models = option("sliders","模型服务",INK,() -> change(MODELS));
-        TextView model = single(get("model").isEmpty() ? "未设置" : get("model"),14,MUTE);
-        model.setMaxWidth(dp(125));
-        place(models,model,-2,-2,0);
-        place(models,symbol("next",MUTE),18,18,0);
-        page.addView(models);
-        if(!spaces.linked()) {
-        LinearLayout computer = option("computer","连接电脑",INK,() -> change(COMPUTER));
-        place(computer,symbol("next",MUTE),18,18,0);
-        page.addView(computer);
-        }
-        gap(page,14); line(page); gap(page,12);
-        heading(page,spaces.linked()?"当前空间":"本机数据");
-        page.addView(option("chat","清空历史对话",INK,() ->
-                confirm("清空本机对话和草稿？","包括回收站中的对话，删除后无法恢复。模型设置和密钥会保留。",this::forgetChats)));
-        if(!spaces.linked()) page.addView(option("bin","清除本机数据",RED,() ->
-                confirm("清除本机数据？","将删除本机及所有官方空间的对话、密钥和电脑连接设置，无法恢复。",this::reset)));
     }
     private void pickModel() {
         if (!canNavigate()) return;
@@ -371,38 +399,10 @@ public final class MainActivity extends Ui {
             list[i] = ids.optString(i);
             if (get("model").equals(list[i])) selected = i;
         }
-        new AlertDialog.Builder(this).setTitle("选择模型").setSingleChoiceItems(list,selected,(d,i) -> {
-            d.dismiss();
-            set("model",list[i]); persist(); change(HOME);
-        }).setNeutralButton("模型设置",(d,w) -> change(MODELS)).show();
-    }
-    private void settings(LinearLayout page) {
-        page.addView(label(get("key").isEmpty() ? "选择一个模型后，就可以开始对话。你的草稿会保留。" :
-                "切换模型会保留当前对话。密钥加密保存在这台手机上。",15,MUTE,false));
-        EditText url = field(page,"服务地址","https://example.com/v1",get("base"),false);
-        EditText key = field(page,"API Key",get("key").isEmpty() ? "输入密钥" : "已保存，留空保留原密钥","",true);
-        EditText model = field(page,"模型 ID","可手动填写，或从列表选择",get("model"),false);
-        gap(page,8);
-        page.addView(label("支持兼容 OpenAI Chat Completions 的服务。发送时，问题和最近的对话会交给你选择的服务处理。",13,MUTE,false));
-        gap(page,12);
-        TextView status = label("",14,RED,false);
-        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        page.addView(status);
-        page.addView(button("获取模型并选择",true,() -> configure(url,key,model,true,status)));
-        gap(page,10);
-        page.addView(button("保存并返回对话",false,() -> configure(url,key,model,false,status)));
-        gap(page,20); line(page); gap(page,18);
-        TextView balance = label(usage.isEmpty() ? "部分服务支持查看账户余额和用量。" : usage,14,MUTE,false);
-        page.addView(balance); gap(page,10);
-        page.addView(button("查询余额和用量",false,() -> {
-            if (get("key").isEmpty()) { toast("请先保存模型设置。"); return; }
-            if (!url.getText().toString().equals(get("base")) || key.length() != 0) {
-                toast("地址或密钥有改动，请先保存。"); return;
-            }
-            fetch("usage",get("base"),get("key"),null,status,data -> {
-                usage = Relay.usage(data); balance.setText(usage);
-            });
-        }));
+        PortaDialog.models(this,"选择模型",spaces.linked()?"hlhaya 官方空间":"本机自定义服务",
+                list,selected,"模型设置",() -> change(MODELS),i -> {
+                    set("model",list[i]); persist(); change(HOME);
+                });
     }
     private void configure(EditText url, EditText input, EditText model, boolean discover, TextView status) {
         if (request != null) return;
@@ -421,9 +421,8 @@ public final class MainActivity extends Ui {
                 if (discover) {
                     fetch("models",base,key,null,status,data -> {
                         String[] list = Relay.models(data);
-                        new AlertDialog.Builder(this).setTitle("选择并保存对话模型")
-                            .setItems(list,(d,i) -> save(base,key,list[i],new JSONArray(java.util.Arrays.asList(list)),changed))
-                            .setNegativeButton("取消",null).show();
+                        PortaDialog.models(this,"选择并保存对话模型",base,list,-1,null,null,
+                            i -> save(base,key,list[i],new JSONArray(java.util.Arrays.asList(list)),changed));
                     });
                 } else save(base,key,id,changed ? new JSONArray() : state.optJSONArray("models"),changed);
             };
@@ -432,88 +431,86 @@ public final class MainActivity extends Ui {
             else next.run();
         } catch (Relay.Problem e) { status.setText(e.getMessage()); }
     }
-
     private void save(String base,String key,String id,JSONArray list,boolean changed) {
         if (changed) {
-            if (!get("key").isEmpty()) draft = "";
-            set("ledger",null); set("compose",null);
-            position=0; usage=""; set("chats",new JSONArray()); set("details",new JSONArray());
-            book=new ChatBook(state); book.draft(0,draft);
+            if (!get("key").isEmpty()) { files.clearPhoto(); draft = ""; }
+            book.clearHistory(true);
+            position=0; usage=""; book=new ChatBook(state); book.draft(0,draft);
         }
         set("base",base); set("key",key); set("model",id); set("models",list);
         persist(); change(HOME);
     }
     private void send() {
-        if (request != null) return;
+        if (request != null || answers.busy()) return;
         draft = composer.getText().toString().trim();
         if (draft.isEmpty()) { toast("请先输入消息。"); return; }
         if (spaces.key().isEmpty() || get("model").isEmpty()) { change(MODELS); return; }
         if (position >= book.size() && book.size() >= ChatBook.LIMIT) {
             toast("本机已有 100 个会话，含回收站。请先彻底删除不需要的对话。"); return;
         }
-        if (history().length() >= 80) { toast("该会话已完成 40 轮，请新建会话。"); return; }
+        if (!ChatBook.canContinue(history())) { toast("本机单条对话已满，草稿已保留。请新建对话。"); return; }
+        if(files.loading) { toast("请等待图片处理完成。"); return; }
         final String text = draft;
+        final String photo=files.photo==null?null:files.photo.url;
+        if(photo!=null && spaces.plaza!=null) { toast("当前官方分组仅支持文字，请移除图片后再发送。"); return; }
+        final String shown=photo==null?text:"[图片] "+text;
         try {
-            JSONObject payload = Relay.payload(get("model"),history(),text,state.optBoolean("stream",true));
+            ChatPlan plan=ChatPlan.forChat(book,position,history().length(),text,get("model"));
+            ActivityStats.guard(state,plan.model,normal!=null);
+            JSONObject payload=plan.payload(state.optBoolean("stream",true),photo);
             book.draft(position,text); persist();
-            boolean append=history().length()>0 && !transcript.hasNewer() && notice.isEmpty();
+            boolean append=history().length()>0 && transcript.canAppend() && notice.isEmpty();
             hideKeys(); notice = "";
             fetch("chat/completions",spaces.base(),spaces.key(),payload,null,data -> {
                 String reply = Relay.answer(data);
                 Thought thought=Thought.read(Relay.responseMessage(data));
-                book.complete(position,text,reply,thought);
-                spaces.record(data);
+                book.complete(position,shown,reply,thought);
+                files.clearPhoto();
+                if(normal==null) spaces.record(data);
                 draft=""; persist();
                 transcript.finish(reply,thought);
                 replaceComposer(false);
             });
-            if(append) { transcript.begin(history(),text); replaceComposer(true); }
+            if(append) { transcript.begin(history(),shown); replaceComposer(true); }
             else render();
-        } catch (Exception e) { toast("消息生成失败，请缩短内容。"); }
+        } catch (Exception e) { toast(e instanceof Relay.Problem?e.getMessage():"消息生成失败，请检查项目状态和内容。"); }
     }
     private void replaceComposer(boolean busy) {
         chat.detach(screen);
         chat=new ChatPage(this,null,files);
+        ChatSheets.wire(this,chat,normal==null,position<book.size(),this::temporary,()->draft);
         composer=chat.composer(screen,draft,busy,busy?this::cancel:this::send);
         trackComposer();
     }
     private void interrupted() {
         if(!transcript.interrupted()) { render(); return; }
-        TextView t=label(notice,14,RED,false);
-        t.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        pad(t,16,5); screen.addView(t);
+        screen.addView(chat.noticeCard(notice,()->notice=""));
         replaceComposer(false);
     }
-    private boolean current(Relay active) {
-        return request==active && !isDestroyed() && !isFinishing() && transcript!=null;
-    }
+    private boolean current(Relay active) { return request==active && !isDestroyed() && !isFinishing() && transcript!=null; }
     interface Completion { void accept(JSONObject data) throws Exception; }
     private void fetch(String route,String base,String key,JSONObject body,TextView status,Completion done) {
         fetch(route,base,key,body,status,done,null);
     }
     private void fetch(String route,String base,String key,JSONObject body,TextView status,Completion done,Runnable unavailable) {
         if (request != null) { toast("请求进行中。"); return; }
-        Relay active = new Relay(); request = active; busyStatus = status;
-        if (status != null) { status.setTextColor(INK); status.setText("正在连接…"); }
-        worker.execute(() -> {
-            try {
-                JSONObject data = active.call(base,key,route,body,
-                    Transcript.coalesced(handler,s->{ if(current(active)) transcript.update(s); }),
-                    Transcript.coalesced(handler,t->{ if(current(active)) transcript.thinking(t); }));
-                runOnUiThread(() -> {
-                    if (request != active || isDestroyed() || isFinishing()) return;
-                    request = null; busyStatus = null;
-                    if (status != null) { status.setText(""); status.setTextColor(RED); }
-                    try { done.accept(data); } catch (Exception e) { fail(status,e); }
-                });
-            } catch (Exception e) {
-                runOnUiThread(() -> {
-                    if (request != active || isDestroyed() || isFinishing()) return;
-                    request = null; busyStatus = null;
-                    if(unavailable!=null && !(e instanceof Relay.Denied)) unavailable.run();
-                    else fail(status,e);
-                });
+        Relay active=new Relay(body!=null && normal==null ? spaces:null,this::persist).bind(spaces);
+        request=active; busyStatus=status;
+        if(status!=null) { status.setTextColor(INK); status.setText("正在连接…"); }
+        active.dispatch(worker,this::runOnUiThread,base,key,route,body,
+                Transcript.coalesced(handler,s->{ if(current(active)) transcript.update(s); }),
+                Transcript.coalesced(handler,t->{ if(current(active)) transcript.thinking(t); }),(data,error)->{
+            if(request != active || isDestroyed() || isFinishing()) return;
+            request=null; busyStatus=null;
+            if(error!=null) {
+                active.reject(error);
+                if(unavailable!=null && !(error instanceof Relay.Denied)) unavailable.run();
+                else fail(status,error);
+                return;
             }
+            if(status!=null) { status.setText(""); status.setTextColor(RED); }
+            active.log.finish(RequestLog.Outcome.COMPLETED);
+            try { done.accept(data); } catch(Exception e) { fail(status,e); }
         });
     }
     private void fail(TextView status, Exception e) {
@@ -525,12 +522,13 @@ public final class MainActivity extends Ui {
         }
         if(e instanceof Relay.Denied && spaces.linked()) { logout(); toast(msg); return; }
         if (status == null) {
-            notice = msg + " 草稿已保留，请先核对用量。"; interrupted();
+            notice = msg + (files.photo==null?" 草稿已保留，请先核对用量。":" 图片仍在，请确认模型支持图片，或移除后再试。");
+            interrupted();
         } else { status.setTextColor(RED); status.setText(msg); }
     }
     private void cancel() {
-        Relay old = request; request = null;
-        if (old != null) new Thread(old::stop).start();
+        if(request!=null) request.cancelAsync();
+        request=null;
         if (busyStatus != null) {
             busyStatus.setText("查询已停止。");
             busyStatus.setTextColor(MUTE);
@@ -542,6 +540,7 @@ public final class MainActivity extends Ui {
     }
     @Override protected void onActivityResult(int code,int status,android.content.Intent data) {
         super.onActivityResult(code,status,data);
+        if(backups!=null) backups.result(code,status,data);
         files.result(code,status,data);
     }
     @Override protected void onPause() {
@@ -551,8 +550,9 @@ public final class MainActivity extends Ui {
         super.onPause();
     }
     @Override protected void onDestroy() {
-        if (request != null) { Relay old = request; request = null; busyStatus = null; new Thread(old::stop).start(); }
+        answers.cancel();
+        if (request != null) { Relay old = request; request = null; busyStatus = null; old.cancelAsync(); }
         handler.removeCallbacks(saveDraft);
-        worker.shutdownNow(); super.onDestroy();
+        official.cancel(); worker.shutdownNow(); super.onDestroy();
     }
 }

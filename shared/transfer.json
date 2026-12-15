@@ -1,0 +1,53 @@
+{
+  "photo": {
+    "maxSourceBytes": 12582912,
+    "maxPixels": 64000000,
+    "maxEdge": 1600,
+    "maxEncodedBytes": 2097152,
+    "encoding": "image/jpeg",
+    "historyMarker": "[图片] ",
+    "requiresText": true
+  },
+  "archive": {
+    "magic": "PORTA1",
+    "algorithm": "AES-256-GCM",
+    "authenticatedData": "PORTA1",
+    "nonceBytes": 12,
+    "tagBytes": 16,
+    "maxBytes": 4194304,
+    "maxChats": 100,
+    "maxLinesPerChat": 800,
+    "maxTotalLines": 20000,
+    "scope": "base64(SHA256(UTF8(kind + LF + baseWithV1 + LF + key)))",
+    "chatFields": [
+      "title",
+      "pin",
+      "archived",
+      "time",
+      "lines"
+    ],
+    "time": "unixMillis",
+    "lineOrder": [
+      "user",
+      "assistant"
+    ]
+  },
+  "fullArchive": {
+    "magic": "PORTA2",
+    "authenticatedData": "PORTA2",
+    "optIn": true,
+    "extraChatField": "versions",
+    "answerFields": ["selected","others"],
+    "maxVersions": 20
+  },
+  "testOnly": {
+    "fullKey": "JycnJycnJycnJycnJycnJycnJycnJycnJycnJycnJyc=",
+    "fullFile": "UE9SVEEyTU1NTU1NTU1NTU1Ni1AhU7Sli2AFM1JfnnW1l0lnVZI/m0P6YHiVKwfO7zXOfON43aaDV39LgFWfUP8IUNyxVioVwKVwId6r9AO8joZNwlShDylgE4t43o5IHEgr6lFFecf+HM1FtJ5humKgBYxTuJKEBbU8T49y/A8I7KaDCVnLoN8f8RUGtHMHqjvEavnn5zCKPcgAJPRZU9byEJOfM6y3tsaboIG0Sgo8vdORAwOVLHv9sTM9uoDvz74wNV5mRsCDlN2n+kqCEFF8gCGXt94GyZBNqETOoa9WXYeCacHCDxzbmkMZCM5dcpcDXfusI2tY",
+    "kind": "local",
+    "base": "https://porta.invalid/v1",
+    "credential": "fake-secret",
+    "scope": "JVaDbouamPpaf55AFYhf+wfnZ0L24pODrb/WytmcnOg=",
+    "key": "DQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0NDQ0=",
+    "file": "UE9SVEExGBgYGBgYGBgYGBgYPS4By41+iwVc6OFn5EdcwrHaZJwuFoWckvk477nOQGobbhwug895AttLbcgMHOOQ7WTXjSsw40rlQxzZwW5Xa4lRXSvdk0vcM8G0zduGVmJSq3FqgNGmuPNT3jXjp/QrvramuOwtxepD1wS4x28nJncqboLfItGov7/JqEzW2qn5pIzOnRz24WwSzETg/ZsljyHVnlSv2j7sXE5gGNcaNACMY/21+i1oRigfvw=="
+  }
+}

@@ -24,23 +24,22 @@ export function missingSections(body) {
 
 export function privateFile(file) {
   return /(?:^|\/)(?:\.env(?:\.(?!example$)[^/]+)?|local\.properties|id_rsa|id_ed25519|credentials\.json|node_modules|DerivedData|\.gradle)(?:\/|$)/i.test(file)
-    || /\.(?:apk|aab|ipa|jks|keystore|p12|pfx|mobileprovision|sqlite(?:-wal|-shm)?|pem|key)$/i.test(file);
+    || /\.(?:apk|aab|ipa|porta|jks|keystore|p12|pfx|mobileprovision|sqlite(?:-wal|-shm)?|pem|key)$/i.test(file);
 }
 
 // Freeze existing exceptions at their measured size. Delete the exception when split.
 const ceilings = new Map([
   ['android/src/main/java/com/hlhaya/porta/MainActivity.java',558],
   ['android/src/test/SmokeTest.java',568],
-  ['ios/Porta/ChatStore.swift',541],
 ]);
 const limit = path => ceilings.get(path) ?? 500;
 
 export function boundaries(file, source) {
   const errors = [];
-  if (file.startsWith('android/src/main/') && /\b(?:SmokeTest|FrameProbe|ReaderChecks|ScrollChecks|ThoughtChecks)\b|porta\.invalid/.test(source)) {
+  if (file.startsWith('android/src/main/') && /\b(?:SmokeTest|CoreChecks|ArchiveChecks|HistoryChecks|FrameProbe|ReaderChecks|ScrollChecks|ThoughtChecks)\b|porta\.invalid/.test(source)) {
     errors.push('生产代码不得引用测试夹具');
   }
-  if (/\/(?:Relay|Spaces|Vault|ChatBook)\.java$/.test(file)
+  if (/\/(?:Relay|Spaces|Vault|ChatBook|ChatArchive|AnswerActions|AnswerVersions|DraftMaterial)\.java$/.test(file)
       && /\bimport\s+android\.(?:view|widget|app)\./.test(source)) errors.push('服务与存储层不能引用界面');
   if (file.endsWith('.swift') && /\bNSAllowsArbitraryLoads\b/.test(source)) errors.push('禁止放宽传输限制');
   if (file.startsWith('android/src/main/') || file.startsWith('ios/Porta/')) {

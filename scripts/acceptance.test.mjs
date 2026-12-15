@@ -13,14 +13,19 @@ test('empty, placeholder and comment-only sections do not satisfy review', () =>
 });
 
 test('private material stays out of Git, samples and source names are allowed',()=>{
-  for (const p of ['.env','a/.env.local','k/debug.jks','test.ipa','profile.sqlite-wal','id_ed25519','x.P12']) {
+  for (const p of ['.env','a/.env.local','k/debug.jks','test.ipa','private/backup.PORTA','profile.sqlite-wal','id_ed25519','x.P12']) {
     assert.equal(privateFile(p),true,p);
   }
   for (const p of ['.env.example','docs/keys.md','src/Key.java']) assert.equal(privateFile(p),false,p);
 });
 
 test('keep fixtures out of production and UI out of services',()=>{
-  const service = 'android/src/main/java/com/hlhaya/porta/Relay.java';
+  const base = 'android/src/main/java/com/hlhaya/porta/';
+  const service = base+'Relay.java';
+  for(const name of ['AnswerActions','AnswerVersions','DraftMaterial','ChatArchive']) {
+    assert.equal(boundaries(base+name+'.java','import android.view.View;').length,1);
+    assert.equal(boundaries(base+name+'.java','CoreChecks.run();').length,1);
+  }
   for (const code of ['import android.widget.TextView;', 'new SmokeTest();','c.setInstanceFollowRedirects(true)']) {
     assert.equal(boundaries(service,code).length,1);
   }

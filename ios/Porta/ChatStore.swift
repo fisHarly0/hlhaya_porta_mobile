@@ -1,205 +1,6 @@
 import Foundation
-import Security
 import CryptoKit
 import SwiftUI
-
-struct Line: Identifiable, Codable {
-    var id = UUID()
-    let role: String
-    let content: String
-    var thought: Thought? = nil
-}
-
-struct Conversation: Identifiable, Codable {
-    var id = UUID()
-    var messages: [Line] = []
-    var name: String?
-    var updated: Date?
-    var pinned: Bool?
-    var removed: Bool?
-    var title: String {
-        if let name, !name.isEmpty { return name }
-        return messages.first?.content ?? "新对话"
-    }
-}
-
-struct Service: Codable {
-    var base = ""
-    var key = ""
-    var model = ""
-
-    func endpoint() throws -> URL {
-        guard var parts = URLComponents(string:base), parts.scheme?.lowercased() == "https",
-              let host = parts.host, !host.isEmpty, parts.user == nil, parts.password == nil,
-              parts.query == nil, parts.fragment == nil, !model.isEmpty, model.count <= 160,
-              !key.isEmpty, key.utf8.count <= 1024, key.utf8.allSatisfy({ (33...126).contains($0) }) else {
-            throw URLError(.badURL)
-        }
-        while parts.path.hasSuffix("/") { parts.path.removeLast() }
-        if !parts.path.hasSuffix("/v1") { parts.path += "/v1" }
-        parts.path += "/chat/completions"
-        guard let url = parts.url else { throw URLError(.badURL) }
-        return url
-    }
-
-    private static var query: [String:Any] {
-        [kSecClass as String:kSecClassGenericPassword,
-         kSecAttrService as String:"com.hlhaya.porta.mobile",
-         kSecAttrAccount as String:"chat"]
-    }
-
-    static func read() throws -> Self {
-        var match = query
-        match[kSecReturnData as String] = true
-        var item: CFTypeRef?
-        let status = SecItemCopyMatching(match as CFDictionary,&item)
-        if status == errSecItemNotFound { return Service() }
-        guard status == errSecSuccess, let data = item as? Data else { throw CocoaError(.fileReadNoPermission) }
-        return try JSONDecoder().decode(Self.self,from:data)
-    }
-
-    func write() throws {
-        _ = try endpoint()
-        let fields: [String:Any] = [
-            kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
-            kSecValueData as String:try JSONEncoder().encode(self)
-        ]
-        var status = SecItemUpdate(Self.query as CFDictionary,fields as CFDictionary)
-        if status == errSecItemNotFound {
-            let payload = Self.query.merging(fields) { _,v in v }
-            status = SecItemAdd(payload as CFDictionary,nil)
-        }
-        guard status == errSecSuccess else { throw CocoaError(.fileWriteNoPermission) }
-    }
-
-    static func clear() throws {
-        let status = SecItemDelete(query as CFDictionary)
-        guard status == errSecSuccess || status == errSecItemNotFound else {
-            throw CocoaError(.fileWriteNoPermission)
-        }
-    }
-}
-
-final class NoRedirect: NSObject, URLSessionTaskDelegate {
-    func urlSession(_ session: URLSession, task: URLSessionTask,
-                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
-                    completionHandler: @escaping (URLRequest?) -> Void) {
-        completionHandler(nil)
-    }
-}
-
-struct Thought: Codable, Equatable {
-    let summary: Bool
-    let text: String
-    var title: String { summary ? "思考摘要" : "思考过程" }
-}
-
-private struct ThoughtBuffer {
-    private var key: String?
-    private var text = ""
-    private var clipped = false
-    var value: Thought? {
-        guard let key else { return nil }
-        return Thought(summary:key == "reasoning_summary",text:text)
-    }
-    mutating func append(_ fields: [String:Any]) -> Bool {
-        if clipped { return false }
-        if key == nil {
-            key = ["reasoning_summary","reasoning_content"].first { name in
-                guard let s = fields[name] as? String else { return false }
-                return !s.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
-            }
-        }
-        guard let key, let part = fields[key] as? String, !part.isEmpty else { return false }
-        let room = 8192 - text.utf16.count
-        if part.utf16.count <= room { text += part }
-        else {
-            var prefix = Array(part.utf16.prefix(room))
-            if let last = prefix.last, (0xD800...0xDBFF).contains(last) { prefix.removeLast() }
-            text += String(decoding:prefix,as:UTF16.self) + "…"
-            clipped = true
-        }
-        return true
-    }
-}
-
-private enum Reply {
-    static func ask(_ service: Service, previous: [Line], draft: String, stream: Bool,
-                    progress: @MainActor (String, Thought?) -> Void) async throws -> (String, Thought?) {
-        var request = URLRequest(url:try service.endpoint(),timeoutInterval:90)
-        request.httpMethod = "POST"
-        request.setValue("Bearer " + service.key,forHTTPHeaderField:"Authorization")
-        request.setValue("application/json",forHTTPHeaderField:"Content-Type")
-        request.setValue(stream ? "text/event-stream, application/json" : "application/json",forHTTPHeaderField:"Accept")
-        var messages = previous.suffix(20).map { ["role":$0.role,"content":$0.content] }
-        messages.append(["role":"user","content":draft])
-        request.httpBody = try JSONSerialization.data(withJSONObject:[
-            "model":service.model,"stream":stream,"messages":messages
-        ])
-        let config = URLSessionConfiguration.ephemeral
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        let session = URLSession(configuration:config,delegate:NoRedirect(),delegateQueue:nil)
-        defer { session.invalidateAndCancel() }
-        let (bytes,response) = try await session.bytes(for:request)
-        if let http = response as? HTTPURLResponse, [401,403].contains(http.statusCode) { throw Official.Failure.denied }
-        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode)
-            else { throw URLError(.badServerResponse) }
-        let sse = http.mimeType?.lowercased() == "text/event-stream"
-        var data = Data()
-        var count = 0
-        var text = ""
-        var event: [String] = []
-        var last = -1.0
-        var notes = ThoughtBuffer()
-        var complete = false
-        for try await byte in bytes {
-            count += 1
-            guard count <= 2_097_152 else { throw URLError(.dataLengthExceedsMaximum) }
-            if !sse || byte != 10 { data.append(byte); continue }
-            if data.last == 13 { data.removeLast() }
-            let line = String(decoding:data,as:UTF8.self).trimmingCharacters(in:CharacterSet(charactersIn:"\u{feff}"))
-            data.removeAll(keepingCapacity:true)
-            if line.hasPrefix("data:") { event.append(String(line.dropFirst(5))) }
-            if !line.isEmpty || event.isEmpty { continue }
-            let payload = event.joined(separator:"\n").trimmingCharacters(in:.whitespacesAndNewlines)
-            event.removeAll(keepingCapacity:true)
-            if payload == "[DONE]" { complete = true; break }
-            if payload.isEmpty { continue }
-            guard let part = try JSONSerialization.jsonObject(with:Data(payload.utf8)) as? [String:Any],
-                  part["error"] == nil else { throw URLError(.cannotDecodeContentData) }
-            guard let choice = (part["choices"] as? [[String:Any]])?.first else { continue }
-            if (choice["index"] as? Int ?? 0) != 0 { continue }
-            if choice["finish_reason"] is String { complete = true }
-            guard let delta = choice["delta"] as? [String:Any] else { continue }
-            let changed = notes.append(delta)
-            let piece = delta["content"] as? String ?? ""
-            if piece.isEmpty && !(changed && text.isEmpty) { continue }
-            let firstText = text.isEmpty && !piece.isEmpty
-            text += piece
-            guard text.utf8.count <= 256000 else { throw URLError(.dataLengthExceedsMaximum) }
-            let now = ProcessInfo.processInfo.systemUptime
-            let interval = text.isEmpty ? 0.080 : (text.utf8.count < 8192 ? 0.032 : 0.064)
-            if firstText || now - last >= interval {
-                try Task.checkCancellation()
-                await progress(text,notes.value)
-                last = now
-            }
-        }
-        if !sse {
-            guard let data = try JSONSerialization.jsonObject(with:data) as? [String:Any],
-                  let choice = (data["choices"] as? [[String:Any]])?.first,
-                  let message = choice["message"] as? [String:Any],
-                  let content = message["content"] as? String else { throw URLError(.cannotDecodeContentData) }
-            _ = notes.append(message)
-            text = content
-            complete = true
-        }
-        guard complete, !text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty,
-              text.count <= 64000 else { throw URLError(.cannotDecodeContentData) }
-        return (text,notes.value)
-    }
-}
 
 @MainActor final class ChatStore: ObservableObject {
     @Published var service = Service()
@@ -208,6 +9,8 @@ private enum Reply {
     @Published var draft = "" { didSet { schedule() } }
     @Published var error = ""
     @Published var pending: Line?
+    @Published private(set) var regenerating: UUID?
+    let inputs = DraftInputs()
     @Published private(set) var thought: Thought?
     private(set) var replyID = UUID()
     private(set) var sentAt: TimeInterval = 0
@@ -219,20 +22,59 @@ private enum Reply {
     @Published private(set) var officialModels: [String] = []
     @Published private(set) var report: UsageSnapshot?
     @Published private(set) var spaceID = UUID()
+    @Published private var ordinary: Library?
+    @Published var picture: ChatPicture?
+    @Published var loadingPhoto: UUID?
+    var temporary: Bool { ordinary != nil }
     private var counts: [String:Int] = [:]
+    func toggleTemporary() {
+        guard pending == nil, !locked else { return }
+        if let prior = ordinary {
+            ordinary = nil
+            restore(prior)
+        } else {
+            do { try persist() } catch { self.error = "未能保存当前草稿，请检查本机存储。"; return }
+            ordinary = snapshot()
+            let blank = Conversation()
+            restore(Library(chats:[],drafts:[:],blank:blank,selected:blank.id))
+        }
+    }
+    func discardPhoto() { picture = nil; loadingPhoto = nil }
+    func importTicket() throws -> DraftTicket {
+        guard !locked, pending == nil else { throw CancellationError() }
+        return inputs.begin(space:spaceID,chat:current.id)
+    }
+    func appendExcerpt(_ preview: DraftPreview,page: Int,range: NSRange? = nil) throws {
+        guard !locked, pending == nil, inputs.contains(preview.ticket,space:spaceID,chat:current.id)
+        else { throw CancellationError() }
+        draft = try preview.appending(to:draft,page:page,range:range)
+        inputs.cancel()
+    }
+    func appendBackup(_ plan: ArchivePlan) throws {
+        guard pending == nil, !locked, !temporary, plan.id == spaceID,
+              plan.scope == (try ChatArchive.scope(service,official)), chats.count + plan.additions.count <= 100,
+              chats.map(\.id) == plan.before else { throw CancellationError() }
+        let old = chats
+        chats += plan.additions
+        do { try persist() } catch { chats = old; throw error }
+    }
     private var suspended: (Service, Library)?
     var official: Bool { suspended != nil }
     var localDays: [UsagePoint] {
         counts.map { UsagePoint(date:$0.key, requests:$0.value) }
     }
     private func snapshot() -> Library {
-        Library(chats:chats,drafts:drafts,blank:empty,selected:current.id,counts:counts)
+        Library(chats:chats,drafts:drafts,blank:empty,selected:current.id,counts:counts,activity:activity)
     }
     private func restore(_ library: Library) {
         delayed?.cancel()
+        inputs.cancel()
+        regenerating = nil
+        discardPhoto()
         chats = library.chats
         drafts = library.drafts
         counts = library.counts ?? [:]
+        activity = library.activity ?? RequestLog()
         empty = library.blank
         current = chats.first { $0.id == library.selected && $0.removed != true } ?? empty
         draft = drafts[current.id] ?? ""
@@ -253,7 +95,7 @@ private enum Reply {
         SymmetricKey(data:SHA256.hash(data:Data(("Porta history v1\n" + key).utf8)))
     }
     func connect(_ key:String, models:[String], usage:UsageSnapshot?, scope:UUID) throws {
-        guard scope == spaceID, pending == nil, !locked, let first = models.first else { throw CancellationError() }
+        guard !temporary, scope == spaceID, pending == nil, !locked, let first = models.first else { throw CancellationError() }
         if official {
             guard service.key == key else { throw CancellationError() }
             officialModels = models
@@ -281,7 +123,9 @@ private enum Reply {
         guard let (original,library) = suspended else { return }
         task?.cancel()
         task = nil
+        finishAttempt(.cancelled)
         let saved = (try? persist()) != nil
+        ordinary = nil
         suspended = nil
         report = nil
         officialModels = []
@@ -293,12 +137,16 @@ private enum Reply {
         if official && officialModels.contains(model) && pending == nil { service.model = model }
     }
     func invalidateReport() { report = nil }
-    private struct Library: Codable {
-        var chats: [Conversation]
-        var drafts: [UUID:String]
-        var blank: Conversation
-        var selected: UUID
-        var counts: [String:Int]? = nil
+    private typealias Library = ChatLibrary
+    @Published private var activity = RequestLog()
+    var requestDays: [String:RequestLog.Day] {
+        let start = Official.day(-89), end = Official.day()
+        return activity.days.filter { $0.key >= start && $0.key <= end }
+    }
+    private func finishAttempt(_ outcome: RequestLog.Outcome) {
+        guard activity.finish(outcome,day:Official.day(),since:Official.day(-89)) else { return }
+        if official { report = nil }
+        if outcome != .completed { flush() }
     }
     private var delayed: Task<Void,Never>?
     private(set) var sections = StreamingSections()
@@ -307,6 +155,7 @@ private enum Reply {
     @Published var searchLine: UUID?
     private func schedule() {
         delayed?.cancel()
+        guard !temporary else { return }
         delayed = Task { [weak self] in
             do { try await Task.sleep(for:.milliseconds(550)) } catch { return }
             self?.flush()
@@ -333,8 +182,8 @@ private enum Reply {
     func rename(_ item: Conversation, to title: String) {
         update(item) { $0.name = String(title.trimmingCharacters(in:.whitespacesAndNewlines).prefix(80)) }
     }
-    func pin(_ item: Conversation) {
-        update(item) { $0.pinned = !($0.pinned ?? false) }
+    func toggle(_ item: Conversation, _ flag: WritableKeyPath<Conversation,Bool?>) {
+        update(item) { $0[keyPath:flag] = !($0[keyPath:flag] ?? false) }
     }
     private func update(_ item: Conversation, edit: (inout Conversation) -> Void) {
         guard !locked, pending == nil, let i = chats.firstIndex(where:{ $0.id == item.id }) else { return }
@@ -353,7 +202,7 @@ private enum Reply {
         flush()
     }
     func branch(before answer: Line) {
-        guard !locked, pending == nil,
+        guard !temporary, !locked, pending == nil,
               let index = current.messages.firstIndex(where:{ $0.id == answer.id }), index > 0 else { return }
         let question = current.messages[index-1]
         var copy = Conversation(messages:Array(current.messages.prefix(index-1)))
@@ -380,6 +229,7 @@ private enum Reply {
                 let data = try Data(contentsOf:file)
                 if let library = try? JSONDecoder().decode(Library.self,from:data) {
                     counts = library.counts ?? [:]
+                    activity = library.activity ?? RequestLog()
                     chats = library.chats
                     drafts = library.drafts
                     empty = library.blank
@@ -404,6 +254,7 @@ private enum Reply {
 
     private func persist() throws {
         delayed?.cancel()
+        guard !temporary else { return }
         remember()
         let data = try JSONEncoder().encode(snapshot())
         if official {
@@ -417,7 +268,9 @@ private enum Reply {
     }
 
     func select(_ chat: Conversation? = nil, hit: UUID? = nil) {
-        guard pending == nil, !locked, chat?.removed != true else { return }
+        guard !temporary, pending == nil, !locked, chat?.removed != true else { return }
+        inputs.cancel()
+        discardPhoto()
         remember()
         interrupted = ""
         searchLine = hit
@@ -441,9 +294,12 @@ private enum Reply {
     }
 
     func clearHistory() throws {
-        guard pending == nil, !locked else { throw CocoaError(.fileWriteNoPermission) }
+        guard !temporary, pending == nil, !locked else { throw CocoaError(.fileWriteNoPermission) }
+        inputs.cancel()
+        discardPhoto()
         chats.removeAll()
         counts.removeAll()
+        activity = RequestLog()
         interrupted = ""
         searchLine = nil
         drafts.removeAll()
@@ -455,19 +311,23 @@ private enum Reply {
     }
 
     func save(_ next: Service) throws {
-        guard !locked, pending == nil else { throw CocoaError(.fileWriteNoPermission) }
+        guard !temporary, !locked, pending == nil else { throw CocoaError(.fileWriteNoPermission) }
         guard !official else { throw CocoaError(.fileWriteNoPermission) }
         guard !requiresCleanup(for:next) else { throw CocoaError(.fileWriteFileExists) }
         _ = try next.endpoint()
         // 用户可能刚刚手动删空了草稿，先确保磁盘也已更新，再切换钥匙串。
         if next.key != service.key || next.base != service.base {
-            let previous = counts
+            let previous = counts, previousActivity = activity
             counts = [:]
+            activity = RequestLog()
             do {
                 try persist()
                 try next.write()
+                inputs.cancel()
+                discardPhoto()
             } catch {
                 counts = previous
+                activity = previousActivity
                 try? persist()
                 throw error
             }
@@ -477,46 +337,134 @@ private enum Reply {
         service = next
     }
 
-    func stop() {
-        task?.cancel()
+    private func recordReply() {
+        finishAttempt(.completed)
+        if !official && !temporary {
+            counts[Official.day(),default:0] += 1
+            counts = counts.filter { $0.key >= Official.day(-89) }
+        }
+    }
+    func contextPreview() throws -> ChatContext {
+        try ChatContext(current.messages,before:current.messages.count,
+                        prompt:draft.trimmingCharacters(in:.whitespacesAndNewlines),extended:current.extendedContext == true)
+    }
+    func setExtendedContext(_ enabled: Bool, chat: UUID) throws {
+        guard !locked, pending == nil, chat == current.id, let i = chats.firstIndex(where:{ $0.id == chat }) else {
+            throw CancellationError()
+        }
+        let old = current.extendedContext
+        current.extendedContext = enabled
+        chats[i] = current
+        do { try persist() } catch { current.extendedContext = old; chats[i] = current; throw error }
+    }
+    func answerVersions(_ id: UUID) throws -> AnswerVersions {
+        guard !locked, pending == nil, picture == nil, loadingPhoto == nil else { throw CancellationError() }
+        return try AnswerVersions(current,id:id,space:spaceID)
+    }
+    func selectAnswer(_ target: AnswerVersions,index: Int) throws {
+        guard !locked, pending == nil, picture == nil, loadingPhoto == nil else { throw CancellationError() }
+        if target.selected == index { return }
+        try applyAnswer(target,chosen:index,added:nil)
+    }
+    private func applyAnswer(_ target: AnswerVersions,chosen: Int,added: SavedAnswer?) throws {
+        try target.validate(current,space:spaceID,temporary:temporary,count:chats.count)
+        let next = try target.applying(to:current,chosen:chosen,added:added)
+        inputs.cancel()
+        remember()
+        if target.forks { draft = "" }
+        current = next
+        chats.removeAll { $0.id == next.id }
+        chats.insert(next,at:0)
+        searchLine = next.messages.last?.id
+        interrupted = ""
+        if added != nil { recordReply() }
+        flush()
+    }
+    func regenerate(_ target: AnswerVersions,stream: Bool) throws {
+        guard !locked, pending == nil, picture == nil, loadingPhoto == nil else { throw CancellationError() }
+        try target.validate(current,space:spaceID,temporary:temporary,count:chats.count)
+        let context = try target.context(current)
+        let original = service
+        _ = try original.endpoint()
+        let question = Line(role:"user",content:target.question)
+        let probe = beginReply(question,replacing:target.original.id)
+        task = Task {
+            defer { if pending?.id == question.id { endReply() } }
+            do {
+                try Task.checkCancellation()
+                let (text,note) = try await Reply.ask(original,previous:context,draft:target.question,
+                                                      image:nil,stream:stream,extended:current.extendedContext == true,probe:probe) { [weak self] value, notes in
+                    guard let self, self.pending?.id == question.id, self.spaceID == target.space else { return }
+                    self.partial = value
+                    self.thought = notes
+                }
+                guard !Task.isCancelled, pending?.id == question.id, target.space == spaceID,
+                      service.model == original.model, service.key == original.key, service.base == original.base
+                else { return }
+                try applyAnswer(target,chosen:target.answers.count,added:SavedAnswer(content:text,thought:note))
+            } catch {
+                guard !Task.isCancelled, pending?.id == question.id, target.space == spaceID else { return }
+                finishAttempt(error is Reply.Incomplete ? .interrupted : .failed)
+                if official, case Official.Failure.denied = error {
+                    leave()
+                    self.error = "授权已失效，已返回本机空间。"
+                } else {
+                    interrupted = partial
+                    let reason = (error as? Reply.Incomplete)?.errorDescription ?? "重新生成失败。"
+                    self.error = reason + "原回答与草稿已保留。请核对服务用量。"
+                }
+            }
+        }
+    }
+
+    private func beginReply(_ question: Line,replacing: UUID? = nil) -> UsageProbe? {
+        inputs.cancel()
+        flush()
+        pending = question
+        regenerating = replacing
+        replyID = UUID()
+        sentAt = ProcessInfo.processInfo.systemUptime
+        partial = ""
+        interrupted = ""
+        thought = nil
+        error = ""
+        return activity.begin(temporary:temporary)
+    }
+    private func endReply() {
         task = nil
+        regenerating = nil
         pending = nil
         thought = nil
-        interrupted = partial
         partial = ""
+    }
+    func stop() {
+        task?.cancel()
+        finishAttempt(.cancelled)
+        interrupted = partial
+        endReply()
         error = "已停止等待，服务仍可能计费。"
     }
 
     func send(stream: Bool) {
         let text = draft.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard pending == nil, !locked, !text.isEmpty else { return }
+        guard pending == nil, loadingPhoto == nil, !locked, !text.isEmpty else { return }
         guard text.count <= 8000 else { error = "消息请控制在 8000 字以内。"; return }
-        let question = Line(role:"user",content:text)
-        flush()
-        partial = ""
-        interrupted = ""
+        let image = picture?.jpeg
+        let question = Line(role:"user",content:image == nil ? text : "[图片] " + text)
         searchLine = nil
-        replyID = UUID()
-        sentAt = ProcessInfo.processInfo.systemUptime
-        thought = nil
-        pending = question
-        error = ""
+        let probe = beginReply(question)
         task = Task {
-            defer {
-                if pending?.id == question.id { pending = nil; partial = ""; thought = nil; task = nil }
-            }
+            defer { if pending?.id == question.id { endReply() } }
             do {
-                let (reply,note) = try await Reply.ask(service,previous:current.messages,draft:text,stream:stream) { [weak self] value, notes in
+                let (reply,note) = try await Reply.ask(service,previous:current.messages,draft:text,image:image,stream:stream,
+                                                       extended:current.extendedContext == true,probe:probe) { [weak self] value, notes in
                     guard let self, self.pending?.id == question.id else { return }
                     if self.thought != notes { self.thought = notes }
                     if self.partial != value { self.partial = value }
                 }
                 guard !Task.isCancelled, pending?.id == question.id else { return }
-                if official { report = nil }
-                else {
-                    counts[Official.day(),default:0] += 1
-                    counts = counts.filter { $0.key >= Official.day(-89) }
-                }
+                discardPhoto()
+                recordReply()
                 current.updated = Date()
                 current.messages += [question,Line(id:replyID,role:"assistant",content:reply,thought:note)]
                 if current.id == empty.id { empty = Conversation() }
@@ -527,13 +475,18 @@ private enum Reply {
                 do { try persist() } catch { self.error = "本次对话未保存，请检查本机存储。" }
             } catch {
                 if !Task.isCancelled, pending?.id == question.id {
+                    finishAttempt(error is Reply.Incomplete ? .interrupted : .failed)
                     if official, case Official.Failure.denied = error {
                         leave()
                         self.error = "授权已失效，已返回本机空间。"
                         return
                     }
                     interrupted = partial
-                    self.error = "请求失败，已保留草稿。请核对模型、网络和用量。"
+                    if let reason = error as? Reply.Incomplete {
+                        self.error = reason.localizedDescription + "草稿已保留，请核对服务用量。"
+                    } else {
+                        self.error = image == nil ? "请求失败，已保留草稿。请核对模型、网络和用量。" : "发送失败，图片仍在。请检查模型是否支持图片，或移除后再试。"
+                    }
                 }
             }
         }

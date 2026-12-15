@@ -2,6 +2,7 @@ package com.hlhaya.porta;
 
 import android.content.*;
 import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
 import android.text.Layout;
 import android.view.*;
 import android.widget.*;
@@ -12,6 +13,7 @@ final class Transcript extends FrameLayout {
     interface Actions {
         void edit(int question);
         void quote(String text);
+        default void versions(int line) {}
     }
     private final Ui u;
     private final ScrollView scroll;
@@ -19,7 +21,7 @@ final class Transcript extends FrameLayout {
     private final ScrollFollow glide;
     private boolean manual, settling, deferred;
     private int viewportHeight;
-    private final View jump;
+    private final View jump, topScrim;
     private final Actions actions;
     private boolean follow=true, touching;
     private float finger;
@@ -37,11 +39,13 @@ final class Transcript extends FrameLayout {
         scroll.setFillViewport(true);
         scroll.setVerticalScrollBarEnabled(false);
         page=u.stack(false);
-        page.setPadding(u.dp(19),u.dp(12),u.dp(19),u.dp(8));
+        page.setPadding(u.dp(20),u.dp(14),u.dp(20),u.dp(14));
         scroll.addView(page);
         glide=new ScrollFollow(scroll,page);
         addView(scroll);
-        jump=u.action("latest","回到最新",()->{
+
+        // childAt(1) 必须保持为“回到最新”按钮，确保顶部/底部渐隐层不改变原有视图顺序。
+        jump=u.action("latest","回到最新",u.ACCENT,19,()->{
             follow=true; manual=false;
             resumeTail();
             if(hasNewer()) {
@@ -53,16 +57,33 @@ final class Transcript extends FrameLayout {
             glide.toBottom(true);
         });
         jump.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(u.BUBBLE),u.shape(u.SURFACE,24,true),null));
-        jump.setElevation(u.dp(3));
+                android.content.res.ColorStateList.valueOf(u.rippleColor()),
+                u.card(u.SURFACE,22,u.LINE),null));
+        u.softShadow(jump,3);
+        jump.setTranslationZ(u.dp(4));
         jump.setVisibility(INVISIBLE);
-        LayoutParams lp=new LayoutParams(u.dp(44),u.dp(44),Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
-        lp.bottomMargin=u.dp(6);
+        LayoutParams lp=new LayoutParams(u.dp(42),u.dp(42),Gravity.CENTER_HORIZONTAL|Gravity.BOTTOM);
+        lp.bottomMargin=u.dp(10);
         addView(jump,lp);
+
+        // 顶部与底部柔和纸色渐隐边缘，避免滚动正文硬切顶栏与输入栏。
+        int clearPaper=u.PAPER & 0x00ffffff;
+        topScrim=new View(u);
+        topScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{u.PAPER,clearPaper}));
+        topScrim.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        topScrim.setAlpha(0f);
+        addView(topScrim,new LayoutParams(-1,u.dp(14),Gravity.TOP));
+
+        View bottomScrim=new View(u);
+        bottomScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,new int[]{u.PAPER,clearPaper}));
+        bottomScrim.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(bottomScrim,new LayoutParams(-1,u.dp(12),Gravity.BOTTOM));
+
         scroll.setOnScrollChangeListener((v,x,y,ox,oy)->{
             if(y<oy && touching) follow=false;
             if(y>oy && manual && nearEnd() && !hasNewer()) {follow=true; manual=false;}
             if(deferred && (follow || tailNear())) resumeTail();
+            topScrim.setAlpha(Math.min(1f,y/(float)Math.max(1,u.dp(18))));
             updateJump();
         });
     }
@@ -72,7 +93,9 @@ final class Transcript extends FrameLayout {
             case MotionEvent.ACTION_DOWN:
                 touching=true; finger=e.getY(); manual=false; glide.stop(); break;
             case MotionEvent.ACTION_MOVE:
-                if(Math.abs(e.getY()-finger)>u.dp(6)) manual=true;
+                float dy=Math.abs(e.getY()-finger);
+                if(dy>u.dp(6)) manual=true;
+                if(dy>u.dp(14)) u.hideSoftKeys(this);
                 if(e.getY()-finger>u.dp(6) && scroll.canScrollVertically(-1)) follow=false;
                 break;
             case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL:
@@ -119,29 +142,64 @@ final class Transcript extends FrameLayout {
     private View small(String icon,String name,Runnable run) {
         FrameLayout hit=new Motion.Pressable(u);
         hit.setContentDescription(name);
-        hit.addView(u.symbol(icon,u.MUTE),new LayoutParams(u.dp(18),u.dp(18),Gravity.CENTER));
-        u.iconTap(hit,21,run);
+        hit.addView(u.symbol(icon,u.MUTE),new LayoutParams(u.dp(17),u.dp(17),Gravity.CENTER));
+        hit.setAlpha(0.84f);
+        u.iconTap(hit,20,run);
         return hit;
     }
     private TextView prose(String text) {
-        TextView v=u.label("",16,u.INK,false);
+        TextView v=u.label("",15.5f,u.INK,false);
         v.setText(text);
         v.setTextIsSelectable(true);
-        v.setLineSpacing(u.dp(6),1);
+        v.setLineSpacing(u.dp(5.5f),1);
         v.setBreakStrategy(Layout.BREAK_STRATEGY_SIMPLE);
         return v;
     }
-    private View question(LinearLayout parent,String value) {
+    private View question(LinearLayout parent,String value,int index) {
+        LinearLayout wrap=u.stack(false);
+        wrap.setGravity(Gravity.END);
+        TextView tag=u.badge("",u.ACCENT,u.ACCENT_SOFT);
+        LinearLayout.LayoutParams tlp=new LinearLayout.LayoutParams(-2,-2);
+        tlp.bottomMargin=u.dp(4);
+        wrap.addView(tag,tlp);
         TextView t=prose(value);
-        t.setLineSpacing(u.dp(4),1);
-        t.setBackground(u.shape(u.BUBBLE,21,false));
-        u.pad(t,16,11);
+        t.setLineSpacing(u.dp(4.5f),1);
+        t.setPadding(u.dp(16),u.dp(11),u.dp(16),u.dp(11));
+        int screenW=u.getResources().getDisplayMetrics().widthPixels;
+        t.setMaxWidth(Math.min(u.dp(520),Math.max(u.dp(180),screenW-u.dp(76))));
+        Runnable paintFlag=()->{
+            String flag=MemorySheets.turnFlag(u,index);
+            boolean p=TurnSelection.Mode.PIN.name().equals(flag), e=TurnSelection.Mode.EXCLUDE.name().equals(flag);
+            t.setBackground(u.corners(u.BUBBLE,20,20,6,20,p?u.ACCENT:u.BUBBLE_LINE));
+            t.setAlpha(e?0.60f:1f);
+            tag.setVisibility(p||e?VISIBLE:GONE);
+            if(p||e) {
+                tag.setText(p?"已固定上下文":"已排除 · 不发送");
+                tag.setTextColor(p?u.ACCENT:u.MUTE);
+                tag.setBackground(u.card(p?u.ACCENT_SOFT:u.PAPER_ALT,10,0));
+            }
+        };
+        paintFlag.run();
+        t.setOnLongClickListener(v->{
+            Motion.hold(t);
+            ActionSheet menu=new ActionSheet(u,"我的提问");
+            menu.add("copy","复制提问",null,u.ACCENT,u.ACCENT_SOFT,u.INK,()->{ copy(value); u.toast("已复制提问"); });
+            menu.add("select","自由选择文字","在独立阅读页拖选任意片段",
+                    u.COPPER,u.COPPER_SOFT,u.INK,()->ReaderSheet.selectText(u,"选择提问文字",value,this::copy));
+            if(index>=0) {
+                menu.add("branch","编辑提问并新开分支","保留原对话与上下文",
+                        u.ACCENT,u.ACCENT_SOFT,u.INK,()->actions.edit(index));
+                if(u instanceof MainActivity) MemorySheets.addTurnActions(menu,(MainActivity)u,index,value,paintFlag);
+            }
+            menu.show();
+            return true;
+        });
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
-        lp.gravity=Gravity.END;
-        lp.setMarginStart(u.dp(40));
-        parent.addView(t,lp);
-        u.gap(parent,18);
-        return t;
+        lp.setMarginStart(u.dp(36));
+        wrap.addView(t,lp);
+        parent.addView(wrap);
+        u.gap(parent,20);
+        return wrap;
     }
     private ThoughtPanel panel() {
         return new ThoughtPanel(u,()->{
@@ -151,7 +209,7 @@ final class Transcript extends FrameLayout {
             updateJump();
         });
     }
-    private View answer(LinearLayout parent,String value,int index,Thought thought) {
+    private View answer(LinearLayout parent,String value,int index,Thought thought,JSONObject msg) {
         LinearLayout box=u.stack(false);
         if(thought!=null) {
             ThoughtPanel notes=panel();
@@ -161,24 +219,38 @@ final class Transcript extends FrameLayout {
         ReplyBody body=new ReplyBody(u,this::copy);
         body.display(value,true);
         box.addView(body);
-        actions(box,value,index);
+        actions(box,value,index,msg);
         parent.addView(box);
         return box;
     }
-    private void actions(LinearLayout box,String value,int index) {
+    private void actions(LinearLayout box,String value,int index,JSONObject msg) {
+        u.gap(box,6);
         LinearLayout tools=u.stack(true);
-        u.place(tools,small("copy","复制回复",()->copy(value)),44,46,0);
-        u.place(tools,small("share","分享回复",()->share(value)),44,46,0);
-        u.place(tools,small("quote","引用回复",()->actions.quote(value)),44,46,0);
-        u.place(tools,small("branch","编辑提问并新开分支",()->actions.edit(index-1)),44,46,0);
-        tools.setTranslationX(-u.dp(11));
+        u.place(tools,small("copy","复制回复",()->copy(value)),42,42,0);
+        u.place(tools,small("share","分享回复",()->share(value)),42,42,0);
+        u.place(tools,small("quote","引用回复",()->actions.quote(value)),42,42,0);
+        u.place(tools,small("branch","编辑提问并新开分支",()->actions.edit(index-1)),42,42,0);
+        u.place(tools,small("select","自由选择文字",()->ReaderSheet.selectText(u,"自由选择文字",value,this::copy)),42,42,0);
+        u.place(tools,small("replay","重新生成与版本",()->actions.versions(index)),42,42,0);
+        JSONArray others=msg==null?null:msg.optJSONArray("otherAnswers");
+        if(others!=null && others.length()>0) {
+            int total=others.length()+1, pick=msg.optInt("answerIndex",0)+1;
+            TextView pill=u.centered(pick+" / "+total,12,u.ACCENT,true);
+            pill.setFontFeatureSettings("tnum");
+            pill.setContentDescription("切换回答版本");
+            pill.setPadding(u.dp(10),u.dp(5),u.dp(10),u.dp(5));
+            u.tapCard(pill,u.ACCENT_SOFT,13,u.BUBBLE_LINE,()->actions.versions(index));
+            u.place(tools,new Space(u),4,1,0);
+            u.place(tools,pill,-2,28,0);
+        }
+        tools.setTranslationX(-u.dp(12));
         box.setClipChildren(false);
         box.addView(tools);
-        u.gap(box,9);
+        u.gap(box,14);
     }
     private View turn(LinearLayout parent,int i) {
         JSONObject m=history.optJSONObject(i);
-        return i%2==0?question(parent,m.optString("content")):answer(parent,m.optString("content"),i,Thought.read(m));
+        return i%2==0?question(parent,m.optString("content"),i):answer(parent,m.optString("content"),i,Thought.read(m),m);
     }
     private int end;
     private View newer;
@@ -197,10 +269,21 @@ final class Transcript extends FrameLayout {
         return index;
     }
 
+    private TextView pagerButton(String title,Runnable click) {
+        TextView btn=u.centered(title,13.5f,u.ACCENT,true);
+        btn.setMinHeight(u.dp(40));
+        u.tapCard(btn,u.PAPER_ALT,20,u.LINE_SOFT,click);
+        btn.setPadding(u.dp(18),u.dp(8),u.dp(18),u.dp(8));
+        return btn;
+    }
+
     private void older() {
         if(first==0) return;
-        TextView button=u.button("查看更早的消息",false,()->prepend(batch(first,false)));
-        page.addView(button,0);
+        TextView button=pagerButton("查看更早的消息",()->prepend(batch(first,false)));
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+        lp.gravity=Gravity.CENTER_HORIZONTAL;
+        lp.bottomMargin=u.dp(16);
+        page.addView(button,0,lp);
     }
 
     // 逐轮向前补齐，保持原来正在读的那一行在屏幕上的位置。
@@ -248,7 +331,7 @@ final class Transcript extends FrameLayout {
 
     private void more() {
         if(end>=history.length()) return;
-        newer=u.button("查看之后的消息",false,()->{
+        newer=pagerButton("查看之后的消息",()->{
             follow=false;
             page.removeView(newer); newer=null;
             int stop=batch(end,true);
@@ -256,9 +339,14 @@ final class Transcript extends FrameLayout {
             end=stop;
             more();
         });
-        page.addView(newer);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);
+        lp.gravity=Gravity.CENTER_HORIZONTAL;
+        lp.topMargin=u.dp(8); lp.bottomMargin=u.dp(12);
+        page.addView(newer,lp);
     }
     boolean hasNewer() { return newer!=null; }
+    // 连续发送时定期恢复分页，避免把所有旧回复视图常驻在屏幕中。
+    boolean canAppend() { return !hasNewer() && history.length()-first<32; }
 
     void build(JSONArray data,String pending,int match) {
         history=data;
@@ -286,7 +374,7 @@ final class Transcript extends FrameLayout {
         partial=""; deferred=false;
         manual=false; glide.stop();
         follow=true;
-        View ask=question(page,pending);
+        View ask=question(page,pending,-1);
         Motion.appear(ask,0,u.dp(8),190);
         wait=panel();
         page.addView(wait);
@@ -342,7 +430,9 @@ final class Transcript extends FrameLayout {
         settleTail();
         flow=null;
         LinearLayout row=u.stack(true);
-        u.place(row,small("copy","复制未完成的回复",()->copy(raw)),44,44,0);
+        row.setPadding(0,u.dp(6),0,u.dp(8));
+        u.place(row,small("copy","复制未完成的回复",()->copy(raw)),42,42,0);
+        row.setTranslationX(-u.dp(10));
         row.addView(u.label("未完成 · 仅本次显示",13,u.MUTE,false));
         page.addView(row);
         live=null;
@@ -367,7 +457,7 @@ final class Transcript extends FrameLayout {
             flow.end(value);
             settleTail();
             flow=null;
-            actions(page,value,pendingIndex+1);
+            actions(page,value,pendingIndex+1,null);
             live=null; wait=null;
             return;
         }
@@ -375,7 +465,7 @@ final class Transcript extends FrameLayout {
         page.removeView(wait);
         page.removeView(live);
         live=null; wait=null;
-        View row=answer(page,value,pendingIndex+1,thought);
+        View row=answer(page,value,pendingIndex+1,thought,null);
         if(follow) {
             follow=false;
             afterLayout(()->{

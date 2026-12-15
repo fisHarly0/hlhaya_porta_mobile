@@ -2,16 +2,16 @@
   "name": "Porta",
   "appearance": {
     "light": {
-      "paper": "faf9f5",
-      "surface": "ffffff",
-      "tint": "146859",
-      "bubble": "e3efe9"
+      "paper": "f5f2e9",
+      "surface": "faf8f2",
+      "tint": "0e6b47",
+      "bubble": "e2ede7"
     },
     "dark": {
-      "paper": "141b1b",
-      "surface": "202a29",
-      "tint": "85d6be",
-      "bubble": "23433d"
+      "paper": "000000",
+      "surface": "061a12",
+      "tint": "3ae8a5",
+      "bubble": "0a2a1e"
     }
   },
   "shortcuts": [
@@ -28,10 +28,15 @@
     "深色"
   ],
   "maxTurnsSent": 10,
-  "launchMs": 1720,
-  "flightStartMs": 716,
-  "flightEndMs": 1355,
-  "historyActions": ["置顶", "重命名", "移入回收站", "恢复对话", "彻底删除"],
+  "extendedTurns": 64,
+  "contextTextBytes": 98304,
+  "contextPerMessageBytes": 32,
+  "launchMs": 2750,
+  "repeatLaunchMs": 980,
+  "lockMs": 1780,
+  "flightStartMs": 2120,
+  "flightEndMs": 2710,
+  "historyActions": ["置顶", "重命名", "归档对话", "取消归档", "移入回收站", "恢复对话", "彻底删除"],
   "replyActions": ["复制回复", "分享回复", "引用回复", "编辑提问并新开分支", "回到最新"],
   "readingActions": ["复制代码", "代码自动换行", "代码横向滚动", "复制公式", "正在排版公式"],
   "thoughtLabels": ["思考中", "思考摘要", "思考过程"],

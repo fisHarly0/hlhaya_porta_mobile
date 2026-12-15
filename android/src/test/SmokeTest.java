@@ -22,8 +22,8 @@ public final class SmokeTest extends Instrumentation {
     private boolean preview;
     private int reading;
     private static volatile boolean playback;
-    private static volatile String body;
-    private static volatile int posts;
+    static volatile String body;
+    static volatile int posts;
 
     @Override public void onCreate(Bundle b) { super.onCreate(b); preview = b != null && "1".equals(b.getString("preview")); reading=b==null?0:Integer.parseInt(b.getString("reader","0")); start(); }
     private static class Local extends HttpsURLConnection {
@@ -146,13 +146,8 @@ public final class SmokeTest extends Instrumentation {
         check(loaded.erase(0,branch)==1 && loaded.draft(1).equals("second") && loaded.draft(0).equals("on hold"));
         check(loaded.draft(loaded.size()).equals("new chat draft"));
         step="context boundary";
-        for(int i=0;i<12;i++) loaded.complete(0,"q"+i,"a"+i);
-        loaded.messages(0).getJSONObject(26).put("title","private");
-        JSONObject request=Relay.payload("model",loaded.messages(0),"final",true);
-        check(request.getBoolean("stream") && !request.toString().contains("private"));
-        check(request.getJSONArray("messages").length()==21);
-        check(request.getJSONArray("messages").getJSONObject(0).getString("content").equals("q2"));
-        check(!Relay.payload("model",h,"one",false).getBoolean("stream"));
+        HistoryChecks.context(loaded,h);
+        ArchiveChecks.run();
         step="safe local files";
         check(ChatFiles.read(bytes("\ufeff台北\n散步")).equals("台北\n散步"));
         for(String bad:new String[]{"\0abc","  ",new String(new char[8001]).replace('\0','a')}) {
@@ -161,8 +156,8 @@ public final class SmokeTest extends Instrumentation {
         String md=ChatFiles.markdown("文档",loaded.messages(0));
         check(md.contains("## 我\n\n晴天") && md.contains("## Porta\n\n今天来散步"));
         check(!md.contains("private") && !md.contains("on hold"));
-        loaded.complete(0,"question","**important**");
-        check(loaded.list(false,java.util.regex.Pattern.compile("important")).get(0).preview.equals("important"));
+        CoreChecks.search(loaded);
+        CoreChecks.run();
         step="event stream";
         StringBuilder visible=new StringBuilder();
         String events="\ufeff: connected\r\n\r\n"+delta("你")+delta("好🌱")+
@@ -197,26 +192,26 @@ public final class SmokeTest extends Instrumentation {
         }
         return null;
     }
-    private MainActivity launch() {
+    MainActivity launch() {
         Intent intent = new Intent(getTargetContext(),MainActivity.class)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
         return (MainActivity) startActivitySync(intent);
     }
-    private void click(MainActivity app, String value) {
+    void click(MainActivity app, String value) {
         View v = find(app.getWindow().getDecorView(),value);
         while(v != null && !v.isClickable()) v = (View) v.getParent();
         check(v != null);
         v.performClick();
     }
-    private void edit(MainActivity app, String name, String value) {
+    void edit(MainActivity app, String name, String value) {
         ((EditText) find(app.getWindow().getDecorView(),name)).setText(value);
     }
-    private void ui(Runnable action) {
+    void ui(Runnable action) {
         Throwable[] issue = {null};
         runOnMainSync(() -> { try { action.run(); } catch(Throwable t) { issue[0]=t; } });
         if(issue[0] != null) throw new AssertionError(issue[0]);
     }
-    private void visible(MainActivity app, String value) throws Exception {
+    void visible(MainActivity app, String value) throws Exception {
         boolean[] found = {false};
         for(int i=0;i<100;i++) {
             ui(() -> found[0] = find(app.getWindow().getDecorView(),value)!=null);
@@ -276,6 +271,11 @@ public final class SmokeTest extends Instrumentation {
             step = "start";
             Vault vault = new Vault(getTargetContext());
             vault.clear();
+            if(reading==10) {
+                step="turn 41 and history"; HistoryChecks.run(this,vault);
+                result.putString("result","PASS history");
+                finish(Activity.RESULT_OK,result); return;
+            }
             if(reading==9) {
                 vault.save(new JSONObject().put("intro",false));
                 MainActivity demo=launch(); visible(demo,"消息内容");

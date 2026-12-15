@@ -62,14 +62,65 @@ final class Relay {
                 (unit.matches("[A-Z]{3}") ? " " + unit : "");
     }
 
+    // [DONE] 只说明传输结束。长度上限、过滤和待执行的工具调用都不是完整的文字回答。
+    enum End {
+        UNSPECIFIED, STOP, LIMIT, FILTERED, TOOL, INVALID;
+        static End read(JSONObject choice,JSONObject message) {
+            if(message!=null && (!message.isNull("function_call") || !message.isNull("tool_calls") &&
+                    (message.optJSONArray("tool_calls")==null || message.optJSONArray("tool_calls").length()!=0)))
+                return TOOL;
+            if(choice==null || choice.isNull("finish_reason")) return UNSPECIFIED;
+            switch(choice.optString("finish_reason","").trim().toLowerCase(java.util.Locale.ROOT)) {
+                case "stop": case "completed": case "end_turn": case "stop_sequence": return STOP;
+                case "length": case "max_tokens": case "max_output_tokens": return LIMIT;
+                case "content_filter": case "safety": case "refusal": return FILTERED;
+                case "tool_calls": case "function_call": case "tool_use": return TOOL;
+                default: return INVALID;
+            }
+        }
+        void check() throws Incomplete {
+            if(this!=STOP && this!=UNSPECIFIED) throw new Incomplete(this);
+        }
+    }
+
+    static final class Incomplete extends Problem {
+        final End reason;
+        Incomplete(End reason) {
+            super(reason==End.LIMIT?"回复达到长度上限，未写入历史。":
+                  reason==End.FILTERED?"服务未提供完整回复，未写入历史。":
+                  reason==End.TOOL?"模型请求调用工具，本次未执行，也未写入历史。":
+                  "回复异常结束，未写入历史。");
+            this.reason=reason;
+        }
+    }
+    private static JSONObject primary(JSONObject data) {
+        JSONArray choices=data.optJSONArray("choices");
+        if(choices==null) return null;
+        for(int i=0;i<choices.length();i++) {
+            JSONObject choice=choices.optJSONObject(i);
+            if(choice==null) continue;
+            Object index=choice.opt("index");
+            if(choice.isNull("index") ? i==0 : index instanceof Number && ((Number)index).doubleValue()==0) return choice;
+        }
+        return null;
+    }
     static JSONObject responseMessage(JSONObject data) {
-        JSONArray choices = data.optJSONArray("choices");
-        JSONObject first = choices == null ? null : choices.optJSONObject(0);
-        return first == null ? null : first.optJSONObject("message");
+        JSONObject choice=primary(data);
+        return choice==null?null:choice.optJSONObject("message");
     }
 
     static String answer(JSONObject data) throws Problem {
+        return answer(data,null);
+    }
+    static String answer(JSONObject data,Consumer<String> progress) throws Problem {
+        if(!data.isNull("error")) throw new Incomplete(End.INVALID);
         JSONObject msg=responseMessage(data);
+        End reason=End.read(primary(data),msg);
+        if(reason==End.LIMIT && progress!=null && msg!=null && msg.opt("content") instanceof String) {
+            String value=msg.optString("content","");
+            if(!value.trim().isEmpty() && value.length()<=64000) progress.accept(value);
+        }
+        reason.check();
         Object content = msg == null ? null : msg.opt("content");
         if (!(content instanceof String) || ((String) content).trim().isEmpty())
             throw new Problem("模型没有返回文本。请核对模型及协议，再决定是否重发。");
@@ -78,14 +129,23 @@ final class Relay {
     }
 
     static JSONObject payload(String model, JSONArray history, String prompt, boolean stream) throws JSONException {
+        return payload(model,history,prompt,stream,null);
+    }
+    static JSONObject payload(String model,JSONArray history,String prompt,boolean stream,String photo) throws JSONException {
+        return payload(model,history,prompt,stream,photo,ChatContext.plan(history,history.length(),prompt,false));
+    }
+    static JSONObject payload(String model,JSONArray history,String prompt,boolean stream,String photo,
+                              ChatContext context) throws JSONException {
         JSONArray messages = new JSONArray();
-        // 只发完整的最近十轮，未完成请求不会被当成已经回答。
-        for (int i = Math.max(0, history.length() - 20); i < history.length(); i++)
-            {
-                JSONObject line=history.getJSONObject(i);
-                messages.put(message(line.getString("role"),line.getString("content")));
-            }
-        messages.put(message("user", prompt));
+        for(int i=context.first;i<context.end;i++) {
+            JSONObject line=history.getJSONObject(i);
+            messages.put(message(line.getString("role"),line.getString("content")));
+        }
+        JSONObject current=message("user",prompt);
+        if(photo!=null) current.put("content",new JSONArray()
+                .put(new JSONObject().put("type","text").put("text",prompt))
+                .put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",photo))));
+        messages.put(current);
         return new JSONObject().put("model", model).put("stream", stream).put("messages", messages);
     }
 
@@ -105,6 +165,52 @@ final class Relay {
         return new Problem("服务返回 HTTP " + code + "，请检查设置。");
     }
 
+    private JSONObject profiles;
+    private ProviderDecoder decoder;
+    Relay decode(ModelProfile profile) {
+        decoder=profile.chat()?null:new ProviderDecoder(profile.protocol);
+        return this;
+    }
+    private Plaza plaza;
+    private long group;
+    Relay bind(Spaces spaces) {
+        plaza=spaces.plaza; group=spaces.group;
+        profiles=spaces.linked()?null:spaces.active.optJSONObject("profiles");
+        return this;
+    }
+    String endpoint(String address,String key,String route,JSONObject body) throws Exception {
+        if(plaza==null) return base(address)+"/"+route;
+        if(!Spaces.BASE.equals(address) || !key.equals(plaza.token()) || key.isEmpty() ||
+                !"chat/completions".equals(route) || body==null || body.has("group_id")) throw new Denied();
+        plaza.models(group,body.getString("model"));
+        JSONArray rows=body.getJSONArray("messages");
+        for(int i=0;i<rows.length();i++) if(!(rows.getJSONObject(i).opt("content") instanceof String))
+            throw new Problem("当前官方分组仅支持文字。");
+        body.put("group_id",group);
+        return Plaza.API+"/chat/completions";
+    }
+    final RequestLog log;
+    Relay() { this(null,null); }
+    Relay(Spaces spaces,Runnable save) { log=new RequestLog(spaces,save); }
+    void reject(Exception error) {
+        log.finish(error instanceof Incomplete || receivedStream ? RequestLog.Outcome.INTERRUPTED : RequestLog.Outcome.FAILED);
+    }
+    void cancelAsync() {
+        cancelled=true;
+        log.finish(RequestLog.Outcome.CANCELLED);
+        new Thread(this::stop).start();
+    }
+    void dispatch(java.util.concurrent.Executor worker,java.util.concurrent.Executor main,
+                  String base,String key,String route,JSONObject body,Consumer<String> progress,
+                  Consumer<Thought> notes,java.util.function.BiConsumer<JSONObject,Exception> done) {
+        worker.execute(()->{
+            JSONObject data;
+            try { data=call(base,key,route,body,progress,notes); }
+            catch(Exception e) { main.execute(()->done.accept(null,e)); return; }
+            main.execute(()->done.accept(data,null));
+        });
+    }
+    private volatile boolean receivedStream;
     private volatile HttpsURLConnection active;
     private volatile boolean cancelled;
     void stop() {
@@ -119,7 +225,12 @@ final class Relay {
     JSONObject call(String address,String key,String route,JSONObject body,
                     Consumer<String> progress,Consumer<Thought> thinking) throws Exception {
         checkKey(key);
-        URL url = new URL(base(address) + "/" + route);
+        if(body!=null) log.model(body.optString("model",""));
+        String endpoint=endpoint(address,key,route,body);
+        ModelProfile profile=body==null?ModelProfile.DEFAULT:ModelProfile.read(profiles,body.optString("model"));
+        decode(profile);
+        ModelProfile.Request wire=profile.prepare(endpoint,key,body);
+        URL url = new URL(wire.url);
         HttpsURLConnection c = (HttpsURLConnection) url.openConnection();
         active = c;
         try {
@@ -128,31 +239,47 @@ final class Relay {
             c.setReadTimeout(body == null ? 20000 : 90000);
             c.setInstanceFollowRedirects(false);
             c.setUseCaches(false);
-            c.setRequestProperty("Authorization", "Bearer " + key);
+            for(String header:wire.headers.keySet()) c.setRequestProperty(header,wire.headers.get(header));
             boolean stream=body!=null && body.optBoolean("stream");
             c.setRequestProperty("Accept", stream ? "text/event-stream, application/json" : "application/json");
             if (body != null) {
-                byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                byte[] bytes = wire.body.toString().getBytes(StandardCharsets.UTF_8);
                 c.setRequestMethod("POST");
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 c.setDoOutput(true);
                 c.setFixedLengthStreamingMode(bytes.length);
                 if (cancelled) throw new InterruptedException();
-                try (OutputStream out = c.getOutputStream()) { out.write(bytes); }
+                log.sending();
+                try (OutputStream out = c.getOutputStream()) {
+                    if(cancelled) throw new InterruptedException();
+                    out.write(bytes);
+                }
             }
             int code = c.getResponseCode();
             if (code < 200 || code >= 300) throw status(code);
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream buf = new ByteArrayOutputStream()) {
                 String type=c.getContentType();
-                if (stream && type!=null && type.toLowerCase(java.util.Locale.ROOT).startsWith("text/event-stream"))
-                    return events(in,progress,thinking);
+                if (stream && type!=null && type.toLowerCase(java.util.Locale.ROOT).startsWith("text/event-stream")) {
+                    receivedStream=true;
+                    JSONObject data=events(in,progress,thinking);
+                    answer(data);
+                    return data;
+                }
                 byte[] block = new byte[8192];
                 for (int n; (n = in.read(block)) != -1;) {
                     if (cancelled) throw new InterruptedException();
                     if (buf.size() + n > 2097152) throw new Problem("服务响应超过 2 MiB。");
                     buf.write(block, 0, n);
                 }
-                return new JSONObject(buf.toString("UTF-8"));
+                JSONObject data=new JSONObject(StandardCharsets.UTF_8.newDecoder()
+                        .decode(java.nio.ByteBuffer.wrap(buf.toByteArray())).toString());
+                if(body!=null && route.equals("chat/completions")) {
+                    if(decoder!=null) data=decoder.parse(data,false);
+                    log.observe(data.optJSONObject("usage"));
+                    answer(data,progress);
+                    log.text();
+                }
+                return data;
             }
         } finally {
             active = null;
@@ -176,44 +303,65 @@ final class Relay {
                 return n;
             }
         };
-        BufferedReader r=new BufferedReader(new InputStreamReader(limited,StandardCharsets.UTF_8));
+        BufferedReader r=new BufferedReader(new InputStreamReader(limited,StandardCharsets.UTF_8.newDecoder()));
         StringBuilder text=new StringBuilder(), frame=new StringBuilder();
         boolean ended=false, first=true;
         JSONObject usage=null;
         long last=0;
-        for(String line;(line=r.readLine())!=null;) {
-            if(cancelled) throw new InterruptedException();
-            if(first && line.startsWith("\ufeff")) line=line.substring(1);
-            first=false;
-            if(line.startsWith("data:")) {
-                if(frame.length()>0) frame.append('\n');
-                frame.append(line.startsWith("data: ")?line.substring(6):line.substring(5));
+        int emitted=0;
+        try {
+            for(String line;(line=r.readLine())!=null;) {
+                if(cancelled) throw new InterruptedException();
+                if(first && line.startsWith("\ufeff")) line=line.substring(1);
+                first=false;
+                if(line.startsWith("data:")) {
+                    if(frame.length()>0) frame.append('\n');
+                    frame.append(line.startsWith("data: ")?line.substring(6):line.substring(5));
+                }
+                if(!line.isEmpty() || frame.length()==0) continue;
+                String raw=frame.toString().trim(); frame.setLength(0);
+                if(raw.equals("[DONE]")) {
+                    if(decoder!=null && !ended) throw new Incomplete(End.INVALID);
+                    ended=true; break;
+                }
+                if(raw.isEmpty()) continue;
+                JSONObject part=new JSONObject(raw);
+                if(decoder!=null) {
+                    part=decoder.parse(part,true);
+                    if(part==null) continue;
+                }
+                if(!part.isNull("error")) throw new Incomplete(End.INVALID);
+                if(part.optJSONObject("usage")!=null) {
+                    usage=part.optJSONObject("usage");
+                    log.observe(usage);
+                }
+                JSONObject choice=primary(part);
+                if(choice==null) continue;
+                JSONObject delta=choice.optJSONObject("delta");
+                End reason=End.read(choice,delta);
+                if(reason!=End.LIMIT) reason.check();
+                String piece=delta!=null && delta.opt("content") instanceof String ? delta.getString("content") : "";
+                if(ended && !piece.isEmpty()) throw new Incomplete(End.INVALID);
+                if(reason==End.STOP) ended=true;
+                if(delta!=null) notes.add(delta,text.length()==0?thinking:null);
+                if(!piece.isEmpty() && text.length()==0) { log.text(); notes.flush(thinking); }
+                if(text.length()+piece.length()>64000) throw new Problem("回复太长，请缩小提问范围。");
+                text.append(piece);
+                reason.check();
+                if(piece.isEmpty()) continue;
+                long now=System.nanoTime();
+                if(progress!=null && text.length()>0 && (last==0 || now-last>=ReplyFlow.interval(text.length()))) {
+                    emitted=text.length();
+                    progress.accept(text.toString());
+                    last=now;
+                }
             }
-            if(!line.isEmpty() || frame.length()==0) continue;
-            String raw=frame.toString().trim(); frame.setLength(0);
-            if(raw.equals("[DONE]")) { ended=true; break; }
-            if(raw.isEmpty()) continue;
-            JSONObject part=new JSONObject(raw);
-            if(part.has("error")) throw new Problem("服务在回复过程中返回错误。");
-            if(part.optJSONObject("usage")!=null) usage=part.optJSONObject("usage");
-            JSONArray choices=part.optJSONArray("choices");
-            JSONObject choice=choices==null?null:choices.optJSONObject(0);
-            if(choice==null || choice.optInt("index",0)!=0) continue;
-            if(!choice.isNull("finish_reason")) ended=true;
-            JSONObject delta=choice.optJSONObject("delta");
-            if(delta==null) continue;
-            notes.add(delta,text.length()==0?thinking:null);
-            if(!(delta.opt("content") instanceof String) || delta.getString("content").isEmpty()) continue;
-            if(text.length()==0) notes.flush(thinking);
-            text.append(delta.getString("content"));
-            if(text.length()>64000) throw new Problem("回复太长，请缩小提问范围。");
-            long now=System.nanoTime();
-            if(progress!=null && text.length()>0 && (last==0 || now-last>=ReplyFlow.interval(text.length()))) {
-                progress.accept(text.toString());
-                last=now;
-            }
+            if(!ended) throw new Incomplete(End.INVALID);
+        } catch(Exception failure) {
+            // 断流时补发上一次节流后累积的正文。主动取消与思考字段都不回放。
+            if(!cancelled && progress!=null && text.length()>emitted) progress.accept(text.toString());
+            throw failure;
         }
-        if(!ended) throw new Problem("回复中断，未将这次回复加入对话。");
         JSONObject message=message("assistant",text.toString());
         Thought thought=notes.value();
         if(thought!=null) thought.save(message);

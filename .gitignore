@@ -10,6 +10,7 @@ xcuserdata/
 *.apk
 *.aab
 *.ipa
+*.[pP][oO][rR][tT][aA]
 *.idsig
 build/
 DerivedData/

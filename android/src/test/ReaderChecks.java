@@ -41,24 +41,36 @@ final class ReaderChecks {
         android.graphics.Canvas c = new android.graphics.Canvas(image);
         PortaMark mark = new PortaMark(app);
         mark.draw(c,128,128,256,0,0);
-        verify(image.getPixel(128,128)!=0 && image.getPixel(128,52)==0);
+        verify(image.getPixel(60,174)!=0 && image.getPixel(128,52)==0 && image.getPixel(128,128)==0);
         image.eraseColor(0);
-        mark.draw(c,128,128,256,900,0);
-        verify(image.getPixel(128,52)==0xfff8fafc);
-        verify(image.getPixel(186,130)==0xff94a3b8);
-        verify(image.getPixel(116,192)==0xff334155);
-        verify(image.getPixel(128,128)==0xfff1f5f9);
-        verify(image.getPixel(27,128)!=0);
+        mark.draw(c,128,128,256,760,0);
+        verify(image.getPixel(48,128)!=0 && image.getPixel(128,128)!=0 && image.getPixel(208,128)!=0);
+        image.eraseColor(0);
+        mark.draw(c,128,128,256,1780,0);
+        int f0 = app.dark ? 0xff3ae8a5 : 0xff0e6b47;
+        int f1 = app.dark ? 0xffe0a342 : 0xffc07d2a;
+        int f2 = app.dark ? 0xff155842 : 0xff92baa9;
+        int dot = app.dark ? 0xfff2c166 : 0xffc07d2a;
+        verify(image.getPixel(128,52)==f0);
+        verify(image.getPixel(186,130)==f1);
+        verify(image.getPixel(116,192)==f2);
+        verify(image.getPixel(128,128)==dot);
+        verify((image.getPixel(27,128) >>> 24) < 48 && image.getPixel(150,128)!=f0 && image.getPixel(150,128)!=f2);
+        image.eraseColor(0);
+        mark.draw(c,128,128,256,410,0,true);
+        verify(image.getPixel(128,52)==f0 && image.getPixel(186,130)==f1 && image.getPixel(128,128)==dot);
         image.eraseColor(0);
         mark.draw(c,128,128,256,Opening.DURATION,1);
-        verify(image.getPixel(27,128)==0 && image.getPixel(128,52)!=0);
+        verify(image.getPixel(27,128)==0 && image.getPixel(128,52)==f0 && image.getPixel(150,128)!=f0 && image.getPixel(150,128)!=f2);
         image.recycle();
         return total;
     }
 
     private void details(Ui u) {
-        verify(Opening.travel(0)==0 && Opening.travel(1355)==1);
-        for(int t=790;t<910;t+=16) verify(Opening.travel(t+16)>Opening.travel(t));
+        verify(Opening.travel(0)==0 && Opening.travel(2710)==1);
+        for(int t=2120;t<2680;t+=40) verify(Opening.travel(t+40)>Opening.travel(t));
+        verify(Opening.repeatTravel(0)==0 && Opening.repeatTravel(945)==1);
+        for(int t=500;t<900;t+=40) verify(Opening.repeatTravel(t+40)>Opening.repeatTravel(t));
         ReplyBody prose=new ReplyBody(u,s->{});
         prose.display("沿着",false);
         View firstLine=prose.getChildAt(0);

@@ -2,12 +2,12 @@
 
 ===/<repository>/===
 .gitattributes[FC4T]: F:统一源码检出换行并保留图像二进制 | R:- | A:LF | S:-
-.gitignore[FS6T]: F:排除移动签名、调试构建、IDE 和环境文件 | R:code:scripts/acceptance.mjs | A:Git 排除模式 | S:不能保护已跟踪的凭据
+.gitignore[FS6T]: F:排除移动备份、签名、调试构建、IDE 和环境文件 | R:code:scripts/acceptance.mjs | A:Git 排除模式 | S:不能保护已跟踪的凭据
 AGENTS.md[SG8S]: F:约定移动开发、授权和验证边界及索引维护 | R:code:CONTRIBUTING.md,code:docs/standards.md,code:docs/frontend-handoff.md | A:协作入口 | S:两仓独立，禁止把别的仓库索引或宿主配置带入
 CONTRIBUTING.md[SQ7T]: F:规定移动 Issue 分流、风险审批、平台验收和回退条件 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md,code:docs/versioning.md | A:贡献指南 | S:合并不能代替原路径复验，未覆盖平台单列
 LICENSE[SG5T]: F:授予移动软件 MIT 使用许可并列明免责声明 | R:code:THIRD_PARTY_NOTICES.md | A:MIT | S:-
-README.md[SG7T]: F:介绍独立移动工程、版本、验收范围和贡献入口 | R:code:android/README.md,code:ios/README.md,code:CONTRIBUTING.md | A:移动仓首页 | S:Android 和 iOS 共享仓库但独立构建发版
-SECURITY.md[SS8T]: F:说明会话、密钥、导出和私密问题处置 | R:code:docs/account.md,code:CONTRIBUTING.md | A:私密报告流程 | S:清空资料不会撤回已导出的明文或吊销站点密钥
+README.md[SG7T]: F:介绍长上下文、临时对话、版本迁移、独立移动工程、版本、验收范围和贡献入口 | R:code:android/README.md,code:ios/README.md,code:CONTRIBUTING.md | A:移动仓首页 | S:Android 和 iOS 共享仓库但独立构建发版
+SECURITY.md[SS8T]: F:说明临时对话、选图、密钥、上下文和两种加密备份的导出范围和私密问题处置 | R:code:docs/account.md,code:CONTRIBUTING.md | A:私密报告流程 | S:清空资料不会撤回已导出的明文或吊销站点密钥
 THIRD_PARTY_NOTICES.md[SG5T]: F:区分自有品牌、交互参考、平台工具和第三方许可 | R:code:LICENSE | A:第三方声明 | S:参考交互不代表随包提供上游实现
 CHANGELOG.md[SV5T]: F:区分移动双端当前基线与尚未交付的变化 | R:code:docs/versioning.md | A:Unreleased | S:Android 和 iOS 各自记录验收版本
 versions.json[FV8T]: F:按顺序保存Android 和 iOS 独立产品版本、构建号与任务引用 | R:code:scripts/version.mjs | A:version,build,task | S:首条是迁移起点，末条驱动同步，旧记录须与 Git 基线一致
@@ -24,42 +24,72 @@ PULL_REQUEST_TEMPLATE.md[SQ5T]: F:规定改动、验证、复核和恢复五段�
 acceptance.yml[OQ7T]: F:在贡献请求和主线推送上运行离线仓库与移动回归检查 | R:code:scripts/acceptance.mjs,code:scripts/check-mobile.mjs,code:scripts/version.mjs | A:Mobile acceptance | S:只有只读仓库权限，不构建签名安装包也不代替设备测试
 
 ===/<repository>/android/===
-README.md[SV7T]: F:描述 Android 安装升级、自测、构建和记录页入口 | R:code:android/build.ps1,code:android/measure.ps1 | A:调试包与独立测试包用法 | S:相同证书可覆盖，卸载会丢失本机资料
+README.md[SV7T]: F:描述 Android 预览版本、上下文限制、安装升级、自测、构建和记录页入口 | R:code:android/build.ps1,code:android/measure.ps1 | A:调试包与独立测试包用法 | S:相同证书可覆盖，卸载会丢失本机资料
 build.ps1[OV9T]: F:收集 Java 和资源，经 AAPT2、D8、调试签名及校验输出 APK | R:code:android/src/main/AndroidManifest.xml,code:android/tools/DebugSigner.java,code:android/src/test/SmokeTest.java,code:scripts/version.mjs | A:SelfTest,OutputRoot | S:仅自测包改写清单包名、注册测试入口和编入测试源码，签名材料位于仓库外
 measure.ps1[TP6T]: F:在指定设备自测包采集入口、流式与回读指标 | R:code:android/src/test/SmokeTest.java,code:android/src/test/FrameProbe.java,code:versions.json | A:Serial | S:核对自测包版本和构建号和动画倍率，不强改系统倍率
 
 ===/<repository>/android/src/main/===
-AndroidManifest.xml[FC8T]: F:声明 Android 启动活动、网络能力、备份和主题 | R:code:android/src/main/java/com/hlhaya/porta/MainActivity.java,code:android/build.ps1 | A:com.hlhaya.porta | S:禁明文流量与备份，构建脚本依赖原始包名和活动名替换自测入口
+AndroidManifest.xml[FC8T]: F:配置自适应图标、禁止系统备份和明文流量，注册单任务启动及官方 HTTPS 回跳 | R:code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:MainActivity | S:回跳路径限定为 /porta/android/callback
 
 ===/<repository>/android/src/main/java/com/hlhaya/porta/===
-ActionSheet.java[CU4T]: F:构造复用的操作选单视图及点击处理 | R:code:android/src/main/java/com/hlhaya/porta/Ui.java | A:ActionSheet | S:-
-ChatBook.java[DD8S]: F:管理消息、草稿、分支、回收站和历史检索 | R:code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:active,draft,branch,complete,erase,list | S:保留旧聊天数组，元数据另存，删除时同步索引。空会话用当前会话数标记
-ChatFiles.java[IS7S]: F:用系统文档选择器插入文本并导出已完成对话 | R:code:android/src/main/java/com/hlhaya/porta/ChatPage.java | A:insert,export,result,markdown | S:导出只含标题、角色和正文，不携带思考字段与草稿
-ChatPage.java[AU7S]: F:构造聊天栏、欢迎页、输入与发送区 | R:code:android/src/main/java/com/hlhaya/porta/Opening.java,code:android/src/main/java/com/hlhaya/porta/ChatFiles.java | A:bar,welcome,composer,detach | S:发送和取消由主活动传入，输入区可单独替换
+ActionSheet.java[CU4S]: F:构造复用的操作选单视图及点击处理 | R:code:android/src/main/java/com/hlhaya/porta/Ui.java | A:ActionSheet | S:-
+ChatBook.java[DD8M]: F:管理按项目筛选的消息、草稿、分支、归档、回收站、上下文选择、长会话容量和纯文本定位 | R:code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:active,draft,branch,complete,erase,list | S:新分支不继承扩展上下文许可。保留旧聊天数组，元数据另存，删除时同步索引。空会话用当前会话数标记
+ChatFiles.java[IS7S]: F:接收单次图片和文本，向系统文件选择器导出会话 | R:code:android/src/main/java/com/hlhaya/porta/PhotoAttachment.java | A:clearPhoto,picture,insert | S:文件输入先进入草稿
+ChatPage.java[AU7L]: F:构建欢迎页、临时对话入口、多行输入和图片预览 | R:code:android/src/main/java/com/hlhaya/porta/ComposerSheet.java | A:welcome,composer,detach | S:发送与停止由宿主委托
 CodeColor.java[KU4T]: F:按语言和明暗主题为代码片段着色 | R:- | A:style | S:-
 Companion.java[IN6T]: F:校验配对或审批命令并打开机器人私聊草稿 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java | A:command,show | S:不持有机器人令牌，不自动发送
 Formula.java[KU5S]: F:解析排版分数、根号和嵌套数学符号 | R:- | A:parse | S:不支持的表达式保留原文
-Glyph.java[CU4S]: F:按标识在统一坐标内绘制交互图标 | R:- | A:Glyph,confirmCopy | S:-
-HistoryDrawer.java[AU7M]: F:管理历史抽屉滑动、检索、重命名及回收站 | R:code:android/src/main/java/com/hlhaya/porta/ChatBook.java,code:android/src/main/java/com/hlhaya/porta/SwipeRoot.java | A:Actions,back,setBin,settle | S:删除与导出由主活动确认后执行
+Glyph.java[CU4M]: F:在统一绘图坐标系绘制页面按钮与操作图形 | R:- | A:line,confirmCopy | S:-
+HistoryDrawer.java[AU7M]: F:控制历史抽屉手势、命中定位、归档、回收站和底栏导航 | R:code:android/src/main/java/com/hlhaya/porta/ChatBook.java | A:seek,grab,settle | S:-
 Keyboard.java[IU7T]: F:在根视图协调系统栏和输入法动画边距 | R:code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:attach | S:动画准备期不能先应用终点边距，否则输入框跳动
-MainActivity.java[EG9L]: F:恢复本机资料，编排页面、历史、账号、请求和流式回复 | R:code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:android/src/main/java/com/hlhaya/porta/Relay.java,code:android/src/main/java/com/hlhaya/porta/Vault.java | A:onCreate,onBackPressed | S:凭据分区切换后重建草稿与书库，持久化始终交本机根。回调必须匹配活动请求，拒绝授权时退出
+MainActivity.java[EG9L]: F:恢复本机资料并协调授权、分区书库、页面切换、草稿及流式请求 | R:code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:android/src/main/java/com/hlhaya/porta/Relay.java,code:android/src/main/java/com/hlhaya/porta/Vault.java | A:onCreate,temporary,send,answerAt,cancel | S:普通发送和重新生成互斥。临时会话使用独立内存书库，不更新持久化选择、历史及本机用量。备份只追加到原空间。分区切换后重建草稿与书库，保存始终交本机根。异步结果须匹配活动请求
 Motion.java[CU5T]: F:提供系统动效检测、入场和按压反馈 | R:- | A:enabled,appear,Pressable | S:-
-Opening.java[AU8M]: F:用统一时间轴衔接标识组装、标题和实际聊天控件 | R:code:android/src/main/java/com/hlhaya/porta/PortaMark.java,code:android/src/main/java/com/hlhaya/porta/RefreshHint.java | A:attach,travel,finish | S:首帧可见后才推进，跳过和退后台要收束到真实页面，键盘变化不得重播
-PersonalPage.java[AU7S]: F:展示个人授权、模型与日用量热力图及扣费 | R:code:android/src/main/java/com/hlhaya/porta/Spaces.java | A:Actions,show | S:本机展示已完成回复，官方按密钥请求统计，缺失字段不估算
-PortaMark.java[KU5S]: F:按自有图稿坐标绘制标识及组装路径 | R:code:android/src/main/java/com/hlhaya/porta/Opening.java | A:draw | S:开场与落位使用同一绘制器
+Opening.java[AU8M]: F:协调开场标识组装、标题过渡及聊天控件显现 | R:code:android/src/main/java/com/hlhaya/porta/PortaMark.java | A:attach,logoTarget,reveal | S:标识落位依赖实际布局目标
+PersonalPage.java[AU7M]: F:显示个人授权、广场入口、模型明细、日用量热力图及费用 | R:code:android/src/main/java/com/hlhaya/porta/StatsSheets.java | A:drawLocalStatsCard,drawPlazaCard | S:本机统计与官方计费分开展示
+PortaMark.java[KU6L]: F:按原始三折面图稿构造路径并绘制标识组装动画 | R:code:android/src/main/java/com/hlhaya/porta/Opening.java | A:paint,buildLeftChevron,buildRightChevron | S:几何以原始矢量稿为准
 RefreshHint.java[IP5T]: F:仅在指定动效时段请求适合的刷新率 | R:code:android/src/main/java/com/hlhaya/porta/Opening.java | A:choose,during,clear | S:不更改设备系统设置
-Relay.java[IN9M]: F:校验地址和密钥，发送对话并解析 JSON 或流式回复 | R:code:android/src/main/java/com/hlhaya/porta/Thought.java,code:android/src/main/java/com/hlhaya/porta/ReplyFlow.java | A:base,models,payload,call,stop,events | S:只发最近十轮的角色与正文，不发送思考。拒绝重定向和未结束的流，响应上限 2 MiB
-ReplyBody.java[AU7M]: F:增量显示段落、代码围栏、表格与公式 | R:code:android/src/main/java/com/hlhaya/porta/ReplyText.java,code:android/src/main/java/com/hlhaya/porta/Formula.java | A:display,stableLength | S:稳定段不重建，代码围栏内部空行不能分段
+Relay.java[IN9M]: F:校验地址和密钥，校验官方分组与文本限制、按模型协议发送对话并解析 JSON 或流式回复 | R:code:android/src/main/java/com/hlhaya/porta/Thought.java,code:android/src/main/java/com/hlhaya/porta/ReplyFlow.java,code:android/src/main/java/com/hlhaya/porta/ChatContext.java,code:android/src/main/java/com/hlhaya/porta/RequestLog.java | A:base,models,payload,call,stop,events | S:只有本次提问可附带图片。按会话预算发送选中正文，隔离其他候选及思考。原始响应不进请求统计。拒绝重定向。普通 JSON 及流式回复均检查结束原因，截断只交进度，响应上限 2 MiB
+ReplyBody.java[AU7L]: F:增量组织段落、围栏代码块、表格及公式显示 | R:code:android/src/main/java/com/hlhaya/porta/ReplyText.java | A:display,commit,addBlock | S:-
 ReplyFlow.java[KP6T]: F:按帧合并累计回复并选择安全分段点 | R:code:android/src/main/java/com/hlhaya/porta/Transcript.java | A:interval,next,offer,end | S:结束时立即显示完整正文，不延长尾帧
-ReplyText.java[KU6S]: F:将标题、行内标记和链接转为可读样式 | R:code:android/src/main/java/com/hlhaya/porta/ReplyBody.java | A:format | S:只修改显示副本，不请求远程图片或执行 HTML
+ReplyText.java[KU6S]: F:将标题、行内格式及链接转换为带样式文字 | R:- | A:ReplyText | S:-
 ScrollFollow.java[KP6T]: F:根据帧间隔调整自动跟随速度与目标位置 | R:code:android/src/main/java/com/hlhaya/porta/Transcript.java | A:stop,toBottom,step | S:触摸时停止跟随，不能抢走回读位置
-Spaces.java[DI9T]: F:在加密本机根中按服务与密钥摘要分区，统计本机完成回复及官方额度 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java,code:android/src/main/java/com/hlhaya/porta/Vault.java | A:connect,leave,denied,balance,record,days | S:官方密钥和报告仅在内存。退出恢复本机空间，轮换密钥进入另一空间。用量按台北日期近九十天展示
+Spaces.java[DI9S]: F:在加密本机根中按服务与密钥摘要或签发者、账号与分组摘要分区，统计本机完成回复及按币种标注的官方额度 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java,code:android/src/main/java/com/hlhaya/porta/Vault.java | A:connect,leave,denied,balance,record,days | S:官方密钥和报告仅在内存。退出恢复本机空间，轮换密钥进入另一空间。成功热力图只采信有效用量，按台北日期近九十天展示
 SwipeRoot.java[CU6S]: F:判别首页滑动方向并驱动历史侧栏 | R:code:android/src/main/java/com/hlhaya/porta/HistoryDrawer.java | A:SwipeRoot | S:横向滚动、输入框选择与系统返回优先
 Thought.java[DM7T]: F:解析服务返回的摘要或思考字段并限制保存长度 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java | A:Buffer,read,save,title | S:首个非空字符串确定类型，不混拼两类字段，最多八千一百九十二个代码单元
-ThoughtPanel.java[AU6S]: F:显示等待时间、思考预览与可折叠详情 | R:code:android/src/main/java/com/hlhaya/porta/Thought.java | A:receive,toggle,finish | S:折叠时不排版详情，尊重用户手动展开
-Transcript.java[AU8M]: F:构建会话窗口、搜索锚点、思考与正文增量和回读操作 | R:code:android/src/main/java/com/hlhaya/porta/ReplyFlow.java,code:android/src/main/java/com/hlhaya/porta/ScrollFollow.java,code:android/src/main/java/com/hlhaya/porta/ReplyBody.java | A:build,begin,thinking,update,interrupted,finish | S:按轮数和字符限制分页，首个长回答保留完整内容。手动回读时不能强制回底
-Ui.java[CU7S]: F:提供主题、尺寸、输入字段、按钮和可访问性基础控件 | R:code:android/src/main/java/com/hlhaya/porta/Glyph.java,code:android/src/main/java/com/hlhaya/porta/Motion.java | A:appearance,field,button,option,action | S:敏感输入关闭状态保存与自动填充，窗口底色保持不透明
+ThoughtPanel.java[AU6M]: F:显示等待时间、思考预览与可折叠详情 | R:code:android/src/main/java/com/hlhaya/porta/Thought.java | A:receive,toggle,finish | S:折叠时不排版详情，尊重用户手动展开
+Transcript.java[AU8L]: F:构建会话窗口，处理搜索锚点、思考与回复增量和阅读操作 | R:code:android/src/main/java/com/hlhaya/porta/ReplyBody.java | A:nearEnd,updateJump,copy | S:滚动时需区分回读和跟随最新回复
+Ui.java[CU7M]: F:封装主题、尺寸、输入焦点、软键盘、按钮及可访问控件 | R:- | A:focusInput,hideSoftKeys,appearance | S:-
 Vault.java[PS9T]: F:使用 Android Keystore 与 AES-GCM 保存本机凭据及会话快照 | R:code:android/src/main/java/com/hlhaya/porta/Spaces.java | A:open,enqueue,load,save,clear | S:跨实例共享串行写队列。重开或清除先等待旧写入，解密失败不能把空数据当成有效资料
+PortaDialog.java[CU6M]: F:统一构造确认、提示、文本编辑与模型选择对话框 | R:- | A:confirm,notice | S:-
+ReaderSheet.java[CU6M]: F:提供代码阅读及正文选取复制的全屏窗口 | R:- | A:code,selectText | S:-
+SettingsPage.java[AU7S]: F:提供外观设置、加密备份和自定义模型表单并转交操作 | R:code:android/src/main/java/com/hlhaya/porta/ModelSheets.java | A:preferences,models | S:-
+BackupFiles.java[IS7S]: F:选择备份文件，展示恢复码并核验导入预览 | R:code:android/src/main/java/com/hlhaya/porta/ChatArchive.java | A:valid,finish | S:结果仅供原设置页所在账号分组使用
+ChatArchive.java[PS8M]: F:生成并验证跨平台加密文件、复用项目加密与解密校验、按格式去重并追加已核对的记录 | R:code:android/src/main/java/com/hlhaya/porta/ChatBook.java,code:shared/transfer.json | A:code,scope,export,restore,append | S:PORTA1 仅当前正文，PORTA2 逐份匹配标题与候选以保留同文分支。仅白名单文字和展示字段，绑定空间及密钥，不把草稿、回收站、统计和思考写入备份。恢复时移动空对话索引以保留草稿
+PhotoAttachment.java[IU6T]: F:限制图片输入、校正方向、生成单轮 JPEG 及可移除预览 | R:code:android/src/main/java/com/hlhaya/porta/ChatFiles.java | A:show | S:-
+AnswerActions.java[AB8S]: F:协调重新生成、流式进度、版本切换和完成统计和预算预检 | R:code:android/src/main/java/com/hlhaya/porta/AnswerVersions.java,code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:android/src/main/java/com/hlhaya/porta/Relay.java | A:Queue,regenerate,select,cancel,Listener | S:共享单请求通道，完成与进度均复核原空间和请求身份。截断返回 INCOMPLETE，仅完整的非临时生成计入成功热力图，尝试结果另按空间记账
+AnswerVersions.java[DD8S]: F:从旧回答构造可选候选，按当前会话预算筛选原问题之前的完整轮次，替换尾答或开历史分支 | R:code:android/src/main/java/com/hlhaya/porta/ChatBook.java,code:android/src/main/java/com/hlhaya/porta/Relay.java | A:AnswerVersions,payload,complete,select | S:INCOMPLETE 表示未完成。候选顺序由活动位置和其他回答组合，整行替换避免污染共享前缀。非尾轮只在成功时分支，图片不得静默改为纯文字重试
+DraftInputs.java[IU7S]: F:发起系统听写和文档读取，校验一次性选段后插入原编辑框 | R:code:android/src/main/java/com/hlhaya/porta/DraftMaterial.java,code:android/src/main/java/com/hlhaya/porta/ChatFiles.java | A:document,dictate,result,Preview | S:操作代次变化或输入框卸载后拒绝插入，不自动发送。转换是否联网取决于外部识别器
+DraftMaterial.java[ID7S]: F:解码带大小限制的文档和听写结果，分段并校验草稿容量 | R:code:android/src/main/java/com/hlhaya/porta/ChatFiles.java | A:read,speech,append,pages | S:只读 DOCX 正文，限制展开量、条目数和深度，拒绝实体声明。分页不切断代理对
+ChatContext.java[DD8T]: F:按完整轮次和 UTF-8 预算计算历史窗口与系统资料预留量，复核会话开关是否有效 | R:code:android/src/main/java/com/hlhaya/porta/ChatBook.java,code:shared/presentation.json | A:plan,Control,turns,omitted | S:默认最多十轮，按对话显式扩展至六十四轮。从近到远遇到超限或异常即停，预览与实际请求共用规则
+RequestLog.java[DO8T]: F:接收尝试终态和用量并按当前分区维护日汇总、首段耗时和按模型年度记录 | R:code:android/src/main/java/com/hlhaya/porta/Spaces.java | A:sending,observe,finish,days,total | S:主线程只结算一次。已发未完成是可能计费的子集，缺失用量不能补零。临时会话与过期空间不写入，成功交原调用方持久化
+ActivityStats.java[DO8S]: F:按空间、自然日及模型记录一年内用量、响应时间和本机估算预算 | R:code:android/src/main/java/com/hlhaya/porta/RequestLog.java,code:android/src/main/java/com/hlhaya/porta/Spaces.java | A:Observation,price,limits,guard,record,export | S:分开上报的缓存创建量缺失时不推算命中率。单价变更不回算，未计价和零费用分开呈现
+ChatPlan.java[AB8T]: F:把作用域记忆、项目说明与完整历史轮次组装为预览和模型消息 | R:code:android/src/main/java/com/hlhaya/porta/Memories.java,code:android/src/main/java/com/hlhaya/porta/MobileLibrary.java,code:android/src/main/java/com/hlhaya/porta/TurnSelection.java | A:forChat,payload | S:普通发送与重生成共用入口。项目资料替代全局层，归档项目不可发送
+Memories.java[DD8S]: F:显式维护记忆的标签、分类、内容、启用状态和最近五次修订 | R:code:android/src/main/java/com/hlhaya/porta/MobileLibrary.java | A:add,revise,delete,search,Selection | S:写入复核原作用域和修订号。窄范围同名优先，按整条 UTF-8 预算装入
+MobileLibrary.java[AB8S]: F:界面使用的项目与记忆操作、受控导入、统计和模型设置入口 | R:code:android/src/main/java/com/hlhaya/porta/ChatBook.java,code:android/src/main/java/com/hlhaya/porta/ChatPlan.java,code:android/src/main/java/com/hlhaya/porta/ProjectArchive.java | A:configure,move,projectMemory,profile,activity,preview | S:捕获原书库和当前会话，临时或切换后不可沿用。删除项目保留对话和排除标记
+ModelProfile.java[IN8T]: F:按模型配置协议、上下文和输出限额，构造各协议请求与认证头 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java | A:read,settings,prepare,Protocol | S:缺省沿用 Chat。Gemini 只接受单段模型名，密钥不写入地址，协议不支持的图片提前拒绝
+OfficialAccess.java[AI9S]: F:管理浏览器授权、目录刷新、切换官方分组和注销的活动生命周期 | R:code:android/src/main/java/com/hlhaya/porta/Plaza.java,code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:login,callback,refresh,select,exit,cancel | S:回调重验原授权事务及活动状态，过期时退出。旧个人密钥目录不能接收短期令牌
+Plaza.java[II9S]: F:以 S256 授权码连接固定站点并校验账号、人民币余额、固定售价、目录、分组和模型 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java | A:Login,exchange,refresh,list,models,revoke | S:仅内存持有令牌，拒绝跳转、重复参数和异账号目录。分区取签发者、主体和分组摘要
+ProjectArchive.java[PS8T]: F:按项目导出 PORTA3 加密包并在预览校验后追加到原空间 | R:code:android/src/main/java/com/hlhaya/porta/ChatArchive.java,code:android/src/main/java/com/hlhaya/porta/Memories.java,code:android/src/main/java/com/hlhaya/porta/TurnSelection.java | A:snapshot,seal,read,Import | S:记忆需显式选择，不带草稿或历史修订。恢复为新建的归档项目，导入保留排除项
+ProviderDecoder.java[IN8S]: F:归一 Responses、Messages 和 Gemini 的 JSON、事件与用量字段 | R:code:android/src/main/java/com/hlhaya/porta/Relay.java,code:android/src/main/java/com/hlhaya/porta/ModelProfile.java | A:parse | S:每次请求单独跟踪完成信号。工具与受限回复不写入，忽略非正文片段
+TurnSelection.java[DD8T]: F:按发送边界筛选完整问答、手动固定和排除项，生成可选本地节选 | R:code:android/src/main/java/com/hlhaya/porta/ChatContext.java | A:plan,inheritExclusions | S:使用当前选中版本，重生成不读原问题以后的轮次。固定内容超限明确阻断
+ChatSheets.java[AU7L]: F:编排上下文、回复版本选择、导入草稿预览与备份选项 | R:code:android/src/main/java/com/hlhaya/porta/ChatContext.java | A:context,openVersions,draftPreview,wire | S:-
+ComposerSheet.java[AU6S]: F:展开全屏输入并与主输入框同步草稿 | R:code:android/src/main/java/com/hlhaya/porta/ChatPage.java | A:open | S:-
+MemorySheets.java[AU7L]: F:管理三层记忆编辑、从消息快速添加记忆和逐轮上下文标记 | R:code:android/src/main/java/com/hlhaya/porta/Memories.java | A:open,addTurnActions,openQuickAdd,openTurnMarks | S:-
+ModelSheets.java[AU7M]: F:展示协议标识与模型配置摘要，提供模型档案编辑界面 | R:code:android/src/main/java/com/hlhaya/porta/ModelProfile.java | A:summary,protoBadge,open | S:-
+PlazaSheet.java[AU7M]: F:呈现官方广场的可用分组与选择操作 | R:code:android/src/main/java/com/hlhaya/porta/Plaza.java | A:show | S:-
+ProjectBackupSheet.java[AU7S]: F:引导用户导出项目归档并确认导入 | R:code:android/src/main/java/com/hlhaya/porta/ProjectArchive.java | A:exportArchive,importArchive | S:-
+StatsSheets.java[AU7L]: F:显示用量摘要、活动报表和预算提示 | R:code:android/src/main/java/com/hlhaya/porta/ActivityStats.java | A:budgetBadge,quickSummary,openActivity | S:-
+WorkspaceSheets.java[AU7M]: F:展示项目选择与当前归属并提供项目管理操作 | R:code:android/src/main/java/com/hlhaya/porta/MobileLibrary.java | A:currentProjectName,open | S:-
 
 ===/<repository>/android/src/main/res/animator/===
 launch_breathe.xml[FU4T]: F:定义系统启动种子缩放与反向呼吸时序 | R:code:android/src/main/res/drawable/launch_pulse.xml | A:launch_breathe | S:-
@@ -68,53 +98,78 @@ launch_breathe.xml[FU4T]: F:定义系统启动种子缩放与反向呼吸时序 
 launch_pulse.xml[FU4T]: F:将呼吸动画挂到启动矢量图的命名组 | R:code:android/src/main/res/drawable/launch_seed.xml | A:launch_pulse | S:-
 launch_seed.xml[FU4T]: F:提供 Android 系统开屏中央主题色圆点 | R:- | A:seed | S:-
 launch_window.xml[FU4T]: F:提供进入原生活动时的窗口底色与种子 | R:code:android/src/main/res/values/style.xml | A:launch_window | S:-
+ic_launcher_bg.xml[FU4T]: F:定义自适应启动图标的背景层 | R:- | A:- | S:-
+ic_launcher_fg.xml[FU4T]: F:提供启动图标的矢量前景层 | R:- | A:- | S:-
+ic_launcher_mono.xml[FU4T]: F:提供系统主题图标的单色图形 | R:- | A:- | S:-
 
 ===/<repository>/android/src/main/res/values-night/===
-style.xml[FU5T]: F:提供暗色纸面、强调色和无标题栏基础主题 | R:code:android/src/main/res/drawable/launch_window.xml | A:PortaBase | S:-
+style.xml[FU5T]: F:定义夜间启动窗口与无标题栏主题配色 | R:- | A:PortaBase | S:-
 
 ===/<repository>/android/src/main/res/values-v31/===
 launch.xml[FU5T]: F:为 API 31 以上系统启动屏指定背景与动态图标 | R:code:android/src/main/res/drawable/launch_pulse.xml | A:Porta | S:系统图标时长与应用内标识组装独立
 
 ===/<repository>/android/src/main/res/values/===
-style.xml[FU6T]: F:声明默认配色和 Android 启动窗口主题 | R:code:android/src/main/res/drawable/launch_window.xml | A:PortaBase,Porta | S:需与夜间资源及高版本覆盖搭配
+style.xml[FU6T]: F:提供默认浅色配色与启动窗口主题 | R:code:android/src/main/res/drawable/launch_window.xml | A:PortaBase,Porta | S:-
 
 ===/<repository>/android/src/test/===
 FrameProbe.java[TP6S]: F:从同一测试窗口采集进场和阅读帧指标 | R:code:android/src/test/SmokeTest.java,code:scripts/read-probe.mjs | A:run | S:动画期间仅记录数值，批量输出推迟到采样结束
-ReaderChecks.java[TU6M]: F:验证回复排版、动画节奏和长文本交互 | R:code:android/src/main/java/com/hlhaya/porta/ReplyFlow.java,code:android/src/test/SmokeTest.java | A:ReaderChecks | S:仅编入独立自测包
+ReaderChecks.java[TU6M]: F:检查回复排版、开场节奏与长文本阅读交互 | R:code:android/src/main/java/com/hlhaya/porta/ReaderSheet.java | A:verify,details | S:-
 ScrollChecks.java[TU6S]: F:检查挂载窗口的补页、回读和生成锚点 | R:code:android/src/main/java/com/hlhaya/porta/Transcript.java | A:ScrollChecks | S:脱离窗口的视图不能替代滚动定位验收
-SmokeTest.java[TQ8L]: F:驱动隔离 Android 窗口验证历史、流式、授权切换、统计与异常 | R:code:android/build.ps1,code:android/src/test/ThoughtChecks.java,code:android/src/test/FrameProbe.java | A:onCreate,onStart,reader | S:进程内拦截 HTTPS 使用虚构数据，测试会清理自测包资料，禁止改成日常包
+SmokeTest.java[TQ8L]: F:驱动隔离 Android 窗口验证历史、流式、授权切换、统计与异常 | R:code:android/build.ps1,code:android/src/test/ThoughtChecks.java,code:android/src/test/FrameProbe.java | A:onCreate,onStart,reader | S:包含回答操作、文档、图片请求与备份隔离校验。进程内拦截 HTTPS 使用虚构数据，测试会清理自测包资料，禁止改成日常包
 ThoughtChecks.java[TM6T]: F:测试专用思考字段的流式展示、边界与回放 | R:code:android/src/main/java/com/hlhaya/porta/Thought.java | A:run,replayStream | S:虚构回放只能用于隔离自测
+HistoryChecks.java[TB6T]: F:在隔离包验证第 41 轮、分页命中、归档恢复、请求上限与存储保护 | R:code:android/src/test/SmokeTest.java,code:android/src/main/java/com/hlhaya/porta/ChatBook.java | A:context,run | S:仅用进程内模拟 HTTPS 和虚构历史，最新问题只允许发一次
+ArchiveChecks.java[TB7S]: F:用虚构数据和独立样本验证图片请求、备份格式兼容、全版本分支及认证边界 | R:code:android/src/main/java/com/hlhaya/porta/ChatArchive.java,code:android/src/main/java/com/hlhaya/porta/Relay.java,code:shared/transfer.json | A:main,run | S:应拒绝错码、篡改、错空间和超限，跳过重复并保留未发草稿
+CoreChecks.java[TB7M]: F:验证官方授权、项目记忆、模型协议、预算与命中预览、回答历史、上下文预算、请求状态与用量隔离、取消、草稿和文档解析边界 | R:code:android/src/main/java/com/hlhaya/porta/AnswerActions.java,code:android/src/main/java/com/hlhaya/porta/DraftMaterial.java,code:android/src/test/SmokeTest.java | A:run,main,search | S:使用可控的回调队列和模拟返回体，断言截断、取消和切空间后不提交，真实服务不参与
+PlazaChecks.java[TQ7T]: F:用虚构授权验证单次回调、人民币余额和固定售价的目录投影与分组发送 | R:code:android/src/main/java/com/hlhaya/porta/Plaza.java,code:android/src/main/java/com/hlhaya/porta/Spaces.java | A:run | S:不使用生产登录、密钥或付费请求
+ProtocolChecks.java[TQ7S]: F:检查各协议请求映射、终止事件、估值覆盖率和预算门槛 | R:code:android/src/main/java/com/hlhaya/porta/ModelProfile.java,code:android/src/main/java/com/hlhaya/porta/ProviderDecoder.java,code:android/src/main/java/com/hlhaya/porta/ActivityStats.java | A:run | S:覆盖重复累计、缺少创建数与未完成连接
+WorkspaceChecks.java[TQ7S]: F:验证跨项目隔离、记忆修订、上下文筛选与加密项目恢复 | R:code:android/src/main/java/com/hlhaya/porta/MobileLibrary.java,code:android/src/main/java/com/hlhaya/porta/ProjectArchive.java | A:run | S:破损密文和错误空间不得部分写入
 
 ===/<repository>/android/tools/===
 DebugSigner.java[OV7T]: F:从调试密钥库签署 APK 并核对签名与证书 | R:code:android/build.ps1 | A:main | S:证书不匹配必须让构建失败，调试签名不能当作生产签名
 
 ===/<repository>/docs/===
-account.md[SI8T]: F:说明个人密钥授权、空间切换和后续浏览器授权方案 | R:code:shared/account.json,code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:ios/Porta/ChatStore.swift | A:移动端账号边界 | S:授权码仍是协议提案，个人密钥不能证明网站用户身份
+account.md[SI8T]: F:说明个人密钥授权、空间切换、请求汇总与扣费口径和分组授权接入状态 | R:code:shared/account.json,code:android/src/main/java/com/hlhaya/porta/Spaces.java,code:ios/Porta/ChatStore.swift | A:移动端账号边界 | S:授权码仍是协议提案，个人密钥不能证明网站用户身份
 frontend-handoff.md[SU7T]: F:界定移动 UI 交接文件与可复验交互路径 | R:code:docs/standards.md,code:shared/presentation.json | A:平台验收清单 | S:禁止以另一平台截图代验或在界面任务中更改授权
 round-030.md[SQ4T]: F:记录早期移动进场、阅读和历史恢复验收计划 | R:code:docs/verification.md | A:0.3.0 验收范围 | S:-
 standards.md[SQ7T]: F:规定双平台模块、数据边界、体积、兼容和交付要求 | R:code:docs/account.md,code:scripts/acceptance.mjs,code:docs/versioning.md | A:移动工程约定 | S:超限旧文件只允许持平或缩减，平台独立发版
-verification.md[SQ6M]: F:分版本记录移动原生回归、构建证据、贡献规则正反例和未验范围 | R:code:android/src/test/SmokeTest.java,code:scripts/check-mobile.mjs,code:scripts/acceptance.test.mjs | A:验收记录 | S:模拟服务与静态检查不能证明真实授权、远端工作流或 iOS 编译成功
+verification.md[SQ6L]: F:记录移动端分版本构建、模拟器回归、前端分阶段验收和未验证范围 | R:code:scripts/check-mobile.mjs | A:- | S:源码检查与设备实测分别记录
 versioning.md[SV7T]: F:说明移动双平台版本分离和原生构建号的衔接与交付核验 | R:code:versions.json,code:scripts/version.mjs,code:CHANGELOG.md | A:交付操作、平台映射 | S:仅可在对应平台末尾追加交付，任务编号不触发产品升版
+mobile-core-090.md[SU7T]: F:定义移动核心构建十范围、两端调用方式、错误恢复和前端联调场景 | R:code:android/src/main/java/com/hlhaya/porta/AnswerActions.java,code:ios/Porta/ChatStore.swift,code:docs/verification.md | A:回答操作与草稿接口 | S:区分已验证的底层能力与未接线的入口。未完成回复只供临时复制，平台单独编号，版本切换不触发生成
+mobile-core-0100.md[SB7T]: F:交接移动端上下文、全部回答备份、请求结果与验收方法 | R:code:docs/mobile-core-090.md,code:shared/transfer.json,code:docs/account.md | A:移动核心构建十一 | S:扩展范围需用户选择，新增入口仍待前端接入。已知用量不能与官方账单相加
+mobile-core-0150.md[SB8T]: F:说明 Android 官方登录、选组发送、项目记忆、协议、上下文与本地统计入口 | R:code:android/src/main/java/com/hlhaya/porta/OfficialAccess.java,code:android/src/main/java/com/hlhaya/porta/MobileLibrary.java,code:android/src/main/java/com/hlhaya/porta/ChatPlan.java | A:官方路径,书库、记忆与项目,模型协议与个人记录 | S:站点部署和页面联调未完成前保留原入口。单次收费可能超过本机预估预算
 
 ===/<repository>/ios/Porta.xcodeproj/===
-project.pbxproj[FV7T]: F:组织 iOS 源码编译阶段、应用目标和构建配置 | R:code:ios/Porta/Info.plist,code:ios/Porta/PortaApp.swift | A:Porta 工程 | S:加入新 Swift 源码需同时加入文件组及 Sources 阶段
+project.pbxproj[FV7S]: F:组织 iOS 源码编译阶段、应用目标和构建配置 | R:code:ios/Porta/Info.plist,code:ios/Porta/PortaApp.swift | A:Porta 工程 | S:加入新 Swift 源码需同时加入文件组及 Sources 阶段
 
 ===/<repository>/ios/Porta/===
-ChatStore.swift[AD9L]: F:编排密钥、受保护文件、草稿历史及流式回复任务 | R:code:ios/Porta/Personal.swift,code:ios/Porta/RichReply.swift | A:ChatStore,Service,connect,leave,send,stop | S:本机自填配置用钥匙串，官方凭据只在内存，官方资料分文件加密。切换时取消延迟写入，回调按请求和空间验证，退出恢复本机快照
-Info.plist[FC4T]: F:声明 iPhone 帧率策略选项 | R:code:ios/Porta.xcodeproj/project.pbxproj | A:CADisableMinimumFrameDurationOnPhone | S:-
-Opening.swift[AU6S]: F:实现 SwiftUI 标识开场及落位动画 | R:code:ios/Porta/PortaApp.swift | A:开场视图 | S:独立于系统静态启动屏，需遵守减少动态效果
+ChatStore.swift[AD9L]: F:编排密钥、受保护文件、草稿摘录、历史、候选切换、上下文许可、分区请求汇总及普通与重新生成任务 | R:code:ios/Porta/Service.swift,code:ios/Porta/Personal.swift,code:ios/Porta/Reply.swift,code:ios/Porta/AnswerVersions.swift | A:toggleTemporary,appendBackup,connect,leave,send,stop | S:请求结果与成功热力图分开，临时请求不留统计。截断与断流时保留暂态正文，重生成完成前不能替换原回答，发送和切换时使待插入材料失效。临时对话挂起普通库并跳过持久化和本机计数。图片仅传本轮，备份追加前复核空间并在写入失败时撤回。归档与置顶均用可选字段兼容旧历史。本机自填配置用钥匙串，官方凭据只在内存，官方资料分文件加密。切换时取消延迟写入，回调按请求和空间验证，退出恢复本机快照
+Info.plist[FC4T]: F:声明 iPhone 帧率策略选项 | R:code:ios/Porta.xcodeproj/project.pbxproj | A:CADisableMinimumFrameDurationOnPhone | S:用户请求听写时才申请麦克风和语音权限
+Opening.swift[AU6M]: F:绘制 SwiftUI 开场标识、波纹和落位过渡 | R:code:ios/Porta/PortaApp.swift | A:drawStatic,drawRipple | S:遵循减少动态效果设置
 Personal.swift[AI8M]: F:读取官方模型和额度，显示密钥授权及按日活动 | R:code:ios/Porta/ChatStore.swift,code:ios/Porta/PortaApp.swift | A:Official,UsageSnapshot,PersonalView | S:模型成功时允许统计临时失败，明确拒绝时退出。请求限固定地址且不跟随重定向
-PortaApp.swift[EU8L]: F:组装 SwiftUI 主页、历史、设置、官方模型和主题 | R:code:ios/Porta/ChatStore.swift,code:ios/Porta/Personal.swift,code:ios/Porta/Opening.swift | A:PortaApp | S:空间标识变化时重建主页以清除旧视图状态，官方模式不显示自填服务表单
+PortaApp.swift[EU8L]: F:组装 SwiftUI 主页、历史、设置、官方模型及开场过渡 | R:code:ios/Porta/ChatStore.swift,code:ios/Porta/Opening.swift | A:PortaApp,finishOpening | S:开场状态独立于空间视图，进入后台结束开场并刷盘。临时模式禁用普通历史与分支。搜索按对话与消息联合标识定位，普通搜索包含归档项。切换空间重建主页以清除旧状态，官方模式隐藏自填服务表单
 ReadingStyles.swift[CU6M]: F:提供 SwiftUI 代码着色、复制和阅读组件 | R:code:ios/Porta/RichReply.swift | A:CopyAction,SourceBlock | S:显示副本着色不能破坏原文复制
 RichReply.swift[AU7M]: F:显示 Markdown 结构并维护流式段落 | R:code:ios/Porta/ReadingStyles.swift,code:ios/Porta/ChatStore.swift | A:RichReply,StreamingSections | S:整条复制使用原文，分段要保留代码围栏边界
+HistoryMatch.swift[DU7T]: F:生成按对话与消息标识定位的历史结果和草稿片段，区分归档与回收站 | R:code:ios/Porta/ChatStore.swift,code:ios/Porta/PortaApp.swift | A:HistoryMatch.rows,snippet | S:分支可共享消息标识，结果标识需包含对话标识，检索不读取思考字段
+BackupPage.swift[AU7S]: F:使用系统文件选择器生成加密文件和预览追加数量 | R:code:ios/Porta/ChatArchive.swift,code:ios/Porta/ChatStore.swift | A:BackupPage | S:延迟结果绑定空间与操作标识，确认后才调用入库
+ChatArchive.swift[PS8S]: F:按共享约定封装加密文件并为当前空间生成去重的恢复计划 | R:code:ios/Porta/ChatStore.swift,code:shared/transfer.json | A:scope,export,read,restore,ArchivePlan | S:用规范化服务、密钥和空间类别区分身份，默认只传选中回答，显式启用 PORTA2 才含全部候选并保留相同分支的份数。文件不含恢复码，系统文件授权随读取结束释放
+ChatPicture.swift[IU6T]: F:通过系统相册获取用户选中的图片，降采样并展示单条发送预览 | R:code:ios/Porta/ChatStore.swift,code:shared/transfer.json | A:ChatPicture,PhotoControls | S:重编码不复制原图元数据，载入完成需匹配当前图片选择令牌
+Service.swift[II8T]: F:校验聊天地址和凭据，使用钥匙串读写自定义服务并拒绝重定向 | R:code:ios/Porta/ChatStore.swift | A:endpoint,read,write,clear,NoRedirect | S:只允许 HTTPS 且不接收用户信息、查询参数和片段，官方临时授权不进入此钥匙串
+AnswerVersions.swift[DD8T]: F:验证回答快照和空间，组装重生成上下文与候选切换结果 | R:code:ios/Porta/Conversation.swift,code:ios/Porta/ChatStore.swift | A:AnswerVersions,validate,context,applying | S:按当前对话的字节与轮次预算选择原问题前的完整上下文，尾答保留消息标识，改早期回答用独立会话。临时模式不分支
+Conversation.swift[DD7T]: F:声明可编码的历史行、会话快照及版本元数据，按轮次与字节预算计算请求窗口 | R:code:ios/Porta/AnswerVersions.swift | A:Line,Conversation,Thought | S:扩展上下文按对话开启，默认十轮。正文仍是选中版本，旧记录缺候选与位置时按单一回答读取
+DraftInputs.swift[AD7T]: F:绑定输入请求和当前会话，生成文档或语音预览并校验选区 | R:code:ios/Porta/DraftMaterial.swift,code:ios/Porta/VoiceDraft.swift | A:begin,read,dictate,endSpeech,cancel,DraftPreview | S:确认时重新核对账号空间、对话与一次性票据。不改已切换的草稿
+DraftMaterial.swift[ID7T]: F:限量读取系统文件，解码文字并在安全字符边界分页 | R:code:ios/Porta/WordText.swift | A:DraftMaterial,decode,read,pages | S:文件授权在读取结束释放。文本只支持 UTF-8 和带 BOM 的 UTF-16，超过上限失败
+Reply.swift[IN9S]: F:构造聊天请求，接收普通和流式响应，解析限长思考及正文 | R:code:ios/Porta/Service.swift,code:ios/Porta/Conversation.swift | A:Reply.ask,Reply.decode | S:只发送预算内的当前正文及本轮可选图片，不传候选及思考。用量尾帧只取有效总数。拒绝重定向。JSON 和流式回复均校验结束原因，长度截断只交进度
+VoiceDraft.swift[IH8S]: F:申请听写权限并管理本地识别、音频输入、中断和超时 | R:code:ios/Porta/Info.plist,code:ios/Porta/DraftInputs.swift | A:begin,end,cancel | S:需要设备本地识别能力，禁止静默切到远端。后台、中断和取消时释放音频会话，旧结果不能提交
+WordText.swift[ID7S]: F:读取受限 DOCX 目录并校验正文压缩数据，提取段落 | R:code:ios/Porta/DraftMaterial.swift | A:extract | S:仅解压特定正文条目，验证目录、校验和与容量，禁用外部实体且不写入解包目录
+RequestLog.swift[DO8T]: F:跨线程接收单次响应的用量快照，按日汇总成功、失败、中断、取消及可能计费次数 | R:code:ios/Porta/Reply.swift,code:ios/Porta/ChatStore.swift | A:UsageProbe,begin,finish,days | S:快照随请求失效且不编码。只有有效用量才计入覆盖数，临时会话不发起记录，结束后迟到结果不能重复记账
 
 ===/<repository>/ios/===
 README.md[SV5T]: F:说明 iOS 构建环境、设备验证及待办项 | R:code:ios/Porta.xcodeproj/project.pbxproj | A:iOS 运行说明 | S:当前没有经过 Xcode 和真机验收
 
 ===/<repository>/scripts/===
-acceptance.mjs[XQ7S]: F:校验移动贡献入口、PR 正文、源码边界和清单版本 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:android/src/main/AndroidManifest.xml | A:missingSections,privateFile,boundaries,check | S:仅 PR 事件读取描述，不执行提交者文本。三个超限旧文件有独立上限
-acceptance.test.mjs[TQ5T]: F:用正反用例验证模板、敏感文件及移动分层限制 | R:code:scripts/acceptance.mjs | A:node 测试入口 | S:-
-check-mobile.mjs[TQ8M]: F:静态检查平台交互、工程引用、授权分区与数据传输约束 | R:code:shared/presentation.json,code:ios/Porta/ChatStore.swift,code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:移动离线回归入口 | S:含已知错误的反例验证，匹配源码结构不能证明编译成功或授权实际可用
+acceptance.mjs[XQ7S]: F:校验移动贡献入口、PR 正文、源码边界和清单版本 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:android/src/main/AndroidManifest.xml | A:missingSections,privateFile,boundaries,check | S:拒绝纳入个人 .porta 备份。仅 PR 事件读取描述，不执行提交者文本。两个超限旧文件有独立上限
+acceptance.test.mjs[TQ5T]: F:用正反用例验证模板、备份扩展名、敏感文件及文档和版本模块分层限制 | R:code:scripts/acceptance.mjs | A:node 测试入口 | S:-
+check-mobile.mjs[TQ8M]: F:校验跨端标识和开场契约、加密样本、重生成、上下文预算、用量、工程引用及账号隔离 | R:code:shared/presentation.json,code:ios/Porta/ChatStore.swift,code:android/src/main/java/com/hlhaya/porta/MainActivity.java | A:移动离线回归入口 | S:静态检查覆盖临时写保护、图片限制、搜索与续聊及反例。编译、授权、设备交互另行实测
 read-frames.mjs[XP5T]: F:分析窗口帧统计中的卡顿和阶段耗时 | R:- | A:命令行帧数据文件 | S:只统计首个完整块，各阶段不可相加
 read-probe.mjs[XP5T]: F:按动画分段统计独立包帧探针输出 | R:code:android/measure.ps1 | A:命令行采样文件 | S:触发时钟与屏幕实际显示时刻不同
 version.mjs[XV8T]: F:校验产品版本与构建记录，生成并按需同步Android 清单、说明及 Xcode 配置 | R:code:versions.json,code:scripts/version.test.mjs | A:order,validate,plan,--sync,--base | S:本地默认比对 HEAD，持续集成读取事件基线。iOS 营销版本去掉预发布后缀，构建记录保留完整版本
@@ -122,4 +177,11 @@ version.test.mjs[TV6T]: F:验证预发布格式、递增与历史保护，对模
 
 ===/<repository>/shared/===
 account.json[FI7T]: F:声明游客、自填及官方模式和拟议的授权与隔离策略 | R:code:docs/account.md | A:porta-account/v1 | S:授权码是离线方案，默认不导入游客历史、写 CLI 或签发永久密钥
-presentation.json[FU7T]: F:约定跨平台主题、入口、阅读操作和开场时序 | R:code:scripts/check-mobile.mjs | A:appearance,maxTurnsSent,launchMs,thoughtLimit,streamByDefault | S:发送最近十轮，思考展示上限与发送上下文相互独立
+presentation.json[FU7T]: F:统一两端主题配色、阅读操作、入口与首启和重复开场时序 | R:code:scripts/check-mobile.mjs | A:appearance,maxTurnsSent,launchMs,repeatLaunchMs,thoughtLimit | S:默认十轮，扩展至最多六十四轮仍受正文预算限制，思考展示与发送上下文独立
+transfer.json[FN7T]: F:规定移动图片限制、两种加密备份封装和候选顺序、字段与虚构互通样本 | R:code:scripts/check-mobile.mjs,code:android/src/test/ArchiveChecks.java | A:photo,archive,testOnly | S:固定恢复码和随机数只用于测试。正式文件必须每次随机生成
+
+===/<repository>/ios/Tests/===
+ReplyChecks.swift[TB7S]: F:在 macOS 离线验证上下文、用量、加密备份和聊天解码结果 | R:code:ios/Porta/Reply.swift | A:ReplyChecks.main | S:向生产解码器传合成字节，不发请求。错误类型替身只在独立编译测试时使用
+
+===/<repository>/android/src/main/res/mipmap-anydpi-v26/===
+ic_launcher.xml[FU5T]: F:组合自适应图标的背景、前景和单色资源 | R:code:android/src/main/res/drawable/ic_launcher_fg.xml | A:- | S:-

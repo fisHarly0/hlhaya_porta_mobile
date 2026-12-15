@@ -8,7 +8,7 @@ import org.json.*;
 final class ChatBook {
     static final int LIMIT = 100;
     final JSONArray chats, details;
-    private final JSONObject state;
+    final JSONObject state;
 
     ChatBook(JSONObject state) {
         this.state = state;
@@ -20,7 +20,7 @@ final class ChatBook {
         if (state.optJSONArray(key) == null) put(state,key,new JSONArray());
         return state.optJSONArray(key);
     }
-    private static void put(JSONObject obj,String key,Object value) {
+    static void put(JSONObject obj,String key,Object value) {
         try { obj.put(key,value); } catch (JSONException e) { throw new IllegalStateException(e); }
     }
     int size() { return chats.length(); }
@@ -76,9 +76,25 @@ final class ChatBook {
         details.put(new JSONObject());
         int dest=size()-1;
         draft(dest,body(i,before));
+        inheritProject(i,info(dest),before/2);
         rename(dest,"分支 · "+title(i));
         put(info(dest),"updated",System.currentTimeMillis());
         return dest;
+    }
+    void inheritProject(int i,JSONObject dest,int turns) {
+        put(dest,"project",info(i).opt("project"));
+        TurnSelection.inheritExclusions(info(i),dest,turns);
+    }
+    void clearHistory(boolean accountChange) {
+        for(String key:new String[]{"chats","details","compose","ledger",RequestLog.KEY,"activityYear"})
+            state.remove(key);
+        if(accountChange) {
+            state.remove("projects");
+            state.remove(Memories.KEY);
+            state.remove("profiles");
+            state.remove("limits");
+            state.remove("prices");
+        }
     }
     void complete(int i,String prompt,String reply) throws JSONException {
         complete(i,prompt,reply,null);
@@ -100,22 +116,58 @@ final class ChatBook {
         final String preview;
         Hit(int i,int j,String s) { index=i; line=j; preview=s; }
     }
-    private Hit hit(int i,Pattern pattern) {
+    // 只扫描可见空间。标题、草稿和同一消息的多次出现各自只占一行。
+    private void matches(List<Hit> out,int i,Pattern pattern,int limit) {
         String d=draft(i);
         if(pattern==null) {
             String end=body(i,messages(i).length()-1);
-            return new Hit(i,-1,d.isEmpty()?plain(end,0):"草稿 · "+snippet(d,0));
+            out.add(new Hit(i,-1,d.isEmpty()?plain(end,0):"草稿 · "+snippet(d,0)));
+            return;
         }
-        boolean titleMatch=pattern.matcher(title(i)).find();
-        for(int j=0;j<messages(i).length();j++) {
+        int before=out.size();
+        Matcher dm=pattern.matcher(d);
+        if(dm.find()) out.add(new Hit(i,-1,"草稿 · "+snippet(d,dm.start())));
+        for(int j=messages(i).length()-1;j>=0 && out.size()<limit;j--) {
             String s=body(i,j);
             Matcher m=pattern.matcher(s);
-            if(m.find()) return new Hit(i,j,j%2==1?plain(s,m.start()):snippet(s,m.start()));
+            if(!m.find()) continue;
+            String role=j%2==1?"回复":"提问";
+            out.add(new Hit(i,j,"第 "+(j/2+1)+" 轮"+role+" · "+plain(s,m.start())));
         }
-        Matcher dm=pattern.matcher(d);
-        if(dm.find()) return new Hit(i,-1,"草稿 · "+snippet(d,dm.start()));
-        return titleMatch ? new Hit(i,-1,snippet(body(i,0),0)) : null;
+        if(out.size()==before && pattern.matcher(title(i)).find())
+            out.add(new Hit(i,-1,snippet(body(i,0),0)));
     }
+
+    boolean archived(int i) { return info(i).optBoolean("archived"); }
+    void toggleArchive(int i) { put(info(i),"archived",!archived(i)); }
+    int archiveCount() {
+        int count=0;
+        for(int i=0;i<size();i++) if(archived(i) && !trash(i)) count++;
+        return count;
+    }
+
+    boolean extended(int index) {
+        return index>=0 && index<size() && info(index).optBoolean("extendedContext",false);
+    }
+    void extended(int index,boolean enabled) {
+        if(index<0 || index>=size() || trash(index)) throw new IllegalArgumentException();
+        put(info(index),"extendedContext",enabled?Boolean.TRUE:null);
+    }
+
+    // 历史条数与实际请求的正文预算分开。保留原先超长正文的存储量级。
+    static boolean canContinue(JSONArray history) {
+        if(history.length()<80) return true;
+        if(history.length()>=800) return false;
+        long used=0;
+        for(int n=0;n<history.length();n++) {
+            JSONObject line=history.optJSONObject(n);
+            if(line==null) return false;
+            used+=line.optString("content","").length();
+            used+=line.optString(Thought.SUMMARY,"").length()+line.optString(Thought.DETAIL,"").length();
+        }
+        return used<=39L*(8000+64000+Thought.LIMIT);
+    }
+
     private static String plain(String value,int position) {
         return snippet(value,position).replace("**","").replace("`","").replaceFirst("^#{1,6} +","");
     }
@@ -126,17 +178,29 @@ final class ChatBook {
         return (left>0?"…":"")+text.substring(left,right).replace('\n',' ').replace('\r',' ').trim();
     }
     List<Hit> list(boolean deleted,Pattern pattern) {
-        List<Hit> hits=new ArrayList<>();
-        for (int i=0;i<size();i++) {
-            if (trash(i)!=deleted) continue;
-            Hit h=hit(i,pattern);
-            if(h!=null) hits.add(h);
+        return list(deleted,false,pattern,Integer.MAX_VALUE);
+    }
+    List<Hit> list(boolean deleted,boolean archiveOnly,Pattern pattern,int limit) {
+        return list(deleted,archiveOnly,pattern,limit,null);
+    }
+    List<Hit> list(boolean deleted,boolean archiveOnly,Pattern pattern,int limit,String project) {
+        List<Integer> indices=new ArrayList<>();
+        for(int i=0;i<size();i++) {
+            if(project!=null && !project.equals(info(i).opt("project"))) continue;
+            if(trash(i)!=deleted) continue;
+            if(!deleted && (archiveOnly || pattern==null) && archived(i)!=archiveOnly) continue;
+            indices.add(i);
         }
-        hits.sort((a,b)-> {
-            int order=deleted?0:Boolean.compare(pinned(b.index),pinned(a.index));
-            if(order==0) order=Long.compare(time(b.index),time(a.index));
-            return order==0?Integer.compare(b.index,a.index):order;
+        indices.sort((a,b)->{
+            int order=deleted?0:Boolean.compare(pinned(b),pinned(a));
+            if(order==0) order=Long.compare(time(b),time(a));
+            return order==0?Integer.compare(b,a):order;
         });
+        List<Hit> hits=new ArrayList<>();
+        for(int i:indices) {
+            if(hits.size()>=limit) break;
+            matches(hits,i,pattern,limit);
+        }
         return hits;
     }
     String group(int i) {
