@@ -50,7 +50,7 @@ public final class CoreChecks {
         String next=Relay.payload("m",reload.messages(0),"next",true).toString();
         check(!next.contains("secret") && !next.contains("again") && !next.contains("otherAnswers"),"active only");
         check(reload.list(false,Pattern.compile("again")).isEmpty(),"search selected only");
-        check(!ChatFiles.markdown("t",reload.messages(0)).contains("again"),"export selected only");
+        check(!ChatTransfer.markdown("t",reload.messages(0)).contains("again"),"export selected only");
         String key=ChatArchive.code();
         ChatBook restored=ChatArchive.restore(ChatArchive.export(reload,"scope",key),"scope",key,new ChatBook(new JSONObject()));
         check(restored.body(0,25).equals("a12") && at(restored,25).answers.size()==1,"archive selected only");

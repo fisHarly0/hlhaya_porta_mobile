@@ -67,7 +67,7 @@ public final class ArchiveChecks {
         denied(()->ChatArchive.restore(bytes,ChatArchive.scope(true,"https://porta.invalid/v1","fake-secret"),key,target));
         denied(()->ChatArchive.restore(bytes,ChatArchive.scope(false,"https://porta.invalid/v1","different"),key,target));
         denied(()->ChatArchive.restore(Arrays.copyOf(bytes,18),id,key,target));
-        denied(()->ChatFiles.bytes(new ByteArrayInputStream(bytes),bytes.length-1));
+        denied(()->PhotoData.bytes(new ByteArrayInputStream(bytes),bytes.length-1));
         ChatBook plan=ChatArchive.restore(bytes,id,key,target);
         check(target.size()==0 && plan.size()==1);
         int selected=ChatArchive.append(target,plan,0);

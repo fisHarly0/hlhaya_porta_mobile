@@ -10,3 +10,7 @@
 ## 构建与系统依赖
 
 Android 使用系统 API、JDK、Android SDK、AAPT2、D8 和 apksig。iOS 使用 SwiftUI、Foundation 与系统钥匙串。构建工具、签名材料和移动操作系统不随源码仓提供。新增第三方代码或素材前应核对其来源、授权、修改说明与署名要求。
+
+## Android Compose 分支
+
+AndroidX Compose（BOM 2026.05.00）、Activity 1.12.4、Core 1.17.0、Lifecycle 2.9.4、Kotlin 运行库和 Haze 1.5.3 由 Gradle 解析。保留各项目的 Apache License 2.0 和适用的版权及 NOTICE。Haze 的来源是 [Chris Banes / Haze](https://github.com/chrisbanes/haze)。Junit 4.13.2 仅用于测试，按 EPL-1.0 分发。公开分发前按实际打包清单核对传递依赖与许可证副本。

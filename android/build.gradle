@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application' version '9.3.1'
+    id 'org.jetbrains.kotlin.plugin.compose' version '2.4.10'
+}
+layout.buildDirectory.set(file('F:/dev/build/hlhaya_porta_mobile/gradle'))
+android {
+    namespace = 'com.hlhaya.porta'
+    compileSdk = 36
+    defaultConfig {
+        applicationId = 'com.hlhaya.porta'
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 13
+        versionName = '0.15.0-dev.2'
+        testInstrumentationRunner = 'androidx.test.runner.AndroidJUnitRunner'
+    }
+    signingConfigs {
+        debug {
+            storeFile = file('E:/dev/cache/android-user/debug.keystore')
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+    flavorDimensions += 'distribution'
+    productFlavors {
+        standard { dimension = 'distribution' }
+        selftest { dimension = 'distribution'; applicationIdSuffix = '.selftest' }
+    }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    buildFeatures { compose = true }
+    sourceSets {
+        main {
+            java.exclude(*file('legacy-views.txt').readLines().collect { '**/'+it+'.java' })
+        }
+        selftest { java.srcDir 'F:/dev/build/hlhaya_porta_mobile/checks' }
+        test { java.setSrcDirs([]) }
+    }
+}
+androidComponents.beforeVariants(androidComponents.selector().all()) { v -> v.enableAndroidTest = v.name == 'selftestDebug' }
+dependencies {
+    def bom = platform('androidx.compose:compose-bom:2026.05.00')
+    implementation bom
+    androidTestImplementation bom
+    ['ui:ui','ui:ui-graphics','foundation:foundation','material3:material3','material:material-icons-extended'].each { implementation "androidx.compose.$it" }
+    implementation 'androidx.activity:activity-compose:1.12.4'
+    implementation 'androidx.core:core-ktx:1.17.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.4'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.4'
+    implementation 'dev.chrisbanes.haze:haze:1.5.3'
+    androidTestImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    selftestImplementation 'androidx.compose.ui:ui-test-manifest'
+}

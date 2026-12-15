@@ -32,3 +32,15 @@ test('keep fixtures out of production and UI out of services',()=>{
   assert.deepEqual(boundaries(service,'c.setInstanceFollowRedirects(false);'),[]);
   assert.deepEqual(boundaries('android/src/test/SmokeTest.java','new SmokeTest();'),[]);
 });
+test('Java 核心、Kotlin 夹具与界面边界',()=>{
+  const java = 'android/src/main/java/com/hlhaya/porta/';
+  for (const name of ['PortaController','DraftInputs','OfficialAccess','NewCore']) {
+    for (const imp of ['android.app.Activity','android.widget.*','android.view.View','androidx.compose.ui.Modifier']) {
+      assert.equal(boundaries(java+name+'.java',`import ${imp};`).length,1);
+    }
+    assert.deepEqual(boundaries(java+name+'.java','import android.content.Intent;'),[]);
+  }
+  const ui='android/src/main/kotlin/com/hlhaya/porta/ui/ChatScreen.kt';
+  assert.equal(boundaries(ui,'PlazaChecks.run()').length,1);
+  assert.deepEqual(boundaries(ui,'import androidx.compose.ui.Modifier'),[]);
+});

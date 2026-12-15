@@ -30,7 +30,7 @@ final class Spaces {
         String scope=grant.scope(id);
         JSONObject space=accounts.optJSONObject(scope);
         if(space==null) {
-            space=new JSONObject().put("theme",active.optInt("theme")).put("stream",active.optBoolean("stream",true));
+            space=new JSONObject().put("theme",active.optInt("theme",1)).put("stream",active.optBoolean("stream",true));
             accounts.put(scope,space);
         }
         space.put("model",model).put("models",models);
@@ -49,7 +49,7 @@ final class Spaces {
         if(profiles==null) local.put("official",profiles=new JSONObject());
         JSONObject space=profiles.optJSONObject(scope);
         if(space==null) {
-            space=new JSONObject().put("theme",active.optInt("theme")).put("stream",active.optBoolean("stream",true));
+            space=new JSONObject().put("theme",active.optInt("theme",1)).put("stream",active.optBoolean("stream",true));
             profiles.put(scope,space);
         }
         String selected=space.optString("model");

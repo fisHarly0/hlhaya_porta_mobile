@@ -1,5 +1,7 @@
 # Porta Android 0.15.0-dev.2 · 本地测试版
 
+> 当前 Compose 分支只提供占位首页。请看[交接说明](../docs/compose-handoff.md)。下文的页面行为与旧测试命令对应 Java 存档 24501fe。
+
 当前工程预览包为 `Porta-0.15.0-dev.2-debug.apk`，构建 13。官方授权与人民币余额已接入核心，生产实测和界面接线待完成，项目、记忆和统计等新增控制待前端接入，见[移动核心交接](../docs/mobile-core-0150.md)。支持 Android 8.0 及以上。包名 `com.hlhaya.porta`。使用相同本地调试证书的旧版可直接覆盖安装，先卸载会清空数据。旧版的对话首次读取时会保留，早期版本未记录日期的对话归入「更早」。请先用非敏感材料测试。
 
 ## 0.4.0 个人记录
@@ -75,6 +77,10 @@
 - 这一版不在手机内实时同步电脑会话、文件和任务，也没有远程终端。手机独立对话与电脑数据各自保存。
 
 ## 本机复现
+
+运行 `pwsh -NoProfile -File android/build.ps1`，同时生成标准调试包、自测包与测试入口。包名和签名检查见[工程决策](../docs/adr-compose.md)。
+
+## Java 存档复现（仅 24501fe）
 
 从项目根目录使用 PowerShell 7，运行 `pwsh -NoProfile -File android/build.ps1`。生成位置默认是 `F:\dev\build\hlhaya_porta_mobile\android\debug-<批次>`。脚本使用现有 JDK 21、Android API 34、AAPT2、D8 和 apksig 8.7.2，本机的 SDK、缓存和调试证书位置可以通过脚本参数覆盖。不下载 Gradle 依赖，不修改桌面包版本。图标来自项目的 `artwork/porta-06-p01.png`。
 

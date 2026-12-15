@@ -40,7 +40,7 @@ final class DraftMaterial {
         return new DraftMaterial(text.trim());
     }
     static DraftMaterial read(InputStream stream) throws Exception {
-        byte[] bytes=ChatFiles.bytes(stream,FILE_LIMIT);
+        byte[] bytes=PhotoData.bytes(stream,FILE_LIMIT);
         boolean zip=bytes.length>=4 && bytes[0]=='P' && bytes[1]=='K' && bytes[2]==3 && bytes[3]==4;
         String content=zip?docx(bytes):decode(bytes);
         return new DraftMaterial(content.replace("\r\n","\n").replace('\r','\n'));

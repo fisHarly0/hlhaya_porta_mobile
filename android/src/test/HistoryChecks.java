@@ -43,7 +43,7 @@ final class HistoryChecks {
         for(int i=0;i<80;i++) huge.put(line);
         verify(!ChatBook.canContinue(huge),"storage budget");
     }
-    private static JSONObject sample() throws Exception {
+    static JSONObject sample() throws Exception {
         JSONObject root=new JSONObject().put("intro",false).put("active",0).put("model","fixture")
             .put("base","https://porta.invalid/v1").put("key","fixture-only");
         ChatBook book=new ChatBook(root);
@@ -51,27 +51,10 @@ final class HistoryChecks {
         book.messages(0).getJSONObject(77).put(Thought.SUMMARY,"private-note");
         return root;
     }
-    static void run(SmokeTest test,Vault vault) throws Exception {
-        vault.save(sample());
-        MainActivity app=test.launch();
-        test.visible(app,"消息内容");
-        test.ui(()->{
-            test.edit(app,"消息内容","Q41");
-            test.click(app,"发送");
-        });
-        test.visible(app,"received");
-        test.visible(app,"发送");
-        JSONArray sent=new JSONObject(SmokeTest.body).getJSONArray("messages");
-        verify(SmokeTest.posts==1 && sent.length()==21 && !sent.toString().contains("private-note")
-            && sent.getJSONObject(0).getString("content").equals("Q31"),"payload");
-        verify(new ChatBook(vault.load()).messages(0).length()==82,"saved");
-        test.ui(()->{
-            test.click(app,"历史对话");
-            test.edit(app,"搜索对话","记录");
-            test.click(app,"更多匹配消息");
-            test.click(app,"Q1");
-        });
-        test.visible(app,"记录40");
-        test.ui(app::finish);
+    static void run() throws Exception {
+        ChatBook loaded=new ChatBook(new JSONObject());
+        loaded.complete(0,"old","reply");
+        loaded.complete(0,"second","answer");
+        context(loaded,loaded.messages(0));
     }
 }

@@ -34,13 +34,17 @@ const ceilings = new Map([
 ]);
 const limit = path => ceilings.get(path) ?? 500;
 
+const legacyViews = new Set(read('android/legacy-views.txt').trim().split(/\r?\n/).map(n => n+'.java'));
 export function boundaries(file, source) {
   const errors = [];
-  if (file.startsWith('android/src/main/') && /\b(?:SmokeTest|CoreChecks|ArchiveChecks|HistoryChecks|FrameProbe|ReaderChecks|ScrollChecks|ThoughtChecks)\b|porta\.invalid/.test(source)) {
+  if (file.startsWith('android/src/main/') && /\b(?:SmokeTest|CoreChecks|ArchiveChecks|HistoryChecks|WorkspaceChecks|ProtocolChecks|PlazaChecks|FrameProbe|ReaderChecks|ScrollChecks|ThoughtChecks)\b|porta\.invalid/.test(source)) {
     errors.push('生产代码不得引用测试夹具');
   }
-  if (/\/(?:Relay|Spaces|Vault|ChatBook|ChatArchive|AnswerActions|AnswerVersions|DraftMaterial)\.java$/.test(file)
-      && /\bimport\s+android\.(?:view|widget|app)\./.test(source)) errors.push('服务与存储层不能引用界面');
+  const core = file.startsWith('android/src/main/java/') && file.endsWith('.java') &&
+    !legacyViews.has(file.split('/').pop());
+  if (core && /\bimport\s+(?:static\s+)?(?:android\.(?:view|widget|app)|androidx\.compose)\s*\./.test(source)) {
+    errors.push('服务与存储层不能引用界面');
+  }
   if (file.endsWith('.swift') && /\bNSAllowsArbitraryLoads\b/.test(source)) errors.push('禁止放宽传输限制');
   if (file.startsWith('android/src/main/') || file.startsWith('ios/Porta/')) {
     if (/setInstanceFollowRedirects\s*\(\s*true\s*\)/.test(source)) errors.push('禁止携带授权跟随跳转');
@@ -77,7 +81,7 @@ export function check(files, readText) {
       const headings = readText(file).split(/\r?\n/).filter(s => s.startsWith('## '));
       if (headings.join('|') !== required.map(s => '## ' + s).join('|')) errors.push('PR 模板标题不匹配');
     }
-    if (!/\.(?:[mc]?js|tsx?|java|swift)$/.test(file)) continue;
+    if (!/\.(?:[mc]?js|tsx?|java|kt|swift)$/.test(file)) continue;
     const source = readText(file);
     const lines = source.trimEnd().split(/\r?\n/).length;
     if (lines > 500) warnings.push(file + ' (' + lines + ')');

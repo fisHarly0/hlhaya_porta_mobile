@@ -350,7 +350,7 @@ final class Relay {
                 reason.check();
                 if(piece.isEmpty()) continue;
                 long now=System.nanoTime();
-                if(progress!=null && text.length()>0 && (last==0 || now-last>=ReplyFlow.interval(text.length()))) {
+                if(progress!=null && text.length()>0 && (last==0 || now-last>=ChatTransfer.interval(text.length()))) {
                     emitted=text.length();
                     progress.accept(text.toString());
                     last=now;

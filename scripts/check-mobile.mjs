@@ -7,6 +7,7 @@ const file = p => fileURLToPath(new URL('../' + p, import.meta.url))
 const read = p => readFileSync(file(p), 'utf8')
 const spec = JSON.parse(read('shared/presentation.json'))
 const root = 'android/src/main/java/com/hlhaya/porta/'
+const ui = 'android/src/main/kotlin/com/hlhaya/porta/ui/'
 const home = read(root + 'ChatPage.java')
 const android = home + read(root + 'MainActivity.java') + read(root + 'Ui.java')
 const swift = read('ios/Porta/PortaApp.swift')
@@ -63,6 +64,24 @@ function verifyFaces(source) {
 assert.equal(paths.length,3)
 verifyFaces(androidMark)
 verifyFaces(iosMark)
+// Java 存档契约保留。新页面到位时同时核对实际 Kotlin 实现。
+const shell = read(ui+'PortaApp.kt')
+assert.doesNotMatch(shell, /中转站|API Key|服务地址|连接电脑/)
+assert.match(read(ui+'MainActivity.kt'), /setContent\s*\{\s*PortaApp\(controller\)/)
+for (const tag of ['opening_overlay','home_mark','composer_input','composer_send','drawer_root',
+  'settings_screen','personal_screen','plaza_sheet']) assert.ok(shell.includes('porta_'+tag), tag)
+if (existsSync(file(ui+'ChatScreen.kt'))) checkHome(read(ui+'ChatScreen.kt'))
+if (existsSync(file(ui+'PortaMarkCanvas.kt'))) verifyFaces(read(ui+'PortaMarkCanvas.kt').replace(/(\d)[fF]\b/g,'$1'))
+assert.deepEqual([spec.launchMs,spec.repeatLaunchMs],[2750,980])
+if (existsSync(file(ui+'OpeningOverlay.kt'))) {
+  const overlay = read(ui+'OpeningOverlay.kt')
+  for (const ms of [spec.launchMs,spec.repeatLaunchMs]) assert.ok(overlay.includes(String(ms)), '开场时序')
+}
+const controller=read(root+'PortaController.java')
+assert.match(controller,/if\(normal==null\)\{\s*ChatBook.put\(spaces.active,"active",index\);\s*vault.enqueue\(spaces.local/)
+assert.match(controller,/if\(normal==null\) spaces.record\(data\)/)
+assert.match(read('LICENSE'),/MIT License/)
+
 assert.throws(() => verifyFaces(androidMark.replace('128,42','130,42')),/geometry mismatch/)
 assert.ok(read(root+'Opening.java').includes('DURATION = '+spec.launchMs))
 assert.ok(read(root+'Opening.java').includes('REPEAT_DURATION = '+spec.repeatLaunchMs))
@@ -315,7 +334,7 @@ for(const code of [javaArchive,swiftArchive]) {
 }
 for(const code of [relay,store]) assert.ok(code.includes('"image_url"'))
 for(const code of [android,store]) assert.ok(code.includes(transfer.photo.historyMarker))
-for(const path of [root+'PhotoAttachment.java','ios/Porta/ChatPicture.swift']) {
+for(const path of [root+'PhotoData.java',root+'PhotoAttachment.java','ios/Porta/ChatPicture.swift']) {
   const code = read(path).replaceAll('_','')
   for(const limit of ['maxPixels','maxEdge','maxEncodedBytes']) assert.ok(code.includes(String(transfer.photo[limit])))
 }

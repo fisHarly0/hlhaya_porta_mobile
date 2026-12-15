@@ -272,7 +272,7 @@ public final class SmokeTest extends Instrumentation {
             Vault vault = new Vault(getTargetContext());
             vault.clear();
             if(reading==10) {
-                step="turn 41 and history"; HistoryChecks.run(this,vault);
+                step="turn 41 and history"; HistoryViewChecks.run(this,vault);
                 result.putString("result","PASS history");
                 finish(Activity.RESULT_OK,result); return;
             }

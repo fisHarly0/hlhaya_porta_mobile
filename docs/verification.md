@@ -485,3 +485,7 @@ TotalTime 中位数 1347 → 1254.5 ms，含进程启动和首帧，不能代替
 - [cccodroid](https://github.com/greyoak111/cccodroid) 本地版本 `de93e43`，Apache-2.0。参考主题切换、系统栏一致性和长回答阅读方式，没有复用代码或字体。
 - [ChatGPT 移动搜索](https://help.openai.com/en/articles/10056348-finding-your-chats-projects-and-files-in-chatgpt) 参考侧栏搜索标题和正文。
 - [Claude 移动端操作](https://support.claude.com/en/articles/10065434-use-dictation-on-claude-mobile) 参考侧栏设置和草稿确认发送的操作顺序。没有接入听写或语音服务。
+
+## 2026-12-16 · Compose 工程入口
+
+从 `24501fe` 切出 `feat/android-compose-ui`。模拟器 emulator-5586 运行 `pwsh -NoProfile -File android/build.ps1 -Offline -Connected`，105 个 Gradle 任务成功，两个包均通过 v2/v3，调试签名指纹匹配指定密钥库。标准包 7 个 DEX 未发现脚本列出的测试标记。首页标志、凭据切换和临时草稿隔离、六组 Java 核心检查共 8 项通过，26.657 秒。随后对自测包 `am start -S -W` 返回 COLD、ok、2355 毫秒，进程保持运行。旧页面的 HistoryViewChecks 只在存档场景保留。未测八页视觉、真实授权扣费、正式签名、真机及 iOS 编译。详见 [交接](compose-handoff.md)。
