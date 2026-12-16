@@ -38,6 +38,7 @@ import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 
@@ -87,7 +88,7 @@ fun CodeViewerOverlay(
                 .navigationBarsPadding(),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -116,12 +117,12 @@ fun CodeViewerOverlay(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(20.dp))
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space1)
+                    .clip(PortaSpacing.shapeL)
                     .background(colors.panelHi)
                     .verticalScroll(rememberScrollState())
                     .then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
-                    .padding(14.dp),
+                    .padding(PortaSpacing.space4),
             ) {
                 SelectionContainer {
                     val gutterDigits = styledLines.size.toString().length.coerceAtLeast(2)

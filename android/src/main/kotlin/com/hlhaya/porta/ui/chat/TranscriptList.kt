@@ -49,6 +49,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.VersionMeta
 import com.hlhaya.porta.ui.theme.copyPlainText
@@ -182,7 +183,7 @@ private fun UserTurnBubble(
 ) {
     val colors = LocalPortaColors.current
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4),
         horizontalAlignment = Alignment.End,
     ) {
         if (turnMark == "PIN" || turnMark == "EXCLUDE") {
@@ -231,7 +232,7 @@ private fun AssistantTurnBlock(
     val view = LocalView.current
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4),
     ) {
         // Minimal editorial author header
         Row(
@@ -347,7 +348,7 @@ private fun LiveAssistantBlock(
         ).value
     } else 1f
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp)) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp),

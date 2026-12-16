@@ -32,6 +32,7 @@ import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 
@@ -75,7 +76,7 @@ fun FullScreenComposerSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -115,11 +116,11 @@ fun FullScreenComposerSheet(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space2)
+                    .clip(PortaSpacing.shapeL)
                     .background(colors.panel)
                     .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
+                    .padding(PortaSpacing.space4),
             ) {
                 if (draft.isEmpty()) {
                     Text(
@@ -144,7 +145,7 @@ fun FullScreenComposerSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {

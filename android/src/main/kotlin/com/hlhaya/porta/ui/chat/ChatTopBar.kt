@@ -46,6 +46,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.portaGlassSurface
 import dev.chrisbanes.haze.HazeState
@@ -92,7 +93,7 @@ fun ChatFloatingTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space2),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(

@@ -47,6 +47,7 @@ import com.hlhaya.porta.ui.update.UpdateCoordinator
 import com.hlhaya.porta.ui.update.UpdateDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaTheme
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.parseSnapshot
@@ -338,7 +339,7 @@ fun PortaApp(controller: PortaController) {
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .statusBarsPadding()
-                        .padding(top = 62.dp, start = 20.dp, end = 20.dp),
+                        .padding(top = 62.dp, start = PortaSpacing.space4, end = PortaSpacing.space4),
                 ) {
                     val isErr = snapshot.event.contains("失败") || snapshot.event.contains("未完成") || snapshot.event.contains("无法")
                     Row(

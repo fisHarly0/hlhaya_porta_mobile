@@ -43,6 +43,7 @@ import com.hlhaya.porta.ui.chat.ThinkingEffortDialog
 import com.hlhaya.porta.ui.chat.TranscriptList
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import dev.chrisbanes.haze.HazeState
@@ -374,7 +375,7 @@ private fun EmptyHomeStage(
                 .fillMaxWidth()
                 .heightIn(min = maxHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 28.dp)
+                .padding(horizontal = PortaSpacing.space4)
                 .padding(top = 72.dp, bottom = 148.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,

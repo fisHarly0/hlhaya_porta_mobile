@@ -48,6 +48,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.parseHistoryHits
 
@@ -139,7 +140,7 @@ fun WorkspaceDrawer(
                     .background(colors.bg)
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
             ) {
                 // Brand header
                 Row(
@@ -300,7 +301,7 @@ fun WorkspaceDrawer(
                                             PortaHaptics.tick(view)
                                             onOpenProject(proj.id)
                                         }
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                                         Icon(

@@ -35,6 +35,7 @@ import com.hlhaya.porta.ui.theme.BranchNode
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 
@@ -118,7 +119,7 @@ fun BranchGraphSheet(
                 .navigationBarsPadding(),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
@@ -164,7 +165,7 @@ fun BranchGraphSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space2),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     family.forEachIndexed { idx, branch ->
@@ -211,8 +212,8 @@ fun BranchGraphSheet(
                     .weight(1f)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .padding(bottom = 28.dp),
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space2)
+                    .padding(bottom = PortaSpacing.space8),
             ) {
                 if (parentBranch != null) {
                     AncestorBranchRow(

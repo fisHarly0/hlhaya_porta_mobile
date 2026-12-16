@@ -28,6 +28,7 @@ import com.hlhaya.porta.ui.theme.ContrastLevel
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.MotionSpeed
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.glassHardwareSupported
 
@@ -40,7 +41,7 @@ internal fun SettingsSubHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StudioIconButton(
@@ -110,8 +111,8 @@ internal fun AppearanceSubPage(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = PortaSpacing.space4)
+                .padding(bottom = PortaSpacing.space8),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
@@ -187,8 +188,8 @@ internal fun ServiceSubPage(
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(bottom = 28.dp),
+                .padding(horizontal = PortaSpacing.space4)
+                .padding(bottom = PortaSpacing.space8),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {

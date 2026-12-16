@@ -41,6 +41,7 @@ import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 import com.hlhaya.porta.ui.theme.portaGlassSurface
@@ -92,7 +93,7 @@ fun FloatingComposer(
             .background(bottomScrim)
             .navigationBarsPadding()
             .imePadding()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
     ) {
         Column(
             modifier = Modifier

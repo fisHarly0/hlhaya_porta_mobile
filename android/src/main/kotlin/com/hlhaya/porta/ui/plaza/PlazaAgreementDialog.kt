@@ -30,6 +30,7 @@ import com.hlhaya.porta.ui.theme.AvailableGroupItem
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LoginAgreementState
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import java.util.Locale
 
@@ -54,11 +55,11 @@ internal fun LoginAgreementDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 28.dp)
+                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space6)
                 .fillMaxHeight(0.84f)
-                .clip(RoundedCornerShape(24.dp))
+                .clip(PortaSpacing.shapeL)
                 .background(colors.panel)
-                .padding(20.dp),
+                .padding(PortaSpacing.space4),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),

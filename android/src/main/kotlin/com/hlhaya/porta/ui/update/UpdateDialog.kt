@@ -30,6 +30,7 @@ import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 import java.util.Locale
@@ -66,12 +67,12 @@ fun UpdateDialog(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = PortaSpacing.space4)
                 .widthIn(max = 440.dp)
-                .clip(RoundedCornerShape(26.dp))
+                .clip(PortaSpacing.shapeL)
                 .background(colors.panel)
-                .border(1.dp, colors.border, RoundedCornerShape(26.dp))
-                .padding(22.dp),
+                .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+                .padding(PortaSpacing.space6),
         ) {
             // Header: Porta geometric prism + title + source badge
             Row(
