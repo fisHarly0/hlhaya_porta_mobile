@@ -131,7 +131,7 @@ internal fun AboutSubPage(
                 LinkedGroup {
                     GroupNavRow(
                         title = "GitHub 开源项目",
-                        summary = "github.com/fisHarly0 · MIT 开源主页",
+                        summary = "github.com/fisHarly0 · MIT 开源",
                         icon = Icons.Rounded.Code,
                         badge = "GITHUB",
                         badgeTint = colors.subText,

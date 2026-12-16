@@ -401,6 +401,7 @@ private fun EmptyHomeStage(
                 val greetingAnnotated = remember(text) {
                     buildAnnotatedString {
                         append(text)
+                        append("\u2060")
                         appendInlineContent("porta_cursor", "_")
                     }
                 }
@@ -408,12 +409,12 @@ private fun EmptyHomeStage(
                     mapOf(
                         "porta_cursor" to InlineTextContent(
                             Placeholder(
-                                width = PortaType.title.fontSize * 0.72f,
-                                height = PortaType.title.lineHeight,
-                                placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                                width = PortaType.title.fontSize * 0.56f,
+                                height = PortaType.title.fontSize,
+                                placeholderVerticalAlign = PlaceholderVerticalAlign.TextBottom,
                             )
                         ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                                 CursorMark(color = colors.accent)
                             }
                         }

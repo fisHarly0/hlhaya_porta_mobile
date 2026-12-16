@@ -357,7 +357,7 @@ private fun SiteTrendCanvas(
     val latestSelectedIdx by rememberUpdatedState(selectedIndex)
 
     fun formatAxis(v: Double): String = when (metric) {
-        0 -> if (v >= 1.0) String.format(Locale.US, "¥%.1f", v) else String.format(Locale.US, "¥%.2f", v)
+        0 -> if (maxVal >= 1.0) String.format(Locale.US, "¥%.1f", v) else String.format(Locale.US, "¥%.2f", v)
         1 -> formatTokensCompact(v.toLong())
         else -> "${v.toInt()}"
     }

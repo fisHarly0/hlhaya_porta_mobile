@@ -15,6 +15,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -171,15 +172,12 @@ fun AccountWalletCard(
 
         // Row 2: Sole visual focal point — Editorial Tabular Wallet Balance Hero
         if (signed) {
+            val stackedMeta = LocalDensity.current.fontScale >= 1.15f
             Spacer(Modifier.height(PortaSpacing.space4))
             Box(Modifier.fillMaxWidth().height(PortaSpacing.hairline).background(colors.hairline))
             Spacer(Modifier.height(PortaSpacing.space4))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                Column(modifier = Modifier.weight(1f, fill = false)) {
+            if (stackedMeta) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Text(parsed.label, color = colors.subText, style = PortaType.caption)
                     Spacer(Modifier.height(PortaSpacing.space1))
                     Row(horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
@@ -188,6 +186,7 @@ fun AccountWalletCard(
                             color = if (parsed.available) colors.text else colors.subText,
                             style = PortaType.display,
                             maxLines = 1,
+                            softWrap = false,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.alignByBaseline(),
                         )
@@ -196,31 +195,97 @@ fun AccountWalletCard(
                                 text = parsed.unit,
                                 color = colors.copperText,
                                 style = PortaType.micro,
+                                maxLines = 1,
+                                softWrap = false,
                                 modifier = Modifier.alignByBaseline(),
                             )
                         }
                     }
-                }
-                if (channelLabel.isNotBlank() || modelCountText.isNotBlank()) {
-                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = PortaSpacing.space3)) {
-                        if (channelLabel.isNotBlank()) {
-                            Text(
-                                text = channelLabel,
-                                color = colors.text,
-                                style = PortaType.caption,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
+                    if (channelLabel.isNotBlank() || modelCountText.isNotBlank()) {
+                        Spacer(Modifier.height(PortaSpacing.space2))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (channelLabel.isNotBlank()) {
+                                Text(
+                                    text = channelLabel,
+                                    color = colors.text,
+                                    style = PortaType.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f).padding(end = PortaSpacing.space2),
+                                )
+                            }
+                            if (modelCountText.isNotBlank()) {
+                                Text(
+                                    text = modelCountText,
+                                    color = colors.subText,
+                                    style = PortaType.caption.tnum(),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
-                        if (modelCountText.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column {
+                        Text(parsed.label, color = colors.subText, style = PortaType.caption)
+                        Spacer(Modifier.height(PortaSpacing.space1))
+                        Row(horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
                             Text(
-                                text = modelCountText,
-                                color = colors.subText,
-                                style = PortaType.caption.tnum(),
+                                text = parsed.amount,
+                                color = if (parsed.available) colors.text else colors.subText,
+                                style = PortaType.display,
                                 maxLines = 1,
+                                softWrap = false,
+                                modifier = Modifier.alignByBaseline(),
                             )
+                            if (parsed.unit.isNotBlank()) {
+                                Text(
+                                    text = parsed.unit,
+                                    color = colors.copperText,
+                                    style = PortaType.micro,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.alignByBaseline(),
+                                )
+                            }
+                        }
+                    }
+                    if (channelLabel.isNotBlank() || modelCountText.isNotBlank()) {
+                        Column(
+                            horizontalAlignment = Alignment.End,
+                            modifier = Modifier.weight(1f).padding(start = PortaSpacing.space3),
+                        ) {
+                            if (channelLabel.isNotBlank()) {
+                                Text(
+                                    text = channelLabel,
+                                    color = colors.text,
+                                    style = PortaType.caption,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            if (modelCountText.isNotBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = modelCountText,
+                                    color = colors.subText,
+                                    style = PortaType.caption.tnum(),
+                                    maxLines = 1,
+                                    softWrap = false,
+                                )
+                            }
                         }
                     }
                 }
