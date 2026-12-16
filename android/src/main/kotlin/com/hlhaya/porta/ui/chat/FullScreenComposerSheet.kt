@@ -23,7 +23,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
@@ -33,6 +32,8 @@ import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 
 /**
  * QQ-style full-screen long-form writing studio with live tabular metrics and IME-docked action bar.
@@ -88,16 +89,15 @@ fun FullScreenComposerSheet(
                 ) {
                     Icon(Icons.Rounded.CloseFullscreen, "收起全屏输入", tint = colors.icon, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("收起", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("收起", color = colors.text, style = PortaType.label)
                 }
 
                 val lines = (draft.count { it == '\n' } + 1).coerceAtLeast(1)
                 Text(
                     text = "$lines 行 · ${draft.length} 字",
                     color = colors.subText,
-                    fontSize = 13.sp,
+                    style = PortaType.caption.tnum(),
                     fontWeight = FontWeight.Medium,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
 
                 StudioIconButton(
@@ -125,15 +125,14 @@ fun FullScreenComposerSheet(
                     Text(
                         "在这里沉浸编辑长文、提示词或代码片段…",
                         color = colors.subText,
-                        fontSize = 17.sp,
-                        lineHeight = 25.sp,
+                        style = PortaType.body,
                     )
                 }
                 BasicTextField(
                     value = draft,
                     onValueChange = onDraftChange,
                     cursorBrush = SolidColor(colors.accent),
-                    textStyle = TextStyle(color = colors.text, fontSize = 17.sp, lineHeight = 25.sp),
+                    textStyle = PortaType.body.copy(color = colors.text),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 260.dp)
@@ -173,9 +172,9 @@ fun FullScreenComposerSheet(
 
     if (confirmClear) {
         StudioDialog(onDismiss = { confirmClear = false }) {
-            Text("清空当前草稿？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("清空当前草稿？", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
-            Text("清空后将无法恢复当前未发送的文本内容。", color = colors.subText, fontSize = 14.sp)
+            Text("清空后将无法恢复当前未发送的文本内容。", color = colors.subText, style = PortaType.caption)
             Spacer(Modifier.height(18.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = { confirmClear = false })
@@ -216,6 +215,6 @@ private fun StudioMiniToolPill(
     ) {
         Icon(icon, label, tint = colors.icon, modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = colors.text, style = PortaType.label)
     }
 }

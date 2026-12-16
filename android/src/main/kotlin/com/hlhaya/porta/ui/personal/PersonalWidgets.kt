@@ -14,17 +14,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.ActivityDay
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaColors
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 import java.util.Locale
 
 @Composable
@@ -36,18 +36,16 @@ fun KpiCard(label: String, value: String, sub: String, modifier: Modifier) {
             .background(colors.panel)
             .padding(horizontal = 12.dp, vertical = 13.dp),
     ) {
-        Text(label, color = colors.subText, fontSize = 12.sp)
+        Text(label, color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(5.dp))
         Text(
             text = value,
             color = colors.text,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
+            style = PortaType.title.tnum(),
             maxLines = 1,
-            style = TextStyle(fontFeatureSettings = "tnum"),
         )
         Spacer(Modifier.height(3.dp))
-        Text(sub, color = colors.subText, fontSize = 11.sp, maxLines = 1, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text(sub, color = colors.subText, style = PortaType.caption.tnum(), maxLines = 1)
     }
 }
 
@@ -91,7 +89,7 @@ fun HeatmapStrip(
                                     .clickable { onSelect(day.date) },
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text(day.date.takeLast(2), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                            Text(day.date.takeLast(2), color = colors.subText, style = PortaType.micro.tnum())
                         }
                     }
                 }
@@ -131,13 +129,13 @@ fun HeatmapStrip(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("少", color = colors.subText, fontSize = 11.sp)
+            Text("少", color = colors.subText, style = PortaType.micro, fontWeight = FontWeight.Normal)
             Spacer(Modifier.width(5.dp))
             listOf(colors.panelHi, colors.accent.copy(0.28f), colors.accent.copy(0.52f), colors.accent.copy(0.78f), colors.accent).forEach { c ->
                 Box(Modifier.padding(horizontal = 1.5.dp).size(10.dp).clip(RoundedCornerShape(2.5.dp)).background(c))
             }
             Spacer(Modifier.width(5.dp))
-            Text("多", color = colors.subText, fontSize = 11.sp)
+            Text("多", color = colors.subText, style = PortaType.micro, fontWeight = FontWeight.Normal)
         }
     }
 }
@@ -154,9 +152,9 @@ fun BudgetEditorDialog(
     var monthly by remember { mutableStateOf(if (initialMonthly > 0) String.format(Locale.US, "%.2f", initialMonthly) else "") }
 
     StudioDialog(onDismiss = onDismiss) {
-        Text("本机美元预算上限", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("本机美元预算上限", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text("留空或填 0 关闭对应周期。开启后，临时对话或未配置单价的模型会在发送前提示拦截。", color = colors.subText, fontSize = 13.sp, lineHeight = 17.sp)
+        Text("留空或填 0 关闭对应周期。开启后，临时对话或未配置单价的模型会在发送前提示拦截。", color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(12.dp))
         StudioTextField(
             value = daily,

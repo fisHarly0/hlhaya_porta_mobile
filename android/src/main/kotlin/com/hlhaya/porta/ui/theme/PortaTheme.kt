@@ -245,6 +245,6 @@ fun PortaTheme(
         LocalPortaMotion provides motion,
         LocalPortaGlass provides (prefs.glass && glassHardwareSupported),
     ) {
-        MaterialTheme(colorScheme = m3Scheme, content = content)
+        MaterialTheme(colorScheme = m3Scheme, typography = PortaType.toMaterialTypography(), content = content)
     }
 }

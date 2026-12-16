@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
@@ -42,6 +41,8 @@ import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 import com.hlhaya.porta.ui.theme.portaGlassSurface
 import dev.chrisbanes.haze.HazeState
 
@@ -122,7 +123,7 @@ fun FloatingComposer(
                         ) {
                             Icon(Icons.Rounded.Image, null, tint = colors.accent, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("已选图片", color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            Text("已选图片", color = colors.accent, style = PortaType.micro)
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.Rounded.Close, "移除图片", tint = colors.accent, modifier = Modifier.size(13.dp))
                         }
@@ -157,7 +158,7 @@ fun FloatingComposer(
                         .padding(top = 4.dp, bottom = 6.dp, end = 4.dp),
                 ) {
                     if (draft.isEmpty()) {
-                        Text(hint, color = colors.subText, fontSize = 15.sp, lineHeight = 22.sp)
+                        Text(hint, color = colors.subText, style = PortaType.body)
                     }
                     BasicTextField(
                         value = draft,
@@ -166,7 +167,7 @@ fun FloatingComposer(
                         minLines = 1,
                         maxLines = 5,
                         cursorBrush = SolidColor(colors.accent),
-                        textStyle = TextStyle(color = colors.text, fontSize = 15.sp, lineHeight = 22.sp),
+                        textStyle = PortaType.body.copy(color = colors.text),
                         onTextLayout = { layout -> lineCount = layout.lineCount.coerceAtLeast(1) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -278,7 +279,7 @@ fun FloatingComposer(
                         Text(
                             text = thinkLabel,
                             color = thinkFg,
-                            fontSize = 12.sp,
+                            style = PortaType.caption,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                         )
@@ -306,9 +307,8 @@ fun FloatingComposer(
                             Text(
                                 text = "$logicalLines 行 · ${draft.length} 字 · 全屏",
                                 color = colors.subText,
-                                fontSize = 12.sp,
+                                style = PortaType.caption.tnum(),
                                 fontWeight = FontWeight.Medium,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
                     }

@@ -19,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioDialog
@@ -29,6 +28,7 @@ import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 
 private val PROTOCOLS = listOf("CHAT", "DEEPSEEK", "RESPONSES", "ANTHROPIC", "GEMINI")
 
@@ -47,28 +47,27 @@ fun ServiceConfigDialog(
 
     StudioDialog(onDismiss = onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("模型服务连接", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("模型服务连接", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
         }
         Spacer(Modifier.height(6.dp))
         Text(
             "仅支持 HTTPS 端点，凭据只保存在本机硬件加密空间。更换服务或密钥时会先征得你的确认再隔离旧会话。",
             color = colors.subText,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
+            style = PortaType.caption,
         )
         Spacer(Modifier.height(12.dp))
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("服务地址", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("服务地址", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             StudioTextField(value = url, onValueChange = { url = it }, placeholder = "https://api.hlhaya.cn/v1")
-            Text("API Key（个人密钥）", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("API Key（个人密钥）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             StudioTextField(
                 value = key,
                 onValueChange = { key = it },
                 placeholder = "sk-...",
                 visualTransformation = PasswordVisualTransformation(),
             )
-            Text("默认模型名称", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("默认模型名称", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             StudioTextField(value = model, onValueChange = { model = it }, placeholder = "例如：gpt-4o / claude-sonnet-4")
         }
         if (needsConfirm) {
@@ -83,8 +82,7 @@ fun ServiceConfigDialog(
                 Text(
                     "检测到服务地址或密钥变更。点击「确认替换并清空旧记录」将隔离并清理本机旧会话。",
                     color = colors.error,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
+                    style = PortaType.caption,
                 )
             }
         }
@@ -135,7 +133,7 @@ fun ModelProtocolDialog(
 
     StudioDialog(onDismiss = onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("协议方言与本机单价", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("协议方言与本机单价", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
         }
         Spacer(Modifier.height(10.dp))
@@ -143,10 +141,10 @@ fun ModelProtocolDialog(
             modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("目标模型 ID", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("目标模型 ID", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             StudioTextField(value = modelName, onValueChange = { modelName = it }, placeholder = "输入模型名称")
 
-            Text("请求协议（仅自定义服务生效）", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("请求协议（仅自定义服务生效）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             val protoRows = listOf(
                 listOf("CHAT" to "Chat", "DEEPSEEK" to "DeepSeek", "RESPONSES" to "Responses"),
                 listOf("ANTHROPIC" to "Anthropic", "GEMINI" to "Gemini"),
@@ -172,7 +170,7 @@ fun ModelProtocolDialog(
                                 Text(
                                     text = label,
                                     color = if (active) colors.onAccent else colors.subText,
-                                    fontSize = 12.sp,
+                                    style = PortaType.caption,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                 )
@@ -190,13 +188,12 @@ fun ModelProtocolDialog(
                     else -> "OpenAI Chat Completions：默认兼容路径，保留图片能力"
                 },
                 color = colors.subText,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                style = PortaType.caption,
             )
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("上下文上限 (KiB)", color = colors.subText, fontSize = 12.sp)
+                    Text("上下文上限 (KiB)", color = colors.subText, style = PortaType.caption)
                     Spacer(Modifier.height(4.dp))
                     StudioTextField(
                         value = contextKib,
@@ -206,7 +203,7 @@ fun ModelProtocolDialog(
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(if (protocol == "ANTHROPIC") "最大输出（必填）" else "最大输出（可选）", color = colors.subText, fontSize = 12.sp)
+                    Text(if (protocol == "ANTHROPIC") "最大输出（必填）" else "最大输出（可选）", color = colors.subText, style = PortaType.caption)
                     Spacer(Modifier.height(4.dp))
                     StudioTextField(
                         value = maxOutput,
@@ -218,7 +215,7 @@ fun ModelProtocolDialog(
             }
 
             if (protocol == "RESPONSES") {
-                Text("推理强度（Reasoning Effort）", color = colors.subText, fontSize = 12.sp)
+                Text("推理强度（Reasoning Effort）", color = colors.subText, style = PortaType.caption)
                 PortaSlidingSegment(
                     options = listOf("low" to "低", "medium" to "中", "high" to "高"),
                     selected = effort,
@@ -227,10 +224,10 @@ fun ModelProtocolDialog(
                 )
             }
 
-            Text("本机单价估算（USD / 百万 Tokens）", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("本机单价估算（USD / 百万 Tokens）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("输入单价 ($/M)", color = colors.subText, fontSize = 12.sp)
+                    Text("输入单价 ($/M)", color = colors.subText, style = PortaType.caption)
                     Spacer(Modifier.height(4.dp))
                     StudioTextField(
                         value = inputPrice,
@@ -240,7 +237,7 @@ fun ModelProtocolDialog(
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("输出单价 ($/M)", color = colors.subText, fontSize = 12.sp)
+                    Text("输出单价 ($/M)", color = colors.subText, style = PortaType.caption)
                     Spacer(Modifier.height(4.dp))
                     StudioTextField(
                         value = outputPrice,

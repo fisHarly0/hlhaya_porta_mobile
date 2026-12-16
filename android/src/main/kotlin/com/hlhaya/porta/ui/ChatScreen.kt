@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,6 +43,7 @@ import com.hlhaya.porta.ui.chat.ThinkingEffortDialog
 import com.hlhaya.porta.ui.chat.TranscriptList
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -395,9 +395,7 @@ private fun EmptyHomeStage(
                 Text(
                     text = text,
                     color = colors.text,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = (-0.3).sp,
+                    style = PortaType.title,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -406,7 +404,7 @@ private fun EmptyHomeStage(
                 Text(
                     text = "项目空间 · $projectName",
                     color = colors.subText,
-                    fontSize = 13.sp,
+                    style = PortaType.caption,
                 )
             }
         }

@@ -16,11 +16,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.LinkedCard
@@ -39,9 +37,11 @@ import com.hlhaya.porta.ui.theme.ActivityTotals
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.theme.formatTokensCompact
 import com.hlhaya.porta.ui.theme.formatUsd
+import com.hlhaya.porta.ui.theme.tnum
 
 /**
  * 365-day local activity dashboard with honest coverage reporting, 5-level emerald heatmap,
@@ -95,11 +95,11 @@ fun PersonalScreen(
             StudioIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回对话", onBack, containerColor = colors.panel, size = 38.dp)
             Spacer(Modifier.width(12.dp))
             Column {
-                Text("个人中心", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text("个人中心", color = colors.text, style = PortaType.title)
                 Text(
                     if (snapshot.account.signedIn) "账号钱包 · 站点用量与兑换" else "台北日历 · ${snapshot.activity.timezone}",
                     color = colors.subText,
-                    fontSize = 12.sp,
+                    style = PortaType.caption,
                 )
             }
         }
@@ -218,12 +218,11 @@ fun PersonalScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Text("活跃热力图（近 $windowDays 天）", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("活跃热力图（近 $windowDays 天）", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
                             Text(
                                 selectedDay?.date ?: "",
                                 color = colors.accent,
-                                fontSize = 12.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                style = PortaType.mono,
                             )
                         }
                         Spacer(Modifier.height(12.dp))
@@ -239,8 +238,7 @@ fun PersonalScreen(
                                 text = "${day.date} · 请求 ${s.attempts} 次（完成 ${s.completed} / 中断 ${s.interrupted} / 失败 ${s.failed}）" +
                                     if (s.withInput + s.withOutput > 0) " · Tokens ${formatTokensCompact(s.input + s.output)}" else "",
                                 color = colors.subText,
-                                fontSize = 12.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                style = PortaType.caption.tnum(),
                             )
                         }
                     }
@@ -267,8 +265,7 @@ fun PersonalScreen(
                                         Text(
                                             text = if (name.isBlank()) "其他模型" else meta.displayName,
                                             color = colors.text,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.Medium,
+                                            style = PortaType.label,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f),
@@ -276,8 +273,7 @@ fun PersonalScreen(
                                         Text(
                                             "${st.attempts} 次",
                                             color = colors.subText,
-                                            fontSize = 12.sp,
-                                            style = TextStyle(fontFeatureSettings = "tnum"),
+                                            style = PortaType.mono,
                                         )
                                     }
                                     Spacer(Modifier.height(6.dp))

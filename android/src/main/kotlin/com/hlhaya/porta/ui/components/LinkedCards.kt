@@ -28,20 +28,19 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
 import kotlin.math.roundToInt
 
 /**
@@ -67,11 +66,10 @@ fun StudioSectionTitle(
     val colors = LocalPortaColors.current
     Text(
         text = title,
-        color = colors.accent,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.6.sp,
-        modifier = modifier.padding(start = 6.dp, top = 18.dp, bottom = 8.dp),
+        color = colors.subText,
+        style = if (colors.isTerminalDark) PortaType.monoMicro else PortaType.caption,
+        fontWeight = FontWeight.Medium,
+        modifier = modifier.padding(start = 6.dp, top = 24.dp, bottom = 8.dp),
     )
 }
 
@@ -201,10 +199,10 @@ fun LinkedNavRow(
                     Spacer(Modifier.width(14.dp))
                 }
                 Column {
-                    Text(title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(title, color = colors.text, style = PortaType.label)
                     if (summary.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
-                        Text(summary, color = colors.subText, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(summary, color = colors.subText, style = PortaType.caption)
                     }
                 }
             }
@@ -272,12 +270,11 @@ fun LinkedSwitchRow(
                     Text(
                         title,
                         color = if (enabled) colors.text else colors.subText,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+                        style = PortaType.label,
                     )
                     if (summary.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
-                        Text(summary, color = colors.subText, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(summary, color = colors.subText, style = PortaType.caption)
                     }
                 }
             }
@@ -305,10 +302,10 @@ fun <T> LinkedSegmentRow(
                     Spacer(Modifier.width(14.dp))
                 }
                 Column {
-                    Text(title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    Text(title, color = colors.text, style = PortaType.label)
                     if (summary.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
-                        Text(summary, color = colors.subText, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(summary, color = colors.subText, style = PortaType.caption)
                     }
                 }
             }
@@ -339,8 +336,7 @@ fun StudioBadge(
         Text(
             text = text,
             color = fg,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            style = PortaType.micro,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -387,7 +383,7 @@ fun StudioPillButton(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = fg, style = PortaType.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -447,7 +443,7 @@ fun StudioTextField(
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, color = colors.subText, fontSize = 15.sp)
+            Text(placeholder, color = colors.subText, style = PortaType.label)
         }
         BasicTextField(
             value = value,
@@ -458,7 +454,7 @@ fun StudioTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             cursorBrush = SolidColor(colors.accent),
-            textStyle = TextStyle(color = colors.text, fontSize = 15.sp, lineHeight = 20.sp),
+            textStyle = PortaType.label.copy(color = colors.text),
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused },

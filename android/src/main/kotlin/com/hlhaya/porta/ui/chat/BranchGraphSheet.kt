@@ -23,11 +23,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
@@ -37,6 +35,8 @@ import com.hlhaya.porta.ui.theme.BranchNode
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 
 /**
  * Interactive conversation branch visualization (Metro DAG with cubic Bezier fork rails,
@@ -125,7 +125,7 @@ fun BranchGraphSheet(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StudioIconButton(Icons.Rounded.Close, "关闭分支图谱", onDismiss, containerColor = colors.panel, size = 36.dp)
                     Column {
-                        Text("分支图谱", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text("分支图谱", color = colors.text, style = PortaType.title)
                         val stats = buildString {
                             append("共 ${family.size} 条分支 · $turnCount 轮")
                             if (versionBranchCount > 0) append(" · $versionBranchCount 处多版本")
@@ -133,8 +133,7 @@ fun BranchGraphSheet(
                         Text(
                             text = stats,
                             color = colors.subText,
-                            fontSize = 12.sp,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = PortaType.caption.tnum(),
                         )
                     }
                 }
@@ -155,7 +154,7 @@ fun BranchGraphSheet(
                             .padding(horizontal = 11.dp, vertical = 7.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.CallSplit, null, tint = colors.accent, modifier = Modifier.size(15.dp))
-                        Text("新建分支", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("新建分支", color = colors.accent, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -192,7 +191,7 @@ fun BranchGraphSheet(
                             Text(
                                 text = if (idx == 0 && branch.parentId.isEmpty()) "主线" else branch.title.removePrefix("分支 · ").take(14),
                                 color = if (branch.isCurrent) c else colors.text,
-                                fontSize = 13.sp,
+                                style = PortaType.caption,
                                 fontWeight = if (branch.isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -200,8 +199,7 @@ fun BranchGraphSheet(
                             Text(
                                 text = if (branch.turns > 0) "${branch.turns}轮" else "草稿",
                                 color = colors.subText,
-                                fontSize = 11.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                style = PortaType.micro.tnum(),
                             )
                         }
                     }
@@ -284,10 +282,9 @@ fun BranchGraphSheet(
                     Spacer(Modifier.height(16.dp))
                     Text(
                         text = "同谱系其他分支",
-                        color = colors.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp,
+                        color = colors.subText,
+                        style = PortaType.caption,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(start = 6.dp, bottom = 8.dp),
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,12 +308,12 @@ fun BranchGraphSheet(
                                 Box(Modifier.size(10.dp).clip(CircleShape).background(oColor))
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(other.title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(other.title, color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val meta = buildString {
                                         if (other.forkTurn >= 0) append("第 ${other.forkTurn + 1} 轮分叉 · ")
                                         append(if (other.turns > 0) "${other.turns} 轮对话" else "草稿待发")
                                     }
-                                    Text(meta, color = colors.subText, fontSize = 12.sp)
+                                    Text(meta, color = colors.subText, style = PortaType.caption)
                                 }
                                 Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
                             }

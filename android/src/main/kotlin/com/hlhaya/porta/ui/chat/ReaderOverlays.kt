@@ -24,7 +24,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.components.LinkedCard
@@ -39,6 +38,7 @@ import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 
 /** Full-screen immersive code viewer with line numbers, font size controls, and wrap toggle. */
@@ -52,9 +52,15 @@ fun CodeViewerOverlay(
     val colors = LocalPortaColors.current
     val context = LocalContext.current
     val view = LocalView.current
-    var fontSize by remember { mutableIntStateOf(13) }
+    var codeScale by remember { mutableFloatStateOf(1f) }
     var showLines by remember { mutableStateOf(true) }
     var wrap by remember { mutableStateOf(false) }
+    val codeStyle = remember(codeScale) {
+        PortaType.mono.copy(
+            fontSize = PortaType.mono.fontSize * codeScale,
+            lineHeight = PortaType.mono.lineHeight * codeScale,
+        )
+    }
     val styledLines = remember(lang, code, colors.isDark) {
         val full = highlightCode(lang, code, colors)
         val out = mutableListOf<AnnotatedString>()
@@ -89,15 +95,14 @@ fun CodeViewerOverlay(
                     StudioIconButton(Icons.Rounded.Close, "关闭代码阅读器", onDismiss, containerColor = colors.panel, size = 36.dp)
                     Text(
                         text = lang.ifBlank { "code" }.uppercase(),
-                        color = colors.text,
-                        fontSize = 14.sp,
-                        fontFamily = FontFamily.Monospace,
+                        color = colors.textMono,
+                        style = PortaType.mono,
                         fontWeight = FontWeight.Bold,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SmallViewerPill("A-") { fontSize = (fontSize - 1).coerceAtLeast(10) }
-                    SmallViewerPill("A+") { fontSize = (fontSize + 1).coerceAtMost(20) }
+                    SmallViewerPill("A-") { codeScale = (codeScale - 0.08f).coerceAtLeast(0.76f) }
+                    SmallViewerPill("A+") { codeScale = (codeScale + 0.08f).coerceAtMost(1.56f) }
                     SmallViewerPill(if (showLines) "隐行号" else "行号") { showLines = !showLines }
                     SmallViewerPill(if (wrap) "横滑" else "折行") { wrap = !wrap }
                     SmallViewerPill("复制", accent = true) {
@@ -128,20 +133,15 @@ fun CodeViewerOverlay(
                                     Text(
                                         text = "${idx + 1}",
                                         color = colors.subText.copy(alpha = 0.55f),
-                                        fontFamily = FontFamily.Monospace,
-                                        fontSize = fontSize.sp,
-                                        lineHeight = (fontSize + 7).sp,
+                                        style = codeStyle,
                                         textAlign = TextAlign.End,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
                                         modifier = Modifier.width(gutterWidth).padding(end = 12.dp),
                                     )
                                 }
                                 Text(
                                     text = if (lineText.isEmpty()) AnnotatedString(" ") else lineText,
-                                    color = colors.text,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = fontSize.sp,
-                                    lineHeight = (fontSize + 7).sp,
+                                    color = colors.textMono,
+                                    style = codeStyle,
                                 )
                             }
                         }
@@ -169,7 +169,7 @@ fun FreeSelectOverlay(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("自由选择文字", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("自由选择文字", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
         }
         Spacer(Modifier.height(10.dp))
@@ -183,7 +183,7 @@ fun FreeSelectOverlay(
                 .padding(14.dp),
         ) {
             SelectionContainer {
-                Text(text, color = colors.textBody, fontSize = 15.sp, lineHeight = 23.sp)
+                Text(text, color = colors.textBody, style = PortaType.body)
             }
         }
         Spacer(Modifier.height(14.dp))
@@ -216,15 +216,14 @@ fun ContextControlDialog(
     val turns = remember(snapshot.messages) { snapshot.messages.chunked(2) }
     StudioDialog(onDismiss = onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("上下文发送范围", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("上下文发送范围", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
         }
         Spacer(Modifier.height(6.dp))
         Text(
             "默认携带最近 10 轮（预算 96 KiB）。扩展后最多携带 64 轮，可能增加模型用量。",
             color = colors.subText,
-            fontSize = 13.sp,
-            lineHeight = 17.sp,
+            style = PortaType.caption,
         )
         Spacer(Modifier.height(12.dp))
         LinkedCardGroup {
@@ -246,7 +245,7 @@ fun ContextControlDialog(
         }
         if (turns.isNotEmpty() && !snapshot.isTemporary) {
             Spacer(Modifier.height(14.dp))
-            Text("逐轮上下文标记", color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("逐轮上下文标记", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(8.dp))
             Column(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
@@ -257,7 +256,7 @@ fun ContextControlDialog(
                     val mode = snapshot.pins[turnIdx] ?: "NORMAL"
                     LinkedCard(shape = RoundedCornerShape(12.dp), padding = PaddingValues(10.dp)) {
                         Column {
-                            Text("第 ${turnIdx + 1} 轮 · $q", color = colors.text, fontSize = 13.sp, maxLines = 1)
+                            Text("第 ${turnIdx + 1} 轮 · $q", color = colors.text, style = PortaType.caption, maxLines = 1)
                             Spacer(Modifier.height(6.dp))
                             PortaSlidingSegment(
                                 options = listOf("NORMAL" to "默认", "PIN" to "固定", "EXCLUDE" to "排除"),
@@ -287,7 +286,7 @@ fun DocumentPreviewDialog(
 
     StudioDialog(onDismiss = onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("插入文档摘录", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text("插入文档摘录", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             StudioBadge("第 ${safeIdx + 1}/${pages.size} 页", colors.accent, colors.accentSoft)
         }
         Spacer(Modifier.height(10.dp))
@@ -300,7 +299,7 @@ fun DocumentPreviewDialog(
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp),
         ) {
-            Text(currentText, color = colors.textBody, fontSize = 14.sp, lineHeight = 20.sp)
+            Text(currentText, color = colors.textBody, style = PortaType.caption)
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -330,7 +329,7 @@ private fun SmallViewerPill(label: String, accent: Boolean = false, onClick: () 
         Text(
             label,
             color = if (accent) colors.onAccent else colors.text,
-            fontSize = 12.sp,
+            style = PortaType.caption,
             fontWeight = FontWeight.Medium,
         )
     }

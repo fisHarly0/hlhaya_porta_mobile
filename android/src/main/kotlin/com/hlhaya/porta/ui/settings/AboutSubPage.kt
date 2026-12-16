@@ -24,10 +24,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.LinkedNavRow
@@ -38,6 +36,7 @@ import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioSectionTitle
 import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.update.UpdateStatus
 import com.hlhaya.porta.ui.update.UpdateUiState
@@ -226,9 +225,9 @@ internal fun AboutSubPage(
 
     if (showLicense) {
         StudioDialog(onDismiss = { showLicense = false }) {
-            Text("MIT License", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("MIT License", color = colors.text, style = PortaType.title)
             Spacer(Modifier.height(4.dp))
-            Text("Porta Mobile · 净室原创开源实现", color = colors.subText, fontSize = 12.sp)
+            Text("Porta Mobile · 净室原创开源实现", color = colors.subText, style = PortaType.caption)
             Spacer(Modifier.height(12.dp))
             Box(
                 modifier = Modifier
@@ -241,10 +240,8 @@ internal fun AboutSubPage(
             ) {
                 Text(
                     text = MIT_LICENSE_TEXT,
-                    color = colors.text,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    fontFamily = FontFamily.Monospace,
+                    color = colors.textMono,
+                    style = PortaType.mono,
                 )
             }
             Spacer(Modifier.height(16.dp))
@@ -254,9 +251,9 @@ internal fun AboutSubPage(
 
     if (showCredits) {
         StudioDialog(onDismiss = { showCredits = false }) {
-            Text("开源致谢与技术栈", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("开源致谢与技术栈", color = colors.text, style = PortaType.title)
             Spacer(Modifier.height(4.dp))
-            Text("本应用构建所依赖的第三方开源组件与许可证", color = colors.subText, fontSize = 12.sp)
+            Text("本应用构建所依赖的第三方开源组件与许可证", color = colors.subText, style = PortaType.caption)
             Spacer(Modifier.height(14.dp))
             Column(
                 modifier = Modifier
@@ -282,7 +279,7 @@ internal fun AboutSubPage(
                             Text(
                                 text = item.name,
                                 color = colors.text,
-                                fontSize = 14.sp,
+                                style = PortaType.label,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
@@ -297,7 +294,7 @@ internal fun AboutSubPage(
                         Spacer(Modifier.height(4.dp))
                         StudioBadge(item.license, fg = colors.accent, bg = colors.accentSoft)
                         Spacer(Modifier.height(6.dp))
-                        Text(item.role, color = colors.subText, fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(item.role, color = colors.subText, style = PortaType.caption)
                     }
                 }
             }
@@ -372,9 +369,7 @@ private fun PortaBrandHeroCard(version: String, buildLabel: String) {
                     Text(
                         text = "PORTA",
                         color = colors.text,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.6.sp,
+                        style = PortaType.title,
                     )
                     StudioBadge("v${version.substringBefore('-')}", fg = colors.accent, bg = colors.accentSoft)
                 }
@@ -382,14 +377,14 @@ private fun PortaBrandHeroCard(version: String, buildLabel: String) {
                 Text(
                     text = "轻盈、开源的随身 AI 思考空间",
                     color = colors.subText,
-                    fontSize = 13.sp,
+                    style = PortaType.caption,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = "$buildLabel · MIT Open Source",
                     color = colors.subText.copy(alpha = 0.78f),
-                    fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
+                    style = PortaType.monoMicro,
+                    fontWeight = FontWeight.Normal,
                 )
             }
         }

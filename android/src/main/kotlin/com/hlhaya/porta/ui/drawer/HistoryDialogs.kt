@@ -17,11 +17,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioDialog
@@ -34,7 +32,9 @@ import com.hlhaya.porta.ui.theme.HistoryHit
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.ProjectItem
+import com.hlhaya.porta.ui.theme.tnum
 
 @Composable
 internal fun DrawerAccountBar(
@@ -84,7 +84,7 @@ internal fun DrawerAccountBar(
                 Text(
                     text = displayName,
                     color = colors.text,
-                    fontSize = 14.sp,
+                    style = PortaType.label,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -92,9 +92,7 @@ internal fun DrawerAccountBar(
                 Text(
                     text = sub,
                     color = if (signed && parsed.available) colors.copperText else colors.subText,
-                    fontSize = 12.sp,
-                    fontWeight = if (signed && parsed.available) FontWeight.Medium else FontWeight.Normal,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = if (signed && parsed.available) PortaType.mono else PortaType.caption.tnum(),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -117,7 +115,7 @@ fun HistoryActionDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text(hit.title.ifBlank { "对话操作" }, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        Text(hit.title.ifBlank { "对话操作" }, color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold, maxLines = 2)
         Spacer(Modifier.height(12.dp))
         if (filterMode == 2) {
             HistoryMenuRow(Icons.Rounded.RestoreFromTrash, "恢复对话") {
@@ -164,7 +162,7 @@ fun RenameChatDialog(
     val colors = LocalPortaColors.current
     var text by remember(hit) { mutableStateOf(hit.title) }
     StudioDialog(onDismiss = onDismiss) {
-        Text("重命名对话", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("重命名对话", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         StudioTextField(value = text, onValueChange = { text = it }, placeholder = "输入新标题")
         Spacer(Modifier.height(16.dp))
@@ -186,7 +184,7 @@ fun MoveChatDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("选择目标项目", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("选择目标项目", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         HistoryMenuRow(Icons.Rounded.ChatBubbleOutline, "移回普通对话区") {
             onMoveTo("")
@@ -209,9 +207,9 @@ fun EraseChatDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("彻底删除此对话？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("彻底删除此对话？", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text("将从本机加密记录中永久移除「${hit.title}」，无法恢复。", color = colors.subText, fontSize = 13.sp)
+        Text("将从本机加密记录中永久移除「${hit.title}」，无法恢复。", color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
@@ -242,6 +240,6 @@ private fun HistoryMenuRow(
     ) {
         Icon(icon, null, tint = if (danger) colors.error else colors.icon, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, color = if (danger) colors.error else colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = if (danger) colors.error else colors.text, style = PortaType.label)
     }
 }

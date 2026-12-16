@@ -20,12 +20,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.LinkedCard
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioTextField
@@ -33,6 +30,8 @@ import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 import java.util.Locale
 
 private enum class VendorFilter { ALL, FAVORITES, VENDOR }
@@ -102,7 +101,7 @@ internal fun OfficialModelPickerBody(
                     Text(
                         text = "${key.groupName} · ${key.name}",
                         color = colors.text,
-                        fontSize = 13.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -165,7 +164,7 @@ internal fun OfficialModelPickerBody(
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("没有找到匹配的模型", color = colors.subText, fontSize = 14.sp)
+                Text("没有找到匹配的模型", color = colors.subText, style = PortaType.label)
             }
         } else {
             val (favRows, vendorSections) = grouped
@@ -236,14 +235,13 @@ private fun FilterChipPill(
         Text(
             text = label,
             color = if (selected) colors.onAccent else colors.text,
-            fontSize = 13.sp,
+            style = PortaType.caption,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
             text = "$count",
             color = if (selected) colors.onAccent.copy(alpha = 0.8f) else colors.subText,
-            fontSize = 11.sp,
-            style = TextStyle(fontFeatureSettings = "tnum"),
+            style = PortaType.micro.tnum(),
         )
     }
 }
@@ -262,9 +260,9 @@ internal fun VendorGroupHeader(title: String, count: Int, vendor: ModelVendor?) 
             } else {
                 Icon(Icons.Rounded.Star, null, tint = colors.copper, modifier = Modifier.size(15.dp))
             }
-            Text(title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
         }
-        Text("$count", color = colors.subText, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text("$count", color = colors.subText, style = PortaType.mono)
     }
 }
 
@@ -288,8 +286,8 @@ private fun ModelCatalogRow(
                     Text(
                         text = meta.displayName,
                         color = if (active) colors.accent else colors.text,
-                        fontSize = 15.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                        style = PortaType.label,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
@@ -302,8 +300,7 @@ private fun ModelCatalogRow(
                 Text(
                     text = meta.rawId,
                     color = colors.subText,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
+                    style = PortaType.mono,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -344,8 +341,8 @@ internal fun PlazaRateModelRow(
                 Text(
                     text = meta.displayName,
                     color = if (active) colors.accent else colors.text,
-                    fontSize = 15.sp,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
+                    style = PortaType.label,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -353,7 +350,7 @@ internal fun PlazaRateModelRow(
                 Text(
                     text = subtitle,
                     color = colors.subText,
-                    fontSize = 12.sp,
+                    style = PortaType.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
@@ -33,6 +32,7 @@ import com.hlhaya.porta.ui.theme.ChatMsg
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 
 @Composable
@@ -52,7 +52,7 @@ fun ChatToolsDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("输入与对话工具", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("输入与对话工具", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -115,12 +115,12 @@ fun QuickModelDialog(
     }
 
     StudioDialog(onDismiss = onDismiss) {
-        Text("当前对话模型", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("当前对话模型", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
             if (snapshot.model.isBlank()) "尚未配置可用模型，请前往设置页完成模型连接。" else "当前使用：${snapshot.model}",
             color = colors.subText,
-            fontSize = 13.sp,
+            style = PortaType.caption,
         )
         if (allModels.size > 5) {
             Spacer(Modifier.height(10.dp))
@@ -149,7 +149,7 @@ fun QuickModelDialog(
                             }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        Text(m, color = if (active) colors.accent else colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                        Text(m, color = if (active) colors.accent else colors.text, style = PortaType.label, modifier = Modifier.weight(1f))
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (proto != null) StudioBadge(proto, colors.subText, colors.panel)
                             if (active) StudioBadge("使用中", colors.accent, colors.panel)
@@ -173,9 +173,9 @@ fun TempExitConfirmDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("退出临时对话？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("退出临时对话？", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
-        Text("临时对话中的消息和草稿不会写入本机历史，退出后将直接丢弃。", color = colors.subText, fontSize = 14.sp)
+        Text("临时对话中的消息和草稿不会写入本机历史，退出后将直接丢弃。", color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             StudioPillButton("继续临时聊", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
@@ -199,7 +199,7 @@ fun UserTurnActionsDialog(
     val context = LocalContext.current
     val turn = target.line / 2
     StudioDialog(onDismiss = onDismiss) {
-        Text("提问操作 · 第 ${turn + 1} 轮", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("提问操作 · 第 ${turn + 1} 轮", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         SheetMenuRow(Icons.Rounded.ContentCopy, "复制提问") {
             copyPlainText(context, target.content)
@@ -242,9 +242,9 @@ fun EditBranchDialog(
     val colors = LocalPortaColors.current
     var text by remember(target) { mutableStateOf(target.content) }
     StudioDialog(onDismiss = onDismiss) {
-        Text("编辑提问并新开分支", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("编辑提问并新开分支", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text("将从此处分叉出新对话并保留草稿，原对话不会被覆盖。", color = colors.subText, fontSize = 13.sp)
+        Text("将从此处分叉出新对话并保留草稿，原对话不会被覆盖。", color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(12.dp))
         StudioTextField(value = text, onValueChange = { text = it }, placeholder = "修改提问内容", singleLine = false, minLines = 3, maxLines = 7)
         Spacer(Modifier.height(16.dp))
@@ -283,7 +283,7 @@ private fun ToolGridCard(
     ) {
         Icon(icon, label, tint = if (enabled) colors.accent else colors.subText, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(8.dp))
-        Text(label, color = if (enabled) colors.text else colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        Text(label, color = if (enabled) colors.text else colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
@@ -301,7 +301,7 @@ private fun SheetMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) 
     ) {
         Icon(icon, null, tint = colors.icon, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = colors.text, style = PortaType.label)
     }
 }
 
@@ -326,13 +326,12 @@ fun ThinkingEffortDialog(
     val colors = LocalPortaColors.current
     val view = LocalView.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("思考强度", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("思考强度", color = colors.text, style = PortaType.title)
         Spacer(Modifier.height(4.dp))
         Text(
             text = "通过标准 reasoning_effort 参数调节支持推理模型的思考深度。",
             color = colors.subText,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+            style = PortaType.caption,
         )
         Spacer(Modifier.height(12.dp))
         Column(
@@ -365,7 +364,7 @@ fun ThinkingEffortDialog(
                             Text(
                                 text = opt.title,
                                 color = if (selected) textAccent else colors.text,
-                                fontSize = 14.sp,
+                                style = PortaType.label,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             if (opt.badge.isNotEmpty()) {
@@ -373,7 +372,7 @@ fun ThinkingEffortDialog(
                             }
                         }
                         Spacer(Modifier.height(2.dp))
-                        Text(opt.desc, color = colors.subText, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(opt.desc, color = colors.subText, style = PortaType.caption)
                     }
                     if (selected) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = accentColor, modifier = Modifier.size(19.dp))
@@ -386,8 +385,7 @@ fun ThinkingEffortDialog(
             Text(
                 text = "提示：当前处于免密钥模型广场模式，需服务端放行 reasoning_effort 字段后生效；通道密钥模式下立即生效。",
                 color = colors.subText,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
+                style = PortaType.caption,
             )
         }
     }

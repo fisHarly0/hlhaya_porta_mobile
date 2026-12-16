@@ -19,9 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.LinkedCardGroup
@@ -34,6 +32,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.MotionSpeed
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.glassHardwareSupported
 import com.hlhaya.porta.ui.update.UpdateUiState
 
@@ -183,7 +182,7 @@ private fun SettingsHubView(
                 size = 38.dp,
             )
             Spacer(Modifier.width(12.dp))
-            Text("设置", color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Text("设置", color = colors.text, style = PortaType.title)
         }
 
         Column(

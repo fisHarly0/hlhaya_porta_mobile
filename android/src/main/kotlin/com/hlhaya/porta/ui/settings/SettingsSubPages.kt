@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.LinkedNavRow
@@ -29,6 +28,7 @@ import com.hlhaya.porta.ui.theme.ContrastLevel
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.MotionSpeed
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.glassHardwareSupported
 
 @Composable
@@ -51,7 +51,7 @@ internal fun SettingsSubHeader(
             size = 38.dp,
         )
         Spacer(Modifier.width(12.dp))
-        Text(title, color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = colors.text, style = PortaType.title)
     }
 }
 
@@ -79,10 +79,10 @@ internal fun SettingsInfoNoticeCard(
                         .background(colors.accent),
                 )
                 Spacer(Modifier.width(8.dp))
-                Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(8.dp))
-            Text(body, color = colors.subText, fontSize = 13.sp, lineHeight = 19.sp)
+            Text(body, color = colors.subText, style = PortaType.caption)
         }
     }
 }

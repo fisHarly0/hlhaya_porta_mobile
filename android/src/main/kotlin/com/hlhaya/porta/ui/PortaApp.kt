@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -49,6 +48,7 @@ import com.hlhaya.porta.ui.update.UpdateDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaTheme
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.parseSnapshot
 import java.time.LocalDate
 import kotlinx.coroutines.delay
@@ -167,7 +167,7 @@ fun PortaApp(controller: PortaController) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             PortaMarkStatic(modifier = Modifier.size(64.dp))
                             Spacer(Modifier.height(14.dp))
-                            Text(snapshot.event, color = colors.error, fontSize = 14.sp)
+                            Text(snapshot.event, color = colors.error, style = PortaType.label)
                         }
                     }
                 }
@@ -360,7 +360,7 @@ fun PortaApp(controller: PortaController) {
                         Text(
                             text = snapshot.event,
                             color = colors.text,
-                            fontSize = 13.sp,
+                            style = PortaType.caption,
                             fontWeight = FontWeight.Medium,
                         )
                     }

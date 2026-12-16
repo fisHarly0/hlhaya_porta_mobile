@@ -30,11 +30,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.PortaTags
@@ -50,6 +48,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.parseHistoryHits
 
 /**
@@ -153,10 +152,8 @@ fun WorkspaceDrawer(
                         Text(
                             text = "PORTA",
                             color = colors.text,
-                            fontSize = 17.sp,
+                            style = PortaType.mono,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace,
-                            letterSpacing = 3.2.sp,
                         )
                     }
                     StudioIconButton(
@@ -208,7 +205,7 @@ fun WorkspaceDrawer(
                                 Text(
                                     lbl,
                                     color = if (active) colors.accent else colors.subText,
-                                    fontSize = 12.sp,
+                                    style = PortaType.caption,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 )
                             }
@@ -221,7 +218,7 @@ fun WorkspaceDrawer(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Text("临时模式下不展示或写入历史对话", color = colors.subText, fontSize = 13.sp)
+                            Text("临时模式下不展示或写入历史对话", color = colors.subText, style = PortaType.caption)
                         }
                     } else if (hits.isEmpty()) {
                         Box(
@@ -231,7 +228,7 @@ fun WorkspaceDrawer(
                             Text(
                                 if (query.isNotBlank()) "未找到匹配对话" else "暂无记录",
                                 color = colors.subText,
-                                fontSize = 13.sp,
+                                style = PortaType.caption,
                             )
                         }
                     } else {
@@ -277,9 +274,9 @@ fun WorkspaceDrawer(
                                 ) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = colors.copper, modifier = Modifier.size(28.dp))
                                     Spacer(Modifier.height(8.dp))
-                                    Text("还没有项目空间", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("还没有项目空间", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(4.dp))
-                                    Text("为不同任务独立设定指令、模型和记忆，并支持 PORTA3 加密快照。", color = colors.subText, fontSize = 12.sp)
+                                    Text("为不同任务独立设定指令、模型和记忆，并支持 PORTA3 加密快照。", color = colors.subText, style = PortaType.caption)
                                     Spacer(Modifier.height(12.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         StudioPillButton("新建项目", onClick = onCreateProject)
@@ -314,12 +311,12 @@ fun WorkspaceDrawer(
                                         )
                                         Spacer(Modifier.width(10.dp))
                                         Column {
-                                            Text(proj.name, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(proj.name, color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                             val subtitle = buildString {
                                                 append(proj.model.ifBlank { proj.background.ifBlank { "专属项目工作区" } })
                                                 if (proj.archived) append(" · 已归档")
                                             }
-                                            Text(subtitle, color = colors.subText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(subtitle, color = colors.subText, style = PortaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                     if (active) StudioBadge("当前", colors.accent, colors.panel)
@@ -430,7 +427,7 @@ private fun HistoryItemRow(
         Text(
             text = hit.title.ifBlank { "新对话" },
             color = if (selected) colors.accent else colors.text,
-            fontSize = 14.sp,
+            style = PortaType.label,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -440,7 +437,7 @@ private fun HistoryItemRow(
             Text(
                 text = hit.preview,
                 color = colors.subText,
-                fontSize = 12.sp,
+                style = PortaType.caption,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -474,8 +471,8 @@ private fun DrawerDockButton(
         Icon(icon, null, tint = colors.accent, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(9.dp))
         Column {
-            Text(title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Text(subtitle, color = colors.subText, fontSize = 11.sp, maxLines = 1)
+            Text(title, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Text(subtitle, color = colors.subText, style = PortaType.micro, fontWeight = FontWeight.Normal, maxLines = 1)
         }
     }
 }

@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.LinkedCard
 import com.hlhaya.porta.ui.components.LinkedCardGroup
@@ -34,6 +33,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.MemoryItem
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 
 private val MEMORY_CATEGORIES = listOf(
     "PREFERENCE" to "偏好",
@@ -88,8 +88,8 @@ fun MemoryManagerDialog(
     StudioDialog(onDismiss = onDismiss) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column {
-                Text("显式记忆", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text("仅采用你明确保存的资料（上限 8 KiB）", color = colors.subText, fontSize = 12.sp)
+                Text("显式记忆", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+                Text("仅采用你明确保存的资料（上限 8 KiB）", color = colors.subText, style = PortaType.caption)
             }
             StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
         }
@@ -117,7 +117,7 @@ fun MemoryManagerDialog(
                 Text(
                     if (scope == "project") "当前对话未归属项目，进入项目后再添加项目记忆。" else "请先发送至少一轮对话后再添加会话级记忆。",
                     color = colors.subText,
-                    fontSize = 13.sp,
+                    style = PortaType.caption,
                 )
             }
         } else if (list.isEmpty()) {
@@ -129,7 +129,7 @@ fun MemoryManagerDialog(
                     .padding(18.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("当前作用域还没有记忆条目", color = colors.subText, fontSize = 13.sp)
+                Text("当前作用域还没有记忆条目", color = colors.subText, style = PortaType.caption)
             }
         } else {
             Column(
@@ -157,7 +157,7 @@ fun MemoryManagerDialog(
                                         Text(
                                             item.label.ifBlank { "未命名" },
                                             color = colors.text,
-                                            fontSize = 14.sp,
+                                            style = PortaType.label,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -167,7 +167,7 @@ fun MemoryManagerDialog(
                                     Text(
                                         item.text,
                                         color = colors.subText,
-                                        fontSize = 12.sp,
+                                        style = PortaType.caption,
                                         maxLines = 2,
                                         overflow = TextOverflow.Ellipsis,
                                     )
@@ -245,7 +245,7 @@ private fun MemoryEditorDialog(
     var text by remember(initialText) { mutableStateOf(initialText) }
 
     StudioDialog(onDismiss = onDismiss) {
-        Text(title, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(10.dp))
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
@@ -266,7 +266,7 @@ private fun MemoryEditorDialog(
                         Text(
                             name,
                             color = if (active) colors.onAccent else colors.subText,
-                            fontSize = 12.sp,
+                            style = PortaType.caption,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

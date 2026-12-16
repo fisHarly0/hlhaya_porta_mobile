@@ -36,12 +36,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
@@ -52,9 +49,11 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.VersionMeta
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.theme.portaGlassSurface
+import com.hlhaya.porta.ui.theme.tnum
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
 
@@ -205,8 +204,7 @@ private fun UserTurnBubble(
             Text(
                 text = msg.content,
                 color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
-                fontSize = 15.sp,
-                lineHeight = 23.sp,
+                style = PortaType.body,
             )
         }
     }
@@ -245,13 +243,10 @@ private fun AssistantTurnBlock(
             Text(
                 text = "PORTA",
                 color = colors.subText,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
-                letterSpacing = 1.6.sp,
+                style = PortaType.monoMicro,
             )
             if (modelName.isNotBlank()) {
-                Text("· $modelName", color = colors.subText.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1)
+                Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
             }
         }
 
@@ -301,8 +296,7 @@ private fun AssistantTurnBlock(
                     Text(
                         text = "${version.selected + 1}/${version.count}",
                         color = colors.subText,
-                        fontSize = 12.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = PortaType.micro.tnum(),
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                     Icon(
@@ -369,8 +363,7 @@ private fun LiveAssistantBlock(
             Text(
                 text = if (stream.isEmpty() && thought.isEmpty()) "正在思考…" else "PORTA · $modelName",
                 color = colors.accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                style = PortaType.monoMicro,
             )
         }
         if (thought.isNotBlank()) {
@@ -417,12 +410,12 @@ private fun ThoughtCard(label: String, text: String, streaming: Boolean) {
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = colors.copper, modifier = Modifier.size(15.dp))
-                Text(label, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
                 if (!expanded && preview.isNotBlank()) {
                     Text(
                         text = preview,
                         color = colors.subText.copy(alpha = 0.78f),
-                        fontSize = 12.sp,
+                        style = PortaType.caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -437,7 +430,7 @@ private fun ThoughtCard(label: String, text: String, streaming: Boolean) {
         }
         if (expanded) {
             Spacer(Modifier.height(8.dp))
-            Text(text = text, color = colors.subText, fontSize = 13.sp, lineHeight = 20.sp)
+            Text(text = text, color = colors.subText, style = PortaType.caption)
         }
     }
 }

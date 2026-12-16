@@ -22,17 +22,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 import java.util.Locale
 
 /**
@@ -89,8 +88,7 @@ fun UpdateDialog(
                         Text(
                             text = if (state.mandatory) "重要版本更新" else "发现新版本",
                             color = colors.text,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = PortaType.title,
                         )
                         StudioBadge(
                             text = if (release.source == "official") "官方源" else "GitHub",
@@ -106,9 +104,8 @@ fun UpdateDialog(
                             if (release.build > 0) append(" (Build ").append(release.build).append(")")
                         },
                         color = colors.accent,
-                        fontSize = 13.sp,
+                        style = PortaType.mono,
                         fontWeight = FontWeight.SemiBold,
-                        fontFamily = FontFamily.Monospace,
                     )
                 }
             }
@@ -145,8 +142,7 @@ fun UpdateDialog(
                         Text(
                             text = "SHA-256 校验",
                             color = colors.accent,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
+                            style = PortaType.micro,
                         )
                     }
                 }
@@ -169,8 +165,7 @@ fun UpdateDialog(
                 Text(
                     text = release.notes.ifBlank { "包含界面体验优化、交互细节打磨与稳定性修复，建议及时更新。" },
                     color = colors.text,
-                    fontSize = 13.sp,
-                    lineHeight = 20.sp,
+                    style = PortaType.caption,
                 )
             }
 
@@ -198,16 +193,14 @@ fun UpdateDialog(
                                 "正在下载  ${formatBytes(state.downloadedBytes)}"
                             },
                             color = colors.subText,
-                            fontSize = 12.sp,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = PortaType.caption.tnum(),
                         )
                         if (hasTotal) {
                             Text(
                                 text = "${(rawFrac * 100).toInt()}%",
                                 color = colors.accent,
-                                fontSize = 13.sp,
+                                style = PortaType.mono,
                                 fontWeight = FontWeight.Bold,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }
                     }
@@ -234,7 +227,7 @@ fun UpdateDialog(
                     Text(
                         text = "正在校验 SHA-256 摘要与应用签名证书…",
                         color = colors.accent,
-                        fontSize = 13.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.Medium,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -259,8 +252,7 @@ fun UpdateDialog(
                         Text(
                             text = "安装包已校验通过。请先在系统设置中开启「允许安装来自此来源的应用」，返回后将自动继续安装。",
                             color = colors.text,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
+                            style = PortaType.caption,
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -286,7 +278,7 @@ fun UpdateDialog(
                         Text(
                             text = "安装包完整性与签名校验通过，可直接安装升级",
                             color = colors.accent,
-                            fontSize = 13.sp,
+                            style = PortaType.caption,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -313,8 +305,7 @@ fun UpdateDialog(
                         Text(
                             text = state.errorMessage.ifBlank { "更新下载未完成，请重试或改用浏览器下载。" },
                             color = colors.error,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
+                            style = PortaType.caption,
                         )
                     }
                     Spacer(Modifier.height(14.dp))
@@ -328,7 +319,7 @@ fun UpdateDialog(
                             Text(
                                 text = "暂不更新",
                                 color = colors.subText,
-                                fontSize = 13.sp,
+                                style = PortaType.caption,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(onClick = onDismiss)
@@ -350,7 +341,7 @@ fun UpdateDialog(
                             Text(
                                 text = "忽略此版本",
                                 color = colors.subText,
-                                fontSize = 13.sp,
+                                style = PortaType.caption,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(onClick = onIgnoreVersion)
@@ -359,7 +350,7 @@ fun UpdateDialog(
                             Text(
                                 text = "稍后提醒",
                                 color = colors.subText,
-                                fontSize = 13.sp,
+                                style = PortaType.caption,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))

@@ -15,10 +15,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
@@ -28,6 +26,7 @@ import com.hlhaya.porta.ui.theme.PlazaGroup
 import com.hlhaya.porta.ui.theme.PlazaModel
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import java.util.Locale
 
 @Composable
@@ -78,12 +77,11 @@ internal fun PlazaGroupsPickerBody(
                             .clickable { PortaHaptics.tick(view); pickedGroupId = g.id }
                             .padding(horizontal = 13.dp, vertical = 8.dp),
                     ) {
-                        Text(g.name, color = if (active) colors.onAccent else colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(g.name, color = if (active) colors.onAccent else colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
                         Text(
                             formatGroupRateShort(g),
                             color = if (active) colors.onAccent.copy(alpha = 0.88f) else colors.copperText,
-                            fontSize = 12.sp,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = PortaType.mono,
                         )
                     }
                 }

@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -351,7 +352,7 @@ fun <T> PortaSlidingSegment(
                 Text(
                     text = label,
                     color = if (active) colors.accent else colors.subText,
-                    fontSize = if (compact) 12.5.sp else 13.sp,
+                    style = if (compact) PortaType.caption else PortaType.label,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

@@ -27,17 +27,16 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.BranchNode
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
 
 @Composable
 internal fun AncestorBranchRow(
@@ -81,8 +80,8 @@ internal fun AncestorBranchRow(
             Icon(Icons.Rounded.NorthWest, null, tint = parentColor, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("源自父分支 · ${parent.title}", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("在第 ${(forkTurn.coerceAtLeast(0)) + 1} 轮处分叉 · 点击切回父分支", color = colors.subText, fontSize = 12.sp)
+                Text("源自父分支 · ${parent.title}", color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("在第 ${(forkTurn.coerceAtLeast(0)) + 1} 轮处分叉 · 点击切回父分支", color = colors.subText, style = PortaType.caption)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText.copy(alpha = 0.55f), modifier = Modifier.size(17.dp))
         }
@@ -142,9 +141,8 @@ internal fun TurnMetroRow(
                     Text(
                         text = "#${turnIndex + 1}",
                         color = laneColor,
-                        fontSize = 12.sp,
+                        style = PortaType.mono,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
                     )
                     if (mark == "PIN") StudioBadge("固定", colors.accent, colors.accentSoft)
                     if (mark == "EXCLUDE") StudioBadge("已排除", colors.subText, colors.panelHi)
@@ -166,7 +164,7 @@ internal fun TurnMetroRow(
                             .padding(horizontal = 8.dp, vertical = 4.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.CallSplit, "从第 ${turnIndex + 1} 轮分叉", tint = colors.icon, modifier = Modifier.size(13.dp))
-                        Text("分叉", color = colors.subText, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Text("分叉", color = colors.subText, style = PortaType.micro, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -175,8 +173,7 @@ internal fun TurnMetroRow(
             Text(
                 text = prompt.replace('\n', ' ').trim().ifBlank { "（空提问）" },
                 color = colors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
+                style = PortaType.label,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -193,7 +190,7 @@ internal fun TurnMetroRow(
                 Text(
                     text = cleanReply,
                     color = colors.subText,
-                    fontSize = 12.sp,
+                    style = PortaType.caption,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -206,7 +203,7 @@ internal fun TurnMetroRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                 ) {
-                    Text("回复版本", color = colors.subText, fontSize = 11.sp)
+                    Text("回复版本", color = colors.subText, style = PortaType.micro)
                     for (v in 0 until versionCount) {
                         val active = v == selectedVersion
                         Box(
@@ -222,9 +219,7 @@ internal fun TurnMetroRow(
                             Text(
                                 text = "v${v + 1}",
                                 color = if (active) colors.onAccent else colors.subText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                fontFamily = FontFamily.Monospace,
+                                style = PortaType.monoMicro,
                             )
                         }
                     }
@@ -288,7 +283,7 @@ internal fun ForkChildBranchRow(
                     Text(
                         text = child.title,
                         color = colors.text,
-                        fontSize = 13.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -301,7 +296,7 @@ internal fun ForkChildBranchRow(
                     )
                 }
                 Spacer(Modifier.height(3.dp))
-                Text(preview, color = colors.subText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(preview, color = colors.subText, style = PortaType.caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Rounded.ChevronRight, null, tint = childColor.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
@@ -338,9 +333,9 @@ internal fun DraftMetroRow(
                 .background(colors.panelHi)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
-            Text("当前未发送草稿", color = laneColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("当前未发送草稿", color = laneColor, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(3.dp))
-            Text(draft.replace('\n', ' ').trim(), color = colors.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(draft.replace('\n', ' ').trim(), color = colors.text, style = PortaType.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

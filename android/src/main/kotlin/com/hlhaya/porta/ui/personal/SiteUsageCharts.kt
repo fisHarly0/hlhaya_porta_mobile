@@ -22,12 +22,9 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.LinkedCard
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
@@ -38,6 +35,7 @@ import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.plaza.VendorMark
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.RedeemRecord
 import com.hlhaya.porta.ui.theme.SiteTrendPoint
 import com.hlhaya.porta.ui.theme.SiteUsageReport
@@ -59,8 +57,7 @@ internal fun SiteUsageAnalyticsSection(
             Text(
                 "正在同步 api.hlhaya.cn 实时用量图表…如长时间未出现，可点击右上角刷新。",
                 color = colors.subText,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
+                style = PortaType.caption,
             )
         }
         return
@@ -105,7 +102,7 @@ internal fun SiteUsageAnalyticsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("消费与用量趋势", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("消费与用量趋势", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(7, 30, 90).forEach { d ->
                     val active = report.days == d
@@ -118,7 +115,7 @@ internal fun SiteUsageAnalyticsSection(
                         Text(
                             text = "${d}天",
                             color = if (active) colors.accent else colors.subText,
-                            fontSize = 12.sp,
+                            style = PortaType.mono,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.pointerInput(d) { detectTapGestures { onChangeDays(d) } },
                         )
@@ -141,7 +138,7 @@ internal fun SiteUsageAnalyticsSection(
 
         if (report.trend.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(132.dp), contentAlignment = Alignment.Center) {
-                Text("近 ${report.days} 天暂无站点调用记录", color = colors.subText, fontSize = 13.sp)
+                Text("近 ${report.days} 天暂无站点调用记录", color = colors.subText, style = PortaType.caption)
             }
         } else {
             val safeIdx = selectedIdx.coerceIn(0, report.trend.lastIndex)
@@ -158,16 +155,13 @@ internal fun SiteUsageAnalyticsSection(
                 Text(
                     text = focus.date,
                     color = colors.text,
-                    fontSize = 13.sp,
+                    style = PortaType.mono,
                     fontWeight = FontWeight.SemiBold,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
                 )
                 Text(
                     text = "${formatCny(focus.actualCost)}  ·  ${formatTokensCompact(focus.totalTokens)}  ·  ${focus.requests} 次",
                     color = colors.copperText,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    style = PortaType.mono,
                 )
             }
 
@@ -202,7 +196,7 @@ internal fun SiteUsageAnalyticsSection(
                                 Text(
                                     text = meta.displayName.ifBlank { row.model },
                                     color = colors.text,
-                                    fontSize = 14.sp,
+                                    style = PortaType.label,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -211,9 +205,7 @@ internal fun SiteUsageAnalyticsSection(
                                 Text(
                                     text = "${formatCny(row.actualCost)} · ${formatTokensCompact(row.totalTokens)}",
                                     color = colors.copperText,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    style = PortaType.mono,
                                 )
                             }
                             Spacer(Modifier.height(6.dp))
@@ -243,10 +235,10 @@ internal fun SiteUsageAnalyticsSection(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                            Text(item.code, color = colors.text, fontSize = 13.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium)
+                            Text(item.code, color = colors.textMono, style = PortaType.mono)
                             if (item.usedAt.isNotBlank()) {
                                 Spacer(Modifier.height(2.dp))
-                                Text(item.usedAt.take(16).replace('T', ' '), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                                Text(item.usedAt.take(16).replace('T', ' '), color = colors.subText, style = PortaType.monoMicro, fontWeight = FontWeight.Normal)
                             }
                         }
                         StudioBadge(
@@ -382,9 +374,9 @@ private fun SiteTrendCanvas(
 
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(points.first().date.takeLast(5), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
-            Text("点按图表查看单日明细", color = colors.subText.copy(alpha = 0.7f), fontSize = 11.sp)
-            Text(points.last().date.takeLast(5), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(points.first().date.takeLast(5), color = colors.subText, style = PortaType.monoMicro, fontWeight = FontWeight.Normal)
+            Text("拖动或点按查看明细", color = colors.subText.copy(alpha = 0.7f), style = PortaType.micro, fontWeight = FontWeight.Normal)
+            Text(points.last().date.takeLast(5), color = colors.subText, style = PortaType.monoMicro, fontWeight = FontWeight.Normal)
         }
     }
 }

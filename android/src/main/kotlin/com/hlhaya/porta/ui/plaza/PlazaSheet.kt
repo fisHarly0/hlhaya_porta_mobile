@@ -20,10 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.PortaController
@@ -38,6 +36,7 @@ import com.hlhaya.porta.ui.theme.PlazaGroup
 import com.hlhaya.porta.ui.theme.PlazaModel
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 
 /**
  * Flagship native hlhaya Account, Wallet & Vendor-Grouped Model Picker sheet.
@@ -104,7 +103,7 @@ fun PlazaSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StudioIconButton(Icons.Rounded.Close, "关闭模型广场", onDismiss, containerColor = colors.panel, size = 36.dp)
-                    Text(headerTitle, color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text(headerTitle, color = colors.text, style = PortaType.title)
                 }
 
                 if (hasSession) {
@@ -126,12 +125,11 @@ fun PlazaSheet(
                                 Text(
                                     text = parsedBalance.amount,
                                     color = colors.text,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    style = PortaType.mono,
+                                    fontWeight = FontWeight.SemiBold,
                                 )
                                 if (parsedBalance.unit.isNotBlank()) {
-                                    Text(parsedBalance.unit, color = colors.copperText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(parsedBalance.unit, color = colors.copperText, style = PortaType.micro)
                                 }
                             }
                         }
@@ -167,7 +165,7 @@ fun PlazaSheet(
                     Text(
                         text = snapshot.event,
                         color = if (isErr) colors.error else colors.text,
-                        fontSize = 13.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.weight(1f),
                     )
@@ -190,10 +188,10 @@ fun PlazaSheet(
                     Text(
                         text = "已保留你登录前的提问 · 点此返回发送",
                         color = colors.onAccent,
-                        fontSize = 13.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    Text("→", color = colors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text("→", color = colors.onAccent, style = PortaType.label, fontWeight = FontWeight.Bold)
                 }
             }
 
@@ -322,16 +320,15 @@ fun PlazaSheet(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 VendorMark(vendor = meta.vendor, size = 32.dp)
                 Column {
-                    Text(meta.displayName, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("${group.name} · ${formatGroupRate(group)}", color = colors.copperText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(meta.displayName, color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+                    Text("${group.name} · ${formatGroupRate(group)}", color = colors.copperText, style = PortaType.caption, fontWeight = FontWeight.Medium)
                 }
             }
             Spacer(Modifier.height(10.dp))
             Text(
                 "计费说明：${formatModelRateNote(group, model)}\n\n切换分组将保留当前对话记录与上下文，后续消息将按新分组模型计费（以站点实际结算为准）。",
                 color = colors.subText,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
+                style = PortaType.caption,
             )
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

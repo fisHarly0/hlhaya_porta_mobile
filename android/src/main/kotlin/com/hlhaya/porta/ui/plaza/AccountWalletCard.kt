@@ -13,16 +13,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 
 @Composable
 fun AccountAvatar(
@@ -45,7 +45,7 @@ fun AccountAvatar(
         Text(
             text = initial,
             color = fg,
-            fontSize = (size.value * 0.42f).sp,
+            style = if (size >= 38.dp) PortaType.body else PortaType.caption,
             fontWeight = FontWeight.Bold,
         )
     }
@@ -120,8 +120,8 @@ fun AccountWalletCard(
                         Text(
                             text = displayName,
                             color = colors.text,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = PortaType.body,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -136,7 +136,7 @@ fun AccountWalletCard(
                     Text(
                         text = subtitle,
                         color = colors.subText,
-                        fontSize = 12.sp,
+                        style = PortaType.caption,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -165,24 +165,21 @@ fun AccountWalletCard(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column {
-                    Text(parsed.label, color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(parsed.label, color = colors.subText, style = PortaType.caption)
                     Spacer(Modifier.height(3.dp))
-                    Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = parsed.amount,
                             color = if (parsed.available) colors.text else colors.subText,
-                            fontSize = 27.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = (-0.6).sp,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                            style = PortaType.display,
+                            modifier = Modifier.alignByBaseline(),
                         )
                         if (parsed.unit.isNotBlank()) {
                             Text(
                                 text = parsed.unit,
                                 color = colors.copperText,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.padding(bottom = 4.dp),
+                                style = PortaType.micro,
+                                modifier = Modifier.alignByBaseline(),
                             )
                         }
                     }
@@ -193,7 +190,7 @@ fun AccountWalletCard(
                             Text(
                                 text = channelLabel,
                                 color = colors.text,
-                                fontSize = 13.sp,
+                                style = PortaType.caption,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -204,8 +201,7 @@ fun AccountWalletCard(
                             Text(
                                 text = modelCountText,
                                 color = colors.subText,
-                                fontSize = 12.sp,
-                                style = TextStyle(fontFeatureSettings = "tnum"),
+                                style = PortaType.caption.tnum(),
                             )
                         }
                     }

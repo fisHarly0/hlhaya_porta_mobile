@@ -22,9 +22,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import kotlinx.coroutines.delay
 
@@ -46,17 +46,15 @@ fun RichMessageBody(
         blocks.forEach { block ->
             when (block) {
                 is MsgBlock.Heading -> {
-                    val sz = when (block.level) {
-                        1 -> 19.sp
-                        2 -> 17.sp
-                        else -> 15.5.sp
+                    val headingStyle = when (block.level) {
+                        1 -> PortaType.title
+                        2 -> PortaType.body.copy(fontWeight = FontWeight.SemiBold)
+                        else -> PortaType.label.copy(fontWeight = FontWeight.SemiBold)
                     }
                     Text(
                         text = buildInlineStyled(block.text, colors),
                         color = colors.text,
-                        fontSize = sz,
-                        fontWeight = FontWeight.Bold,
-                        lineHeight = (sz.value + 7).sp,
+                        style = headingStyle,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 }
@@ -64,8 +62,7 @@ fun RichMessageBody(
                     Text(
                         text = buildInlineStyled(block.text, colors),
                         color = colors.textBody,
-                        fontSize = 15.sp,
-                        lineHeight = 24.5.sp,
+                        style = PortaType.body,
                     )
                 }
                 is MsgBlock.Bullet -> {
@@ -73,15 +70,13 @@ fun RichMessageBody(
                         Text(
                             text = block.prefix,
                             color = colors.accent,
-                            fontSize = 15.sp,
+                            style = PortaType.body,
                             fontWeight = FontWeight.SemiBold,
-                            lineHeight = 24.sp,
                         )
                         Text(
                             text = buildInlineStyled(block.text, colors),
                             color = colors.textBody,
-                            fontSize = 15.sp,
-                            lineHeight = 24.sp,
+                            style = PortaType.body,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -105,8 +100,7 @@ fun RichMessageBody(
                         Text(
                             text = buildInlineStyled(block.text, colors),
                             color = colors.subText,
-                            fontSize = 15.sp,
-                            lineHeight = 22.sp,
+                            style = PortaType.body,
                         )
                     }
                 }
@@ -169,15 +163,13 @@ private fun CodeFenceCard(
             Text(
                 text = lang.ifBlank { "code" }.lowercase(),
                 color = colors.subText,
-                fontSize = 12.sp,
-                fontFamily = FontFamily.Monospace,
-                fontWeight = FontWeight.SemiBold,
+                style = PortaType.monoMicro,
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (wrap) "代码横向滚动" else "代码自动换行",
                     color = colors.subText,
-                    fontSize = 12.sp,
+                    style = PortaType.caption,
                     modifier = Modifier.clickable { PortaHaptics.tick(view); wrap = !wrap },
                 )
                 Icon(
@@ -205,7 +197,7 @@ private fun CodeFenceCard(
                     Text(
                         if (copied) "已复制" else "复制代码",
                         color = if (copied) colors.accent else colors.subText,
-                        fontSize = 12.sp,
+                        style = PortaType.caption,
                     )
                 }
             }
@@ -218,10 +210,8 @@ private fun CodeFenceCard(
         ) {
             Text(
                 text = styled,
-                fontFamily = FontFamily.Monospace,
-                fontSize = 13.sp,
-                lineHeight = 19.5.sp,
-                color = colors.text,
+                style = PortaType.mono,
+                color = colors.textMono,
             )
         }
     }
@@ -248,13 +238,12 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
             Text(
                 text = if (pending) "正在排版公式" else "公式",
                 color = colors.subText,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium,
+                style = PortaType.micro,
             )
             Text(
                 text = "复制公式",
                 color = colors.accent,
-                fontSize = 12.sp,
+                style = PortaType.caption,
                 modifier = Modifier.clickable {
                     copyPlainText(context, raw)
                     PortaHaptics.confirm(view)
@@ -267,9 +256,7 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
             Text(
                 text = pretty.ifBlank { raw },
                 color = colors.text,
-                fontFamily = FontFamily.Serif,
-                fontSize = 17.sp,
-                lineHeight = 24.sp,
+                style = PortaType.body.copy(fontFamily = FontFamily.Serif),
             )
         }
     }
@@ -310,7 +297,7 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
                     Text(
                         text = headers.getOrNull(c).orEmpty(),
                         color = colors.text,
-                        fontSize = 13.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(weights[c]),
                     )
@@ -328,8 +315,7 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
                         Text(
                             text = buildInlineStyled(r.getOrNull(c).orEmpty(), colors),
                             color = colors.textBody,
-                            fontSize = 13.sp,
-                            lineHeight = 18.sp,
+                            style = PortaType.caption,
                             modifier = Modifier.weight(weights[c]),
                         )
                     }
@@ -348,14 +334,14 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     headers.forEach { h ->
-                        Text(h, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
+                        Text(h, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
                     }
                 }
                 HorizontalDivider(color = colors.subText.copy(alpha = 0.16f), thickness = 1.dp)
                 rows.forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         r.forEach { cell ->
-                            Text(buildInlineStyled(cell, colors), color = colors.textBody, fontSize = 13.sp, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
+                            Text(buildInlineStyled(cell, colors), color = colors.textBody, style = PortaType.caption, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
                         }
                     }
                 }

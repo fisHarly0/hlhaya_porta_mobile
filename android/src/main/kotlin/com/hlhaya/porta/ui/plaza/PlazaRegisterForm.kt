@@ -20,13 +20,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import kotlinx.coroutines.delay
 
 @Composable
@@ -65,10 +65,10 @@ internal fun RegisterFormCard(
             .padding(20.dp),
     ) {
         if (!agreement.registrationEnabled) {
-            Text("当前站点暂未开放自助注册，请联系站点管理员或使用已有账号登录。", color = colors.subText, fontSize = 13.sp, lineHeight = 19.sp)
+            Text("当前站点暂未开放自助注册，请联系站点管理员或使用已有账号登录。", color = colors.subText, style = PortaType.caption)
             return
         }
-        Text("注册邮箱", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text("注册邮箱", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         StudioTextField(
             value = email,
@@ -79,7 +79,7 @@ internal fun RegisterFormCard(
 
         if (agreement.emailVerifyEnabled) {
             Spacer(Modifier.height(12.dp))
-            Text("邮箱验证码", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("邮箱验证码", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -104,7 +104,7 @@ internal fun RegisterFormCard(
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("设置密码（至少 6 位）", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text("设置密码（至少 6 位）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -130,7 +130,7 @@ internal fun RegisterFormCard(
 
         if (agreement.promoCodeEnabled) {
             Spacer(Modifier.height(12.dp))
-            Text("优惠码（选填）", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+            Text("优惠码（选填）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             StudioTextField(
                 value = promoCode,
@@ -163,15 +163,14 @@ internal fun RegisterFormCard(
         Text(
             text = "注册成功后将自动登录并加密保持会话状态，重启应用无需反复登录。",
             color = colors.subText,
-            fontSize = 12.sp,
-            lineHeight = 16.5.sp,
+            style = PortaType.caption,
         )
         if (agreement.enabled && agreement.documents.isNotEmpty()) {
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "查看服务条款与免责声明（${agreement.updatedAt.ifBlank { "最新" }}）",
                 color = colors.accent,
-                fontSize = 12.sp,
+                style = PortaType.caption,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.clickable(onClick = onViewAgreement),
             )

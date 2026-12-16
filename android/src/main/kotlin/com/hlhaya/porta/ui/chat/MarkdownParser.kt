@@ -10,6 +10,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.theme.PortaColors
+import com.hlhaya.porta.ui.theme.PortaType
 
 sealed interface MsgBlock {
     data class Heading(val level: Int, val text: String) : MsgBlock
@@ -179,7 +180,7 @@ private fun AnnotatedString.Builder.appendInlineStyled(text: String, colors: Por
                     withStyle(
                         SpanStyle(
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 14.sp,
+                            fontSize = PortaType.mono.fontSize,
                             color = colors.accent,
                             background = colors.panelHi,
                         )

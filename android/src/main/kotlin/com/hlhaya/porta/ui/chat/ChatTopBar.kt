@@ -36,7 +36,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
@@ -47,6 +46,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.portaGlassSurface
 import dev.chrisbanes.haze.HazeState
 
@@ -160,7 +160,7 @@ fun ChatFloatingTopBar(
                             else -> cleanModel.ifBlank { "Porta" }
                         },
                         color = if (snapshot.isTemporary) colors.copperText else colors.text,
-                        fontSize = 14.sp,
+                        style = PortaType.label,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -215,7 +215,7 @@ fun ChatFloatingTopBar(
                     Text(
                         text = "项目 · ${proj.name}",
                         color = colors.text,
-                        fontSize = 12.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -295,7 +295,7 @@ fun JumpToLatestPill(
         ) {
             Icon(Icons.Rounded.ArrowDownward, "回到最新", tint = colors.accent, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(5.dp))
-            Text("回到最新", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            Text("回到最新", color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
         }
     }
 }

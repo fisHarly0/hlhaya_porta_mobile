@@ -8,11 +8,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaType
 
 @Composable
 fun RedeemCodeDialog(
@@ -24,13 +24,12 @@ fun RedeemCodeDialog(
     var code by remember { mutableStateOf("") }
 
     StudioDialog(onDismiss = onDismiss) {
-        Text("兑换码充值", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        Text("兑换码充值", color = colors.text, style = PortaType.title)
         Spacer(Modifier.height(6.dp))
         Text(
             "输入 hlhaya 余额卡密、订阅兑换码或并发码，兑换成功后立即同步更新你的钱包余额。",
             color = colors.subText,
-            fontSize = 13.sp,
-            lineHeight = 18.sp,
+            style = PortaType.caption,
         )
         Spacer(Modifier.height(14.dp))
         StudioTextField(

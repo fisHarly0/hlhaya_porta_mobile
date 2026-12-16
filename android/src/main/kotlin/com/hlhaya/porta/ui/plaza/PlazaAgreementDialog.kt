@@ -15,12 +15,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.components.StudioBadge
@@ -32,6 +30,7 @@ import com.hlhaya.porta.ui.theme.AvailableGroupItem
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LoginAgreementState
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaType
 import java.util.Locale
 
 @Composable
@@ -66,7 +65,7 @@ internal fun LoginAgreementDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("服务条款与免责声明", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("服务条款与免责声明", color = colors.text, style = PortaType.title)
                 if (agreement.updatedAt.isNotBlank()) {
                     StudioBadge(agreement.updatedAt, colors.copperText, colors.copperSoft)
                 }
@@ -75,7 +74,7 @@ internal fun LoginAgreementDialog(
             Text(
                 if (forLogin) "站点要求每次主动登录前完整阅读并同意当前版本条款。" else "当前站点公示条款全文。",
                 color = colors.subText,
-                fontSize = 12.sp,
+                style = PortaType.caption,
             )
             Spacer(Modifier.height(12.dp))
             Column(
@@ -89,7 +88,7 @@ internal fun LoginAgreementDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 agreement.documents.forEach { doc ->
-                    Text(doc.title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(doc.title, color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
                     doc.content.lines().forEach { rawLine ->
                         val line = rawLine.trim()
                         when {
@@ -97,14 +96,13 @@ internal fun LoginAgreementDialog(
                             line.startsWith("## ") -> Text(
                                 line.removePrefix("## ").trim(),
                                 color = colors.text,
-                                fontSize = 14.sp,
+                                style = PortaType.label,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             else -> Text(
                                 text = formatInlineBold(line, colors.text),
                                 color = colors.subText,
-                                fontSize = 13.sp,
-                                lineHeight = 19.sp,
+                                style = PortaType.caption,
                             )
                         }
                     }
@@ -115,7 +113,7 @@ internal fun LoginAgreementDialog(
                 Text(
                     "请向下滑动阅读完整条款后点击同意",
                     color = colors.copperText,
-                    fontSize = 12.sp,
+                    style = PortaType.caption,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(bottom = 8.dp),
                 )
@@ -163,11 +161,11 @@ internal fun CreateChannelKeyDialog(
     var selectedGroupId by remember(groups) { mutableLongStateOf(groups.firstOrNull()?.id ?: 0L) }
 
     StudioDialog(onDismiss = onDismiss) {
-        Text("新建 Porta 专用通道", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        Text("新建 Porta 专用通道", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
-        Text("将在你的 hlhaya 账号下创建一个绑定该分组的专用 API Key 并立即连接。", color = colors.subText, fontSize = 13.sp, lineHeight = 18.sp)
+        Text("将在你的 hlhaya 账号下创建一个绑定该分组的专用 API Key 并立即连接。", color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(14.dp))
-        Text("绑定分组", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text("绑定分组", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(8.dp))
         Row(
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -185,18 +183,17 @@ internal fun CreateChannelKeyDialog(
                         .clickable { PortaHaptics.tick(view); selectedGroupId = g.id }
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                 ) {
-                    Text(g.name, color = if (picked) colors.onAccent else colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                    Text(g.name, color = if (picked) colors.onAccent else colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
                     Text(
                         String.format(Locale.US, "%.2fx", g.rateMultiplier),
                         color = if (picked) colors.onAccent.copy(alpha = 0.86f) else colors.copperText,
-                        fontSize = 12.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = PortaType.mono,
                     )
                 }
             }
         }
         Spacer(Modifier.height(12.dp))
-        Text("通道备注名", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text("通道备注名", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
         Spacer(Modifier.height(6.dp))
         StudioTextField(value = newKeyName, onValueChange = { newKeyName = it.take(40) }, placeholder = "Porta Mobile")
         Spacer(Modifier.height(16.dp))

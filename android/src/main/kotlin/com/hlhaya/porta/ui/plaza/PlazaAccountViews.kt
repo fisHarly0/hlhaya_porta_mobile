@@ -14,7 +14,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.LinkedCard
@@ -37,6 +35,7 @@ import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.personal.RedeemCodeDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaType
 import java.util.Locale
 
 @Composable
@@ -80,14 +79,13 @@ internal fun NativeLoginSection(
         Text(
             if (authTab == 1) "注册 hlhaya 账号" else "登录 hlhaya 账号",
             color = colors.text,
-            fontSize = 20.sp,
-            fontWeight = FontWeight.Bold,
+            style = PortaType.title,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             if (authTab == 1) "邮箱注册即自动登录，同步云端余额与模型目录" else "应用内原生登录，免建密钥直连官方模型广场",
             color = colors.subText,
-            fontSize = 13.sp,
+            style = PortaType.caption,
         )
     }
 
@@ -103,14 +101,13 @@ internal fun NativeLoginSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.VerifiedUser, null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                Text("两步验证（2FA）", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("两步验证（2FA）", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 "账号 ${account.maskedEmail.ifBlank { "hlhaya" }} 已启用两步验证，请输入验证器中的 6 位动态验证码。",
                 color = colors.subText,
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                style = PortaType.caption,
             )
             Spacer(Modifier.height(14.dp))
             StudioTextField(
@@ -164,7 +161,7 @@ internal fun NativeLoginSection(
                     .border(1.dp, colors.border, RoundedCornerShape(22.dp))
                     .padding(20.dp),
             ) {
-                Text("邮箱", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("邮箱", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(6.dp))
                 StudioTextField(
                     value = email,
@@ -173,7 +170,7 @@ internal fun NativeLoginSection(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 )
                 Spacer(Modifier.height(14.dp))
-                Text("密码", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                Text("密码", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
                 Spacer(Modifier.height(6.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -217,15 +214,14 @@ internal fun NativeLoginSection(
                 Text(
                     "会话令牌经 Android Keystore 硬件加密保存，重启应用自动保持登录；明文密码绝不落盘。",
                     color = colors.subText,
-                    fontSize = 12.sp,
-                    lineHeight = 16.5.sp,
+                    style = PortaType.caption,
                 )
                 if (account.agreement.enabled && account.agreement.documents.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "查看登录服务条款与免责声明（${account.agreement.updatedAt.ifBlank { "最新" }}）",
                         color = colors.accent,
-                        fontSize = 12.sp,
+                        style = PortaType.caption,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.clickable {
                             agreementAction = null
@@ -260,14 +256,13 @@ internal fun NativeLoginSection(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Key, null, tint = colors.accent, modifier = Modifier.size(19.dp))
-                    Text("直接粘贴个人密钥", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text("直接粘贴个人密钥", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "如果你已在网站创建过 API Key，可直接在此粘贴 sk-... 密钥，无需登录密码即可拉取模型目录、实时余额与 90 天用量。",
                     color = colors.subText,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    style = PortaType.caption,
                 )
                 Spacer(Modifier.height(12.dp))
                 StudioTextField(
@@ -339,7 +334,7 @@ internal fun AccountKeysManagerSection(
         Text(
             text = "同账号下切换通道或模型均会自动保留全部历史记录与当前上下文。",
             color = colors.subText,
-            fontSize = 12.sp,
+            style = PortaType.caption,
             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
         )
         Spacer(Modifier.height(6.dp))
@@ -357,8 +352,7 @@ internal fun AccountKeysManagerSection(
             Text(
                 "当前账号下还没有启用中的调用密钥。选一个分组，一键创建 Porta 专用通道即可开始对话。",
                 color = colors.subText,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
+                style = PortaType.caption,
             )
             if (account.availableGroups.isNotEmpty()) {
                 Spacer(Modifier.height(14.dp))
@@ -393,7 +387,7 @@ internal fun AccountKeysManagerSection(
                                 Text(
                                     text = key.groupName.ifBlank { "默认分组" },
                                     color = if (active) colors.accent else colors.text,
-                                    fontSize = 15.sp,
+                                    style = PortaType.label,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -405,12 +399,18 @@ internal fun AccountKeysManagerSection(
                                     colors.copperSoft,
                                 )
                             }
-                            Spacer(Modifier.height(3.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(
-                                text = "${key.name.ifBlank { "密钥 #${key.id}" }}  ·  ${key.masked}",
+                                text = key.name.ifBlank { "密钥 #${key.id}" },
                                 color = colors.subText,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
+                                style = PortaType.caption,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = key.masked,
+                                color = colors.textMono.copy(alpha = 0.72f),
+                                style = PortaType.mono,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
