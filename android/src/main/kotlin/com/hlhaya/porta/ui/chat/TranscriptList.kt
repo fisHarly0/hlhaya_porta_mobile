@@ -16,6 +16,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -36,6 +37,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -394,11 +398,12 @@ private fun ThoughtCard(label: String, text: String, streaming: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(PortaSpacing.shapeL)
             .background(colors.panel)
             .animateContentSize(animationSpec = motion.enterSpring())
-            .clickable { PortaHaptics.tick(view); expanded = !expanded }
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
+            .clickable(role = Role.Button) { PortaHaptics.tick(view); expanded = !expanded }
+            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -448,20 +453,32 @@ private fun ReplyActionChip(
     val src = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(32.dp)
-            .portaPressScale(src, 0.88f)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+            .size(PortaSpacing.touchTarget)
+            .clickable(
+                enabled = enabled,
+                interactionSource = src,
+                indication = null,
+                role = Role.Button,
+            ) {
                 PortaHaptics.tick(view)
                 onClick()
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            icon,
-            contentDescription = desc,
-            tint = if (enabled) colors.subText else colors.subText.copy(alpha = 0.3f),
-            modifier = Modifier.size(16.dp),
-        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .portaPressScale(src, 0.88f)
+                .clip(CircleShape)
+                .indication(src, PortaLiquidIndication(colors.isDark)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = desc,
+                tint = if (enabled) colors.subText else colors.subText.copy(alpha = 0.3f),
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }

@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.InteractionSource
@@ -15,6 +14,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -39,16 +41,17 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -314,16 +317,26 @@ fun <T> PortaSlidingSegment(
 
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.panelHi)
+            .heightIn(min = 40.dp)
+            .clip(RoundedCornerShape(PortaSpacing.radiusM + 3.dp))
+            .background(colors.surfaceSunken)
             .padding(3.dp)
+            .selectableGroup()
             .drawBehind {
                 if (pillW > 1f && pillH > 1f) {
+                    val cr = CornerRadius(PortaSpacing.radiusM.toPx())
                     drawRoundRect(
                         color = colors.panel,
                         topLeft = Offset(pillX, pillY),
                         size = Size(pillW, pillH),
-                        cornerRadius = CornerRadius(11.dp.toPx()),
+                        cornerRadius = cr,
+                    )
+                    drawRoundRect(
+                        color = colors.hairline,
+                        topLeft = Offset(pillX, pillY),
+                        size = Size(pillW, pillH),
+                        cornerRadius = cr,
+                        style = Stroke(width = PortaSpacing.hairline.toPx()),
                     )
                 }
             },
@@ -335,25 +348,31 @@ fun <T> PortaSlidingSegment(
             Box(
                 modifier = Modifier
                     .weight(1f)
+                    .heightIn(min = 34.dp)
                     .portaPressScale(src, 0.975f)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(PortaSpacing.shapeM)
                     .onGloballyPositioned {
                         rects[idx] = Rect(it.positionInParent(), Size(it.size.width.toFloat(), it.size.height.toFloat()))
                     }
-                    .clickable(interactionSource = src, indication = null) {
+                    .selectable(
+                        selected = active,
+                        interactionSource = src,
+                        indication = null,
+                        role = Role.Tab,
+                    ) {
                         if (!active) {
                             PortaHaptics.tick(view)
                             onSelect(value)
                         }
                     }
-                    .padding(horizontal = if (compact) 8.dp else 10.dp, vertical = if (compact) 7.dp else 9.dp),
+                    .padding(horizontal = if (compact) PortaSpacing.space2 else PortaSpacing.space3, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     color = if (active) colors.accent else colors.subText,
                     style = if (compact) PortaType.caption else PortaType.label,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

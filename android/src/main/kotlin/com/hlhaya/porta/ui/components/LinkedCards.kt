@@ -1,17 +1,15 @@
 package com.hlhaya.porta.ui.components
 
-import android.view.WindowManager
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
@@ -21,25 +19,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import kotlin.math.roundToInt
 
@@ -402,93 +394,31 @@ fun StudioIconButton(
     val colors = LocalPortaColors.current
     val view = LocalView.current
     val src = remember { MutableInteractionSource() }
+    val hitSize = maxOf(size, PortaSpacing.touchTarget)
     Box(
         modifier = modifier
-            .size(size)
-            .portaPressScale(src, 0.93f)
-            .then(if (lean) Modifier.portaTouchLean(src, 2.dp) else Modifier)
-            .clip(CircleShape)
-            .background(containerColor)
-            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark), role = Role.Button) {
+            .size(hitSize)
+            .clickable(
+                interactionSource = src,
+                indication = null,
+                role = Role.Button,
+            ) {
                 PortaHaptics.tick(view)
                 onClick()
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = contentDescription, tint = tint ?: colors.icon, modifier = Modifier.size(iconSize))
-    }
-}
-
-@Composable
-fun StudioTextField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    placeholder: String,
-    modifier: Modifier = Modifier,
-    singleLine: Boolean = true,
-    minLines: Int = 1,
-    maxLines: Int = if (singleLine) 1 else 6,
-    visualTransformation: VisualTransformation = VisualTransformation.None,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-) {
-    val colors = LocalPortaColors.current
-    var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(14.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(colors.panelHi)
-            .then(if (focused) Modifier.border(1.5.dp, colors.accent, shape) else Modifier)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        if (value.isEmpty()) {
-            Text(placeholder, color = colors.subText, style = PortaType.label)
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            singleLine = singleLine,
-            minLines = minLines,
-            maxLines = maxLines,
-            visualTransformation = visualTransformation,
-            keyboardOptions = keyboardOptions,
-            cursorBrush = SolidColor(colors.accent),
-            textStyle = PortaType.label.copy(color = colors.text),
-            modifier = Modifier
-                .fillMaxWidth()
-                .onFocusChanged { focused = it.isFocused },
-        )
-    }
-}
-
-@Composable
-fun StudioDialog(
-    onDismiss: () -> Unit,
-    secure: Boolean = false,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val colors = LocalPortaColors.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        if (secure) {
-            val view = LocalView.current
-            SideEffect {
-                (view.parent as? DialogWindowProvider)?.window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-            }
-        }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 420.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(colors.panel)
-                .padding(22.dp),
+                .size(size)
+                .portaPressScale(src, 0.93f)
+                .then(if (lean) Modifier.portaTouchLean(src, 2.dp) else Modifier)
+                .clip(CircleShape)
+                .background(containerColor)
+                .indication(src, PortaLiquidIndication(colors.isDark)),
+            contentAlignment = Alignment.Center,
         ) {
-            Column(modifier = Modifier.fillMaxWidth(), content = content)
+            Icon(icon, contentDescription = contentDescription, tint = tint ?: colors.icon, modifier = Modifier.size(iconSize))
         }
     }
 }

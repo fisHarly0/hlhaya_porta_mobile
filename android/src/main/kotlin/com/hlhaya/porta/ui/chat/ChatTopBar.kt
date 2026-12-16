@@ -7,6 +7,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -33,6 +34,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -240,25 +242,32 @@ private fun FloatingTopCircle(
     val src = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(42.dp)
-            .portaPressScale(src, 0.93f)
-            .portaGlassSurface(CircleShape, hazeState, alpha = 0.86f, elevation = 8.dp)
-            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+            .size(PortaSpacing.touchTarget)
+            .clickable(interactionSource = src, indication = null, role = Role.Button) {
                 PortaHaptics.tick(view)
                 onClick()
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = desc, tint = if (accentDot) colors.accent else colors.icon, modifier = Modifier.size(20.dp))
-        if (accentDot) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 8.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(colors.copper),
-            )
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .portaPressScale(src, 0.93f)
+                .portaGlassSurface(CircleShape, hazeState, alpha = 0.86f, elevation = 8.dp)
+                .indication(src, PortaLiquidIndication(colors.isDark)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = desc, tint = if (accentDot) colors.accent else colors.icon, modifier = Modifier.size(20.dp))
+            if (accentDot) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 7.dp, end = 7.dp)
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(colors.copper),
+                )
+            }
         }
     }
 }

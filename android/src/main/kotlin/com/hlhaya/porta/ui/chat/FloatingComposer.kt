@@ -11,6 +11,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -100,7 +102,7 @@ fun FloatingComposer(
                 .fillMaxWidth()
                 .portaGlassSurface(shape = islandShape, hazeState = hazeState, alpha = 0.84f, elevation = 14.dp)
                 .animateContentSize(motion.enterSpring())
-                .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 8.dp),
+                .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
         ) {
             // Optional attachment / context strip
             AnimatedVisibility(
@@ -184,46 +186,60 @@ fun FloatingComposer(
                     val expSrc = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .portaPressScale(expSrc, 0.93f)
-                            .clip(CircleShape)
-                            .background(colors.panelHi)
-                            .clickable(interactionSource = expSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                            .size(PortaSpacing.touchTarget)
+                            .clickable(interactionSource = expSrc, indication = null, role = Role.Button) {
                                 PortaHaptics.tick(view)
                                 onOpenFullScreen()
                             }
                             .semantics { contentDescription = "展开全屏输入" },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.OpenInFull, "展开全屏输入", tint = colors.icon, modifier = Modifier.size(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .portaPressScale(expSrc, 0.93f)
+                                .clip(CircleShape)
+                                .background(colors.panelHi)
+                                .indication(expSrc, PortaLiquidIndication(colors.isDark)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.OpenInFull, null, tint = colors.icon, modifier = Modifier.size(16.dp))
+                        }
                     }
                 }
             }
 
-            // Tier 2: Bottom action dock (+ tools, line/char chip, send/stop liquid button)
+            // Tier 2: Bottom action dock (+ tools, thinking effort, line/char chip, send/stop button)
             Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space1),
                 ) {
                     val plusSrc = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .portaPressScale(plusSrc, 0.93f)
-                            .clip(CircleShape)
-                            .background(colors.panelHi)
-                            .clickable(interactionSource = plusSrc, indication = PortaLiquidIndication(colors.isDark)) {
+                            .size(PortaSpacing.touchTarget)
+                            .clickable(interactionSource = plusSrc, indication = null, role = Role.Button) {
                                 PortaHaptics.tick(view)
                                 onOpenTools()
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Add, "工具与附件", tint = colors.icon, modifier = Modifier.size(20.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .portaPressScale(plusSrc, 0.93f)
+                                .clip(CircleShape)
+                                .background(colors.panelHi)
+                                .indication(plusSrc, PortaLiquidIndication(colors.isDark)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(Icons.Rounded.Add, "工具与附件", tint = colors.icon, modifier = Modifier.size(20.dp))
+                        }
                     }
 
                     val thinkSrc = remember { MutableInteractionSource() }
@@ -257,33 +273,41 @@ fun FloatingComposer(
                             else -> "思考 · 自动"
                         }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    Box(
                         modifier = Modifier
-                            .height(34.dp)
-                            .portaPressScale(thinkSrc, 0.96f)
-                            .clip(RoundedCornerShape(17.dp))
-                            .background(thinkBg)
+                            .heightIn(min = PortaSpacing.touchTarget)
                             .clickable(
                                 enabled = !busy,
                                 interactionSource = thinkSrc,
-                                indication = PortaLiquidIndication(colors.isDark),
+                                indication = null,
+                                role = Role.Button,
                             ) {
                                 PortaHaptics.tick(view)
                                 onOpenThinkingEffort()
                             }
-                            .semantics { contentDescription = "选择思考强度" }
-                            .padding(horizontal = 11.dp),
+                            .semantics { contentDescription = "选择思考强度" },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Icon(Icons.Rounded.Psychology, null, tint = thinkIconTint, modifier = Modifier.size(15.dp))
-                        Text(
-                            text = thinkLabel,
-                            color = thinkFg,
-                            style = PortaType.caption,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            modifier = Modifier
+                                .heightIn(min = 34.dp)
+                                .portaPressScale(thinkSrc, 0.96f)
+                                .clip(PortaSpacing.shapeFull)
+                                .background(thinkBg)
+                                .indication(thinkSrc, PortaLiquidIndication(colors.isDark))
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                        ) {
+                            Icon(Icons.Rounded.Psychology, null, tint = thinkIconTint, modifier = Modifier.size(15.dp))
+                            Text(
+                                text = thinkLabel,
+                                color = thinkFg,
+                                style = PortaType.caption,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     AnimatedVisibility(
@@ -333,27 +357,35 @@ fun FloatingComposer(
                 }
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(PortaSpacing.touchTarget)
                         .testTag(PortaTags.SEND)
-                        .then(if (canSend || busy) Modifier.portaPressScale(sendSrc, 0.93f) else Modifier)
-                        .clip(CircleShape)
-                        .background(sendBg)
                         .clickable(
                             enabled = canSend || busy,
                             interactionSource = sendSrc,
-                            indication = PortaLiquidIndication(isDark = true),
+                            indication = null,
+                            role = Role.Button,
                         ) {
                             PortaHaptics.tap(view)
                             if (busy) onStop() else onSend()
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        imageVector = if (busy) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
-                        contentDescription = if (busy) "停止回复" else "发送消息",
-                        tint = sendFg,
-                        modifier = Modifier.size(20.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .then(if (canSend || busy) Modifier.portaPressScale(sendSrc, 0.93f) else Modifier)
+                            .clip(CircleShape)
+                            .background(sendBg)
+                            .indication(sendSrc, PortaLiquidIndication(isDark = true)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = if (busy) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                            contentDescription = if (busy) "停止回复" else "发送消息",
+                            tint = sendFg,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
                 }
             }
         }
