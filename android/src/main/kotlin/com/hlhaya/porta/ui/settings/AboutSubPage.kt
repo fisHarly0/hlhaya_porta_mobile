@@ -181,7 +181,7 @@ internal fun AboutSubPage(
                         summary = updateSummary,
                         icon = Icons.Rounded.SystemUpdate,
                         badge = updateBadge,
-                        badgeTint = if (updateState.hasUpdate) colors.copper else colors.accent,
+                        badgeTint = if (updateState.hasUpdate) colors.copperText else colors.accent,
                         shape = linkedCardShape(0, 4),
                         onClick = onCheckUpdate,
                     )

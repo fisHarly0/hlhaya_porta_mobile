@@ -91,7 +91,7 @@ internal fun DrawerAccountBar(
                 )
                 Text(
                     text = sub,
-                    color = if (signed && parsed.available) colors.copper else colors.subText,
+                    color = if (signed && parsed.available) colors.copperText else colors.subText,
                     fontSize = 12.sp,
                     fontWeight = if (signed && parsed.available) FontWeight.Medium else FontWeight.Normal,
                     style = TextStyle(fontFeatureSettings = "tnum"),

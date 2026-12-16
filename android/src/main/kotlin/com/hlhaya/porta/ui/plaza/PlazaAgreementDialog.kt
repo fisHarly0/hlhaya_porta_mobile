@@ -68,7 +68,7 @@ internal fun LoginAgreementDialog(
             ) {
                 Text("服务条款与免责声明", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 if (agreement.updatedAt.isNotBlank()) {
-                    StudioBadge(agreement.updatedAt, colors.copper, colors.copperSoft)
+                    StudioBadge(agreement.updatedAt, colors.copperText, colors.copperSoft)
                 }
             }
             Spacer(Modifier.height(6.dp))
@@ -114,7 +114,7 @@ internal fun LoginAgreementDialog(
             if (forLogin && !hasReadAll) {
                 Text(
                     "请向下滑动阅读完整条款后点击同意",
-                    color = colors.copper,
+                    color = colors.copperText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(bottom = 8.dp),
@@ -188,7 +188,7 @@ internal fun CreateChannelKeyDialog(
                     Text(g.name, color = if (picked) colors.onAccent else colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Text(
                         String.format(Locale.US, "%.2fx", g.rateMultiplier),
-                        color = if (picked) colors.onAccent.copy(alpha = 0.86f) else colors.copper,
+                        color = if (picked) colors.onAccent.copy(alpha = 0.86f) else colors.copperText,
                         fontSize = 12.sp,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                     )

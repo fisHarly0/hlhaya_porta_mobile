@@ -109,7 +109,7 @@ internal fun OfficialModelPickerBody(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StudioBadge(String.format(Locale.US, "%.2fx", key.rateMultiplier), colors.copper, colors.copperSoft)
+                    StudioBadge(String.format(Locale.US, "%.2fx", key.rateMultiplier), colors.copperText, colors.copperSoft)
                     if (onSwitchChannel != null) {
                         Icon(Icons.Rounded.SwapHoriz, "切换通道", tint = colors.subText, modifier = Modifier.size(17.dp))
                     }
@@ -361,7 +361,7 @@ internal fun PlazaRateModelRow(
             if (active) {
                 StudioBadge("当前", colors.accent, colors.accentSoft)
             } else if (rateBadge != null) {
-                StudioBadge(rateBadge, colors.copper, colors.copperSoft)
+                StudioBadge(rateBadge, colors.copperText, colors.copperSoft)
             }
         }
     }

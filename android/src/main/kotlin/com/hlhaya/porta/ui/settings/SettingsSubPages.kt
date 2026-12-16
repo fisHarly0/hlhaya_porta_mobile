@@ -225,7 +225,7 @@ internal fun ServiceSubPage(
                             snapshot.account.signedIn -> "已登录"
                             else -> "登录"
                         },
-                        badgeTint = colors.copper,
+                        badgeTint = colors.copperText,
                         shape = linkedCardShape(2, 3),
                         onClick = onOpenPlaza,
                     )

@@ -401,7 +401,7 @@ internal fun AccountKeysManagerSection(
                                 )
                                 StudioBadge(
                                     String.format(Locale.US, "%.2fx", key.rateMultiplier),
-                                    colors.copper,
+                                    colors.copperText,
                                     colors.copperSoft,
                                 )
                             }

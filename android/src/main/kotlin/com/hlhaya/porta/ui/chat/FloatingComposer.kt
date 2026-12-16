@@ -130,7 +130,7 @@ fun FloatingComposer(
                     if (extended) {
                         StudioBadge(
                             "64 轮长上下文",
-                            fg = colors.copper,
+                            fg = colors.copperText,
                             bg = colors.copperSoft,
                             modifier = Modifier.clickable { onOpenContext() },
                         )
@@ -231,10 +231,11 @@ fun FloatingComposer(
                         else -> colors.panelHi
                     }
                     val thinkFg = when (reasoningEffort) {
-                        "xhigh" -> colors.copper
+                        "xhigh" -> colors.copperText
                         "low", "medium", "high" -> colors.accent
                         else -> colors.subText
                     }
+                    val thinkIconTint = if (reasoningEffort == "xhigh") colors.copper else thinkFg
                     val thinkLabel = if (showExpand) {
                         when (reasoningEffort) {
                             "none" -> "关"
@@ -273,7 +274,7 @@ fun FloatingComposer(
                             .semantics { contentDescription = "选择思考强度" }
                             .padding(horizontal = 11.dp),
                     ) {
-                        Icon(Icons.Rounded.Psychology, null, tint = thinkFg, modifier = Modifier.size(15.dp))
+                        Icon(Icons.Rounded.Psychology, null, tint = thinkIconTint, modifier = Modifier.size(15.dp))
                         Text(
                             text = thinkLabel,
                             color = thinkFg,

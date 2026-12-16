@@ -164,7 +164,7 @@ internal fun SiteUsageAnalyticsSection(
                 )
                 Text(
                     text = "${formatCny(focus.actualCost)}  ·  ${formatTokensCompact(focus.totalTokens)}  ·  ${focus.requests} 次",
-                    color = colors.copper,
+                    color = colors.copperText,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     style = TextStyle(fontFeatureSettings = "tnum"),
@@ -210,7 +210,7 @@ internal fun SiteUsageAnalyticsSection(
                                 )
                                 Text(
                                     text = "${formatCny(row.actualCost)} · ${formatTokensCompact(row.totalTokens)}",
-                                    color = colors.copper,
+                                    color = colors.copperText,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     style = TextStyle(fontFeatureSettings = "tnum"),

@@ -94,7 +94,7 @@ fun UpdateDialog(
                         )
                         StudioBadge(
                             text = if (release.source == "official") "官方源" else "GitHub",
-                            fg = if (release.source == "official") colors.accent else colors.copper,
+                            fg = if (release.source == "official") colors.accent else colors.copperText,
                             bg = if (release.source == "official") colors.accentSoft else colors.copperSoft,
                         )
                     }

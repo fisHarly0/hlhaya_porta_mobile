@@ -159,7 +159,7 @@ fun ChatFloatingTopBar(
                                 ?: cleanModel.ifBlank { "选择模型" }
                             else -> cleanModel.ifBlank { "Porta" }
                         },
-                        color = if (snapshot.isTemporary) colors.copper else colors.text,
+                        color = if (snapshot.isTemporary) colors.copperText else colors.text,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,

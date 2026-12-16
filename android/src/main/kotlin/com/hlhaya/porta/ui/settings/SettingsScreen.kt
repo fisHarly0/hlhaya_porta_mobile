@@ -228,7 +228,7 @@ private fun SettingsHubView(
                             snapshot.account.signedIn -> "已登录"
                             else -> null
                         },
-                        badgeTint = colors.copper,
+                        badgeTint = colors.copperText,
                         shape = linkedCardShape(2, 3),
                         onClick = onOpenPlaza,
                     )
@@ -271,7 +271,7 @@ private fun SettingsHubView(
                         },
                         icon = Icons.Rounded.Info,
                         badge = if (updateState.hasUpdate) "新版本" else "v${updateState.currentVersion.substringBefore('-')}",
-                        badgeTint = if (updateState.hasUpdate) colors.copper else colors.accent,
+                        badgeTint = if (updateState.hasUpdate) colors.copperText else colors.accent,
                         shape = linkedCardShape(0, 1),
                         onClick = { onNavigate(SettingsSubPage.ABOUT) },
                     )

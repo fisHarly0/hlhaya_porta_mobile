@@ -343,6 +343,7 @@ fun ThinkingEffortDialog(
                 val selected = current == opt.value
                 val isMax = opt.value == "xhigh"
                 val accentColor = if (isMax) colors.copper else colors.accent
+                val textAccent = if (isMax) colors.copperText else colors.accent
                 val softColor = if (isMax) colors.copperSoft else colors.accentSoft
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -363,12 +364,12 @@ fun ThinkingEffortDialog(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 text = opt.title,
-                                color = if (selected) accentColor else colors.text,
+                                color = if (selected) textAccent else colors.text,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             if (opt.badge.isNotEmpty()) {
-                                StudioBadge(opt.badge, fg = accentColor, bg = if (selected) colors.panel else softColor)
+                                StudioBadge(opt.badge, fg = textAccent, bg = if (selected) colors.panel else softColor)
                             }
                         }
                         Spacer(Modifier.height(2.dp))

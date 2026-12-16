@@ -179,7 +179,7 @@ fun AccountWalletCard(
                         if (parsed.unit.isNotBlank()) {
                             Text(
                                 text = parsed.unit,
-                                color = colors.copper,
+                                color = colors.copperText,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.padding(bottom = 4.dp),

@@ -81,7 +81,7 @@ internal fun PlazaGroupsPickerBody(
                         Text(g.name, color = if (active) colors.onAccent else colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             formatGroupRateShort(g),
-                            color = if (active) colors.onAccent.copy(alpha = 0.88f) else colors.copper,
+                            color = if (active) colors.onAccent.copy(alpha = 0.88f) else colors.copperText,
                             fontSize = 12.sp,
                             style = TextStyle(fontFeatureSettings = "tnum"),
                         )
