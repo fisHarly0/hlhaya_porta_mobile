@@ -23,19 +23,26 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaMarkStatic
-import com.hlhaya.porta.ui.components.LinkedCard
-import com.hlhaya.porta.ui.components.LinkedCardGroup
+import com.hlhaya.porta.ui.components.GroupDivider
+import com.hlhaya.porta.ui.components.GroupSectionHeader
+import com.hlhaya.porta.ui.components.HexMark
+import com.hlhaya.porta.ui.components.LinkedGroup
+import com.hlhaya.porta.ui.components.MonoTag
+import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
-import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
-import com.hlhaya.porta.ui.components.StudioSectionTitle
+import com.hlhaya.porta.ui.components.StudioTextButton
 import com.hlhaya.porta.ui.components.StudioTextField
-import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.personal.RedeemCodeDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import java.util.Locale
 
 @Composable
@@ -307,6 +314,7 @@ internal fun AccountKeysManagerSection(
     onConnected: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val view = LocalView.current
     val account = snapshot.account
     val isOfficialConnected = snapshot.isOfficial
     val busy = snapshot.busy
@@ -321,33 +329,40 @@ internal fun AccountKeysManagerSection(
     ) {
         StudioPillButton(
             text = "兑换码充值",
-            primary = false,
+            primary = true,
             enabled = !busy,
             modifier = Modifier.weight(1f),
         ) { showRedeemDialog = true }
+        if (isOfficialConnected) {
+            StudioTextButton(
+                text = "选择模型",
+                enabled = !busy,
+                onClick = onConnected,
+            )
+        }
     }
 
-    StudioSectionTitle(
-        if (account.keys.isNotEmpty()) "连接通道（${account.keys.size}）" else "创建首个连接通道"
+    GroupSectionHeader(
+        title = if (account.keys.isNotEmpty()) "连接通道（${account.keys.size}）" else "创建首个连接通道",
+        terminalTag = if (account.keys.isNotEmpty()) "CHANNELS (${account.keys.size})" else "NEW CHANNEL",
     )
     if (account.keys.isNotEmpty()) {
         Text(
             text = "同账号下切换通道或模型均会自动保留全部历史记录与当前上下文。",
             color = colors.subText,
             style = PortaType.caption,
-            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            modifier = Modifier.padding(start = PortaSpacing.space1, bottom = PortaSpacing.space2),
         )
-        Spacer(Modifier.height(6.dp))
     }
 
     if (account.keys.isEmpty()) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(PortaSpacing.shapeL)
                 .background(colors.panel)
-                .border(1.dp, colors.border, RoundedCornerShape(20.dp))
-                .padding(18.dp),
+                .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+                .padding(PortaSpacing.space4),
         ) {
             Text(
                 "当前账号下还没有启用中的调用密钥。选一个分组，一键创建 Porta 专用通道即可开始对话。",
@@ -355,7 +370,7 @@ internal fun AccountKeysManagerSection(
                 style = PortaType.caption,
             )
             if (account.availableGroups.isNotEmpty()) {
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(PortaSpacing.space4))
                 StudioPillButton(
                     text = "选择分组并创建通道",
                     enabled = !busy,
@@ -364,72 +379,77 @@ internal fun AccountKeysManagerSection(
             }
         }
     } else {
-        LinkedCardGroup {
+        LinkedGroup {
             account.keys.forEachIndexed { idx, key ->
                 val active = key.active && isOfficialConnected
-                LinkedCard(
-                    shape = linkedCardShape(idx, account.keys.size),
-                    padding = PaddingValues(horizontal = 16.dp, vertical = 13.dp),
-                    onClick = if (!busy) {
-                        {
+                val rowSrc = remember { MutableInteractionSource() }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 68.dp)
+                        .clickable(
+                            enabled = !busy,
+                            interactionSource = rowSrc,
+                            indication = PortaLiquidIndication(colors.isDark),
+                            role = Role.Button,
+                        ) {
+                            PortaHaptics.tick(view)
                             controller.useAccountKey(key.id)
                             if (active) onConnected()
                         }
-                    } else null,
+                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                                Text(
-                                    text = key.groupName.ifBlank { "默认分组" },
-                                    color = if (active) colors.accent else colors.text,
-                                    style = PortaType.label,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                StudioBadge(
-                                    String.format(Locale.US, "%.2fx", key.rateMultiplier),
-                                    colors.copperText,
-                                    colors.copperSoft,
-                                )
-                            }
-                            Spacer(Modifier.height(2.dp))
+                    Column(Modifier.weight(1f).padding(end = PortaSpacing.space3)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
                             Text(
-                                text = key.name.ifBlank { "密钥 #${key.id}" },
-                                color = colors.subText,
-                                style = PortaType.caption,
+                                text = key.groupName.ifBlank { "默认分组" },
+                                color = if (active) colors.accent else colors.text,
+                                style = PortaType.label,
+                                fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            Text(
-                                text = key.masked,
-                                color = colors.textMono.copy(alpha = 0.72f),
-                                style = PortaType.mono,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                            MonoTag(
+                                text = String.format(Locale.US, "%.2fx", key.rateMultiplier),
+                                fg = colors.copperText,
+                                bg = colors.copperSoft,
                             )
                         }
-                        if (active) {
-                            Icon(Icons.Rounded.CheckCircle, "当前使用", tint = colors.accent, modifier = Modifier.size(20.dp))
-                        } else {
-                            Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText, modifier = Modifier.size(20.dp))
-                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = key.name.ifBlank { "密钥 #${key.id}" },
+                            color = colors.subText,
+                            style = PortaType.caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = key.masked,
+                            color = colors.textMono.copy(alpha = 0.72f),
+                            style = PortaType.mono,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
+                    if (active) {
+                        HexMark(size = 20.dp, color = colors.accent, checked = true)
+                    } else {
+                        Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                    }
+                }
+                if (idx < account.keys.lastIndex) {
+                    GroupDivider(hasIcon = false)
                 }
             }
         }
 
         if (account.availableGroups.isNotEmpty()) {
-            Spacer(Modifier.height(12.dp))
-            StudioPillButton(
+            Spacer(Modifier.height(PortaSpacing.space3))
+            StudioTextButton(
                 text = "新建分组专用通道",
-                primary = false,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             ) { showCreateDialog = true }

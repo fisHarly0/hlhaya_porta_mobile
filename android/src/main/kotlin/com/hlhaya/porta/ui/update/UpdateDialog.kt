@@ -10,7 +10,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -27,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.PortaMarkStatic
+import com.hlhaya.porta.ui.components.HexMark
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -275,7 +275,7 @@ fun UpdateDialog(
                             .background(colors.accentSoft)
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
-                        Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = colors.accent, modifier = Modifier.size(18.dp))
+                        HexMark(size = 18.dp, color = colors.accent, checked = true)
                         Text(
                             text = "安装包完整性与签名校验通过，可直接安装升级",
                             color = colors.accent,

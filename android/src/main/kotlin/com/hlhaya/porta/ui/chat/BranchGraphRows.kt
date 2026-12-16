@@ -25,7 +25,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,8 +66,8 @@ internal fun AncestorBranchRow(
                 cubicTo(px, size.height * 0.82f, cx, size.height * 0.60f, cx, size.height)
             }
             drawPath(curve, color = childColor, style = Stroke(width = stroke, cap = StrokeCap.Round))
-            drawCircle(color = parentColor.copy(alpha = 0.22f), radius = 8.5.dp.toPx(), center = Offset(px, cy))
-            drawCircle(color = parentColor, radius = 4.5.dp.toPx(), center = Offset(px, cy))
+            drawHexNode(Offset(px, cy), 8.5.dp.toPx(), parentColor.copy(alpha = 0.22f), filled = true)
+            drawHexNode(Offset(px, cy), 5.dp.toPx(), parentColor, filled = true)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -118,10 +124,10 @@ internal fun TurnMetroRow(
                 drawLine(laneColor, Offset(x, cy), Offset(x, size.height), strokeWidth = stroke, cap = StrokeCap.Round)
             }
             if (isLatest || mark == "PIN") {
-                drawCircle(laneColor.copy(alpha = 0.22f), radius = 9.5.dp.toPx(), center = Offset(x, cy))
+                drawHexNode(Offset(x, cy), 10.dp.toPx(), laneColor.copy(alpha = 0.20f), filled = true)
             }
-            drawCircle(colors.bg, radius = 6.dp.toPx(), center = Offset(x, cy))
-            drawCircle(laneColor, radius = 4.6.dp.toPx(), center = Offset(x, cy))
+            drawHexNode(Offset(x, cy), 6.5.dp.toPx(), colors.bg, filled = true)
+            drawHexNode(Offset(x, cy), 5.dp.toPx(), laneColor, filled = isLatest)
         }
 
         Column(
@@ -257,8 +263,8 @@ internal fun ForkChildBranchRow(
                 cubicTo(px, cy * 0.88f, cx, cy * 0.22f, cx, cy)
             }
             drawPath(forkPath, color = childColor, style = Stroke(width = stroke, cap = StrokeCap.Round))
-            drawCircle(childColor.copy(alpha = 0.22f), radius = 8.dp.toPx(), center = Offset(cx, cy))
-            drawCircle(childColor, radius = 4.2.dp.toPx(), center = Offset(cx, cy))
+            drawHexNode(Offset(cx, cy), 8.dp.toPx(), childColor.copy(alpha = 0.20f), filled = true)
+            drawHexNode(Offset(cx, cy), 4.8.dp.toPx(), childColor, filled = true)
         }
 
         Row(
@@ -324,7 +330,7 @@ internal fun DraftMetroRow(
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
                 )
             }
-            drawCircle(laneColor, radius = 5.dp.toPx(), center = Offset(x, cy), style = Stroke(width = 2.dp.toPx()))
+            drawHexNode(Offset(x, cy), 5.5.dp.toPx(), laneColor, filled = false)
         }
         Column(
             modifier = Modifier
@@ -337,5 +343,27 @@ internal fun DraftMetroRow(
             Spacer(Modifier.height(3.dp))
             Text(draft.replace('\n', ' ').trim(), color = colors.text, style = PortaType.caption, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
+    }
+}
+
+private fun DrawScope.drawHexNode(
+    center: Offset,
+    radius: Float,
+    color: Color,
+    filled: Boolean,
+) {
+    val hex = Path().apply {
+        for (i in 0 until 6) {
+            val a = (-90.0 + i * 60.0) * PI / 180.0
+            val hx = center.x + (radius * cos(a)).toFloat()
+            val hy = center.y + (radius * sin(a)).toFloat()
+            if (i == 0) moveTo(hx, hy) else lineTo(hx, hy)
+        }
+        close()
+    }
+    if (filled) {
+        drawPath(hex, color = color, style = Fill)
+    } else {
+        drawPath(hex, color = color, style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round))
     }
 }

@@ -37,6 +37,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaTags
+import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.portaPressScale
@@ -161,7 +162,13 @@ fun FloatingComposer(
                         .padding(top = 4.dp, bottom = 6.dp, end = 4.dp),
                 ) {
                     if (draft.isEmpty()) {
-                        Text(hint, color = colors.subText, style = PortaType.body)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(hint, color = colors.subText, style = PortaType.body)
+                            if (!busy) {
+                                Spacer(Modifier.width(2.dp))
+                                CursorMark(color = colors.accent.copy(alpha = 0.8f))
+                            }
+                        }
                     }
                     BasicTextField(
                         value = draft,

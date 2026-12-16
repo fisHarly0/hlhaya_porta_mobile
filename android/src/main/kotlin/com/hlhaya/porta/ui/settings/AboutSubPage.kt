@@ -1,8 +1,8 @@
 package com.hlhaya.porta.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,33 +17,26 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
-import com.hlhaya.porta.ui.components.LinkedCardGroup
-import com.hlhaya.porta.ui.components.LinkedNavRow
-import com.hlhaya.porta.ui.components.LinkedSwitchRow
+import com.hlhaya.porta.ui.components.GroupDivider
+import com.hlhaya.porta.ui.components.GroupNavRow
+import com.hlhaya.porta.ui.components.GroupSectionHeader
+import com.hlhaya.porta.ui.components.GroupSwitchRow
+import com.hlhaya.porta.ui.components.LinkedGroup
+import com.hlhaya.porta.ui.components.MonoTag
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioPillButton
-import com.hlhaya.porta.ui.components.StudioSectionTitle
-import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.update.UpdateStatus
 import com.hlhaya.porta.ui.update.UpdateUiState
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 private const val PORTA_GITHUB_URL = "https://github.com/fisHarly0"
 
@@ -134,34 +127,37 @@ internal fun AboutSubPage(
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
                 PortaBrandHeroCard(version = versionText, buildLabel = buildLabel)
 
-                StudioSectionTitle("开源与项目")
-                LinkedCardGroup {
-                    LinkedNavRow(
+                GroupSectionHeader("开源与项目", terminalTag = "OPEN SOURCE")
+                LinkedGroup {
+                    GroupNavRow(
                         title = "GitHub 开源项目",
                         summary = "github.com/fisHarly0 · MIT 开源主页",
                         icon = Icons.Rounded.Code,
-                        badge = "GitHub",
-                        shape = linkedCardShape(0, 3),
+                        badge = "GITHUB",
+                        badgeTint = colors.subText,
+                        monoBadge = true,
                         onClick = { openUrl(PORTA_GITHUB_URL) },
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "MIT 开源许可协议",
                         summary = "自由使用、修改与分发 · 查看完整原文",
                         icon = Icons.Rounded.Gavel,
                         badge = "MIT",
-                        shape = linkedCardShape(1, 3),
+                        badgeTint = colors.subText,
+                        monoBadge = true,
                         onClick = { showLicense = true },
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "开源致谢与技术栈",
                         summary = "Jetpack Compose · Haze · Kotlin",
                         icon = Icons.Rounded.FavoriteBorder,
-                        shape = linkedCardShape(2, 3),
                         onClick = { showCredits = true },
                     )
                 }
 
-                StudioSectionTitle("应用与更新")
+                GroupSectionHeader("应用与更新", terminalTag = "APP & UPDATES")
                 val updateSummary = when {
                     updateState.status == UpdateStatus.CHECKING -> "正在检测官方源与 GitHub Releases…"
                     updateState.hasUpdate && updateState.release != null ->
@@ -175,47 +171,50 @@ internal fun AboutSubPage(
                     updateState.status == UpdateStatus.UP_TO_DATE -> "最新"
                     else -> "检查"
                 }
-                LinkedCardGroup {
-                    LinkedNavRow(
+                LinkedGroup {
+                    GroupNavRow(
                         title = "检查更新",
                         summary = updateSummary,
                         icon = Icons.Rounded.SystemUpdate,
                         badge = updateBadge,
                         badgeTint = if (updateState.hasUpdate) colors.copperText else colors.accent,
-                        shape = linkedCardShape(0, 4),
                         onClick = onCheckUpdate,
                     )
-                    LinkedSwitchRow(
+                    GroupDivider()
+                    GroupSwitchRow(
                         title = "启动时自动检查更新",
                         summary = "每 12 小时静默检查最新版本，支持 SHA-256 校验",
                         icon = Icons.Rounded.AutoMode,
                         checked = updateState.autoCheckEnabled,
-                        shape = linkedCardShape(1, 4),
                         onCheckedChange = onToggleAutoUpdate,
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "版本信息",
                         summary = "$versionText ($buildLabel) · Android ${Build.VERSION.RELEASE}",
                         icon = Icons.Rounded.Info,
-                        badge = "复制",
-                        shape = linkedCardShape(2, 4),
+                        badge = "v${versionText.substringBefore('-')}",
+                        badgeTint = colors.subText,
+                        monoBadge = true,
                         onClick = {
                             val diag = "Porta Mobile $versionText ($buildLabel) · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}) · ${Build.MANUFACTURER} ${Build.MODEL}"
                             copyPlainText(context, diag)
                             onToast("已复制版本与环境信息")
                         },
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "重播开场动画",
                         summary = "<H> → PORTA 彭罗斯几何入场仪式",
                         icon = Icons.Rounded.PlayCircleOutline,
                         badge = "V8.1",
-                        shape = linkedCardShape(3, 4),
+                        badgeTint = colors.subText,
+                        monoBadge = true,
                         onClick = onReplayOpening,
                     )
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(PortaSpacing.space6))
                 SettingsInfoNoticeCard(
                     title = "开源与隐私承诺",
                     body = "Porta 移动端采用 MIT 开源协议。应用不含任何统计遥测，所有对话、项目记忆与接口凭据均留在你自己的设备中加密保存。",
@@ -308,86 +307,42 @@ internal fun AboutSubPage(
 @Composable
 private fun PortaBrandHeroCard(version: String, buildLabel: String) {
     val colors = LocalPortaColors.current
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(colors.panel),
+            .clip(PortaSpacing.shapeL)
+            .background(colors.panel)
+            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space6),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Subtle geometric prism backdrop honoring Porta's Penrose hexagon heritage
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.09f), Color.Transparent),
-                    center = Offset(w * 0.88f, h * 0.25f),
-                    radius = w * 0.55f,
-                ),
-                center = Offset(w * 0.88f, h * 0.25f),
-                radius = w * 0.55f,
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(colors.copper.copy(alpha = if (colors.isDark) 0.10f else 0.07f), Color.Transparent),
-                    center = Offset(w * 0.12f, h * 0.92f),
-                    radius = w * 0.42f,
-                ),
-                center = Offset(w * 0.12f, h * 0.92f),
-                radius = w * 0.42f,
-            )
-            val hexCenter = Offset(w * 0.88f, h * 0.52f)
-            val outerR = h * 0.46f
-            val hex = Path().apply {
-                for (i in 0 until 6) {
-                    val angle = (-90.0 + i * 60.0) * PI / 180.0
-                    val x = hexCenter.x + (outerR * cos(angle)).toFloat()
-                    val y = hexCenter.y + (outerR * sin(angle)).toFloat()
-                    if (i == 0) moveTo(x, y) else lineTo(x, y)
-                }
-                close()
-            }
-            drawPath(
-                path = hex,
-                color = colors.accent.copy(alpha = if (colors.isDark) 0.14f else 0.11f),
-                style = Stroke(width = 1.25.dp.toPx()),
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 22.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            PortaMarkStatic(modifier = Modifier.size(48.dp))
-            Spacer(Modifier.width(16.dp))
-            Column {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "PORTA",
-                        color = colors.text,
-                        style = PortaType.title,
-                    )
-                    StudioBadge("v${version.substringBefore('-')}", fg = colors.accent, bg = colors.accentSoft)
-                }
-                Spacer(Modifier.height(4.dp))
+        PortaMarkStatic(modifier = Modifier.size(44.dp))
+        Spacer(Modifier.width(PortaSpacing.space4))
+        Column {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+            ) {
                 Text(
-                    text = "轻盈、开源的随身 AI 思考空间",
-                    color = colors.subText,
-                    style = PortaType.caption,
+                    text = "PORTA",
+                    color = colors.text,
+                    style = PortaType.title,
                 )
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    text = "$buildLabel · MIT Open Source",
-                    color = colors.subText.copy(alpha = 0.78f),
-                    style = PortaType.monoMicro,
-                    fontWeight = FontWeight.Normal,
-                )
+                MonoTag("v${version.substringBefore('-')}", fg = colors.accent, bg = colors.accentSoft)
             }
+            Spacer(Modifier.height(PortaSpacing.space1))
+            Text(
+                text = "轻盈、开源的随身 AI 思考空间",
+                color = colors.subText,
+                style = PortaType.caption,
+            )
+            Spacer(Modifier.height(PortaSpacing.space1))
+            Text(
+                text = "$buildLabel · MIT Open Source",
+                color = colors.textMono.copy(alpha = 0.72f),
+                style = PortaType.monoMicro,
+                fontWeight = FontWeight.Normal,
+            )
         }
     }
 }

@@ -23,7 +23,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.hlhaya.porta.ui.components.HexMark
 import com.hlhaya.porta.ui.components.LinkedCard
+import com.hlhaya.porta.ui.components.MonoTag
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
@@ -108,7 +110,7 @@ internal fun OfficialModelPickerBody(
                     )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    StudioBadge(String.format(Locale.US, "%.2fx", key.rateMultiplier), colors.copperText, colors.copperSoft)
+                    MonoTag(String.format(Locale.US, "%.2fx", key.rateMultiplier), colors.copperText, colors.copperSoft)
                     if (onSwitchChannel != null) {
                         Icon(Icons.Rounded.SwapHoriz, "切换通道", tint = colors.subText, modifier = Modifier.size(17.dp))
                     }
@@ -317,7 +319,7 @@ private fun ModelCatalogRow(
             )
             if (active) {
                 Spacer(Modifier.width(4.dp))
-                Icon(Icons.Rounded.CheckCircle, "使用中", tint = colors.accent, modifier = Modifier.size(19.dp))
+                HexMark(size = 18.dp, color = colors.accent, checked = true)
             }
         }
     }
@@ -356,9 +358,9 @@ internal fun PlazaRateModelRow(
                 )
             }
             if (active) {
-                StudioBadge("当前", colors.accent, colors.accentSoft)
+                HexMark(size = 18.dp, color = colors.accent, checked = true)
             } else if (rateBadge != null) {
-                StudioBadge(rateBadge, colors.copperText, colors.copperSoft)
+                MonoTag(rateBadge, colors.copperText, colors.copperSoft)
             }
         }
     }

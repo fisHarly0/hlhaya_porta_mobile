@@ -3,13 +3,15 @@ package com.hlhaya.porta.ui.plaza
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -17,10 +19,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.hlhaya.porta.ui.components.StudioBadge
+import com.hlhaya.porta.ui.components.HexAvatar
+import com.hlhaya.porta.ui.components.MonoTag
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 
@@ -30,25 +34,7 @@ fun AccountAvatar(
     size: Dp = 40.dp,
     official: Boolean = true,
 ) {
-    val colors = LocalPortaColors.current
-    val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "H"
-    val bg = if (official) colors.accentSoft else colors.panelHi
-    val fg = if (official) colors.accent else colors.text
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(bg)
-            .border(1.dp, fg.copy(alpha = 0.22f), CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = initial,
-            color = fg,
-            style = if (size >= 38.dp) PortaType.body else PortaType.caption,
-            fontWeight = FontWeight.Bold,
-        )
-    }
+    HexAvatar(name = name, size = size, official = official)
 }
 
 /**
@@ -74,13 +60,14 @@ fun AccountWalletCard(
         snapshot.isOfficial -> "api.hlhaya.cn · 个人密钥直连"
         else -> "应用内原生登录 · api.hlhaya.cn"
     }
-    val statusText = when {
-        snapshot.groups.isNotEmpty() && snapshot.isOfficial -> "免密钥直连"
-        snapshot.groups.isNotEmpty() -> "官方广场"
-        snapshot.isOfficial -> "已连接"
-        account.signedIn -> "已登录"
-        else -> "未登录"
+    val statusTag = when {
+        snapshot.groups.isNotEmpty() && snapshot.isOfficial -> "PLAZA"
+        snapshot.groups.isNotEmpty() -> "PLAZA"
+        snapshot.isOfficial -> "ONLINE"
+        account.signedIn -> "ONLINE"
+        else -> "OFFLINE"
     }
+    var menuExpanded by remember { mutableStateOf(false) }
     val channelLabel = when {
         snapshot.currentGroup != null -> snapshot.currentGroup!!.name
         account.activeKey != null -> "${account.activeKey!!.groupName} · ${account.activeKey!!.name}"
@@ -98,12 +85,12 @@ fun AccountWalletCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(PortaSpacing.shapeL)
             .background(colors.panel)
-            .border(1.dp, colors.border, RoundedCornerShape(22.dp))
-            .padding(18.dp),
+            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+            .padding(PortaSpacing.space4),
     ) {
-        // Row 1: Identity header
+        // Row 1: Hexagonal monogram identity + overflow menu (Refresh / Logout tucked cleanly into "⋯")
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -111,12 +98,12 @@ fun AccountWalletCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space3),
+                modifier = Modifier.weight(1f).padding(end = PortaSpacing.space2),
             ) {
                 AccountAvatar(name = displayName, size = 42.dp, official = signed)
                 Column(Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
                         Text(
                             text = displayName,
                             color = colors.text,
@@ -126,8 +113,8 @@ fun AccountWalletCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        StudioBadge(
-                            text = statusText,
+                        MonoTag(
+                            text = statusTag,
                             fg = if (signed) colors.accent else colors.subText,
                             bg = if (signed) colors.accentSoft else colors.panelHi,
                         )
@@ -143,35 +130,65 @@ fun AccountWalletCard(
                 }
             }
             if (signed && (onRefresh != null || onLogout != null)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (onRefresh != null) {
-                        StudioIconButton(Icons.Rounded.Refresh, "刷新余额与目录", onRefresh, containerColor = colors.panelHi, size = 34.dp, iconSize = 17.dp)
-                    }
-                    if (onLogout != null) {
-                        StudioIconButton(Icons.AutoMirrored.Rounded.Logout, "退出官方账号", onLogout, tint = colors.error, containerColor = colors.panelHi, size = 34.dp, iconSize = 17.dp)
+                Box {
+                    StudioIconButton(
+                        icon = Icons.Rounded.MoreHoriz,
+                        contentDescription = "账号更多操作",
+                        onClick = { menuExpanded = true },
+                        containerColor = colors.surfaceSunken,
+                        size = 36.dp,
+                        iconSize = 18.dp,
+                    )
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        containerColor = colors.panel,
+                    ) {
+                        if (onRefresh != null) {
+                            DropdownMenuItem(
+                                text = { Text("刷新余额与目录", color = colors.text, style = PortaType.label) },
+                                leadingIcon = { Icon(Icons.Rounded.Refresh, null, tint = colors.icon, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onRefresh()
+                                },
+                            )
+                        }
+                        if (onLogout != null) {
+                            DropdownMenuItem(
+                                text = { Text("退出官方账号", color = colors.error, style = PortaType.label) },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Rounded.Logout, null, tint = colors.error, modifier = Modifier.size(18.dp)) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onLogout()
+                                },
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // Row 2: Editorial Wallet Balance Hero (only when signed in)
+        // Row 2: Sole visual focal point — Editorial Tabular Wallet Balance Hero
         if (signed) {
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.border))
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(PortaSpacing.space4))
+            Box(Modifier.fillMaxWidth().height(PortaSpacing.hairline).background(colors.hairline))
+            Spacer(Modifier.height(PortaSpacing.space4))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.Bottom,
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f, fill = false)) {
                     Text(parsed.label, color = colors.subText, style = PortaType.caption)
-                    Spacer(Modifier.height(3.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Spacer(Modifier.height(PortaSpacing.space1))
+                    Row(horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
                         Text(
                             text = parsed.amount,
                             color = if (parsed.available) colors.text else colors.subText,
                             style = PortaType.display,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.alignByBaseline(),
                         )
                         if (parsed.unit.isNotBlank()) {
@@ -185,7 +202,7 @@ fun AccountWalletCard(
                     }
                 }
                 if (channelLabel.isNotBlank() || modelCountText.isNotBlank()) {
-                    Column(horizontalAlignment = Alignment.End) {
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(start = PortaSpacing.space3)) {
                         if (channelLabel.isNotBlank()) {
                             Text(
                                 text = channelLabel,
@@ -202,6 +219,7 @@ fun AccountWalletCard(
                                 text = modelCountText,
                                 color = colors.subText,
                                 style = PortaType.caption.tnum(),
+                                maxLines = 1,
                             )
                         }
                     }
@@ -210,10 +228,11 @@ fun AccountWalletCard(
         }
 
         if (footerActions != null) {
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(PortaSpacing.space4))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
                 content = footerActions,
             )
         }

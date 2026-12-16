@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.hlhaya.porta.ui.components.HexMark
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
@@ -375,7 +376,7 @@ fun ThinkingEffortDialog(
                         Text(opt.desc, color = colors.subText, style = PortaType.caption)
                     }
                     if (selected) {
-                        Icon(Icons.Rounded.CheckCircle, null, tint = accentColor, modifier = Modifier.size(19.dp))
+                        HexMark(size = 19.dp, color = accentColor, checked = true)
                     }
                 }
             }
@@ -388,5 +389,24 @@ fun ThinkingEffortDialog(
                 style = PortaType.caption,
             )
         }
+    }
+}
+
+@Composable
+internal fun ReplyMoreActionsDialog(
+    onQuote: () -> Unit,
+    onSelectText: () -> Unit,
+    onShare: () -> Unit,
+    onSaveMemory: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    StudioDialog(onDismiss = onDismiss) {
+        Text("更多回复操作", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        SheetMenuRow(Icons.Rounded.FormatQuote, "引用回复") { onDismiss(); onQuote() }
+        SheetMenuRow(Icons.Rounded.SelectAll, "自由选择文字") { onDismiss(); onSelectText() }
+        SheetMenuRow(Icons.Rounded.Share, "分享回复") { onDismiss(); onShare() }
+        SheetMenuRow(Icons.Rounded.BookmarkAdd, "存为记忆") { onDismiss(); onSaveMemory() }
     }
 }

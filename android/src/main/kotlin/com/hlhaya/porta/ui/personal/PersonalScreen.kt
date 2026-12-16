@@ -1,6 +1,7 @@
 package com.hlhaya.porta.ui.personal
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -21,14 +22,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
-import com.hlhaya.porta.ui.components.LinkedCard
-import com.hlhaya.porta.ui.components.LinkedCardGroup
-import com.hlhaya.porta.ui.components.LinkedNavRow
+import com.hlhaya.porta.ui.components.GroupDivider
+import com.hlhaya.porta.ui.components.GroupNavRow
+import com.hlhaya.porta.ui.components.GroupSectionHeader
+import com.hlhaya.porta.ui.components.LinkedGroup
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
-import com.hlhaya.porta.ui.components.StudioSectionTitle
-import com.hlhaya.porta.ui.components.linkedCardShape
+import com.hlhaya.porta.ui.components.StudioTextButton
 import com.hlhaya.porta.ui.plaza.AccountWalletCard
 import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.plaza.VendorMark
@@ -131,13 +132,12 @@ fun PersonalScreen(
                     if (snapshot.account.signedIn) {
                         StudioPillButton(
                             text = "兑换码充值",
+                            primary = true,
                             modifier = Modifier.weight(1f),
                             onClick = { showRedeemDialog = true },
                         )
-                        StudioPillButton(
+                        StudioTextButton(
                             text = if (snapshot.isOfficial) "模型与通道" else "进入广场",
-                            primary = false,
-                            modifier = Modifier.weight(1f),
                             onClick = onOpenPlaza,
                         )
                     } else {
@@ -151,7 +151,7 @@ fun PersonalScreen(
                             onClick = onOpenPlaza,
                         )
                         if (!signed) {
-                            StudioPillButton("自定义服务", primary = false, onClick = onOpenSettings)
+                            StudioTextButton("自定义服务", onClick = onOpenSettings)
                         }
                     }
                 }
@@ -174,7 +174,7 @@ fun PersonalScreen(
                         onChangeDays = { days -> controller.loadSiteUsage(days) },
                     )
                 } else {
-                StudioSectionTitle("本机活动统计（真实覆盖 · 缺失不补零）")
+                GroupSectionHeader("本机活动统计（真实覆盖 · 缺失不补零）", terminalTag = "LOCAL ACTIVITY")
                 PortaSlidingSegment(
                     options = listOf(7 to "7 天", 30 to "30 天", 90 to "90 天", 365 to "365 天"),
                     selected = windowDays,
@@ -183,138 +183,146 @@ fun PersonalScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(PortaSpacing.space3))
 
-                // 3-column tabular KPI strip
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    KpiCard(
-                        label = "总请求",
-                        value = "${sliceTotal.attempts}",
-                        sub = if (sliceTotal.attempts > 0) "成功 ${sliceTotal.completed}" else "暂无记录",
-                        modifier = Modifier.weight(1f),
-                    )
-                    val totalTok = sliceTotal.input + sliceTotal.output
-                    val tokCov = maxOf(sliceTotal.withInput, sliceTotal.withOutput)
-                    KpiCard(
-                        label = "已知用量",
-                        value = if (tokCov > 0) formatTokensCompact(totalTok) else "未知",
-                        sub = if (sliceTotal.sent > 0) "覆盖 $tokCov/${sliceTotal.sent}" else "无补零",
-                        modifier = Modifier.weight(1f),
-                    )
-                    KpiCard(
-                        label = "本机估值",
-                        value = sliceTotal.estimatedUsd?.let(::formatUsd) ?: "未知",
-                        sub = if (sliceTotal.sent > 0) "计价 ${sliceTotal.priced}/${sliceTotal.sent}" else "未设单价",
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                // Responsive 3-KPI strip
+                val totalTok = sliceTotal.input + sliceTotal.output
+                val tokCov = maxOf(sliceTotal.withInput, sliceTotal.withOutput)
+                KpiCardGrid(
+                    items = listOf(
+                        KpiItem(
+                            label = "总请求",
+                            value = "${sliceTotal.attempts}",
+                            sub = if (sliceTotal.attempts > 0) "成功 ${sliceTotal.completed}" else "暂无记录",
+                        ),
+                        KpiItem(
+                            label = "已知用量",
+                            value = if (tokCov > 0) formatTokensCompact(totalTok) else "未知",
+                            sub = if (sliceTotal.sent > 0) "覆盖 $tokCov/${sliceTotal.sent}" else "无补零",
+                        ),
+                        KpiItem(
+                            label = "本机估值",
+                            value = sliceTotal.estimatedUsd?.let(::formatUsd) ?: "未知",
+                            sub = if (sliceTotal.sent > 0) "计价 ${sliceTotal.priced}/${sliceTotal.sent}" else "未设单价",
+                        ),
+                    ),
+                )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(PortaSpacing.space3))
 
                 // 5-level emerald activity heatmap
-                LinkedCard(shape = RoundedCornerShape(20.dp), padding = PaddingValues(16.dp)) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text("活跃热力图（近 $windowDays 天）", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                selectedDay?.date ?: "",
-                                color = colors.accent,
-                                style = PortaType.mono,
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        HeatmapStrip(
-                            days = sliceDays,
-                            selectedDate = selectedDay?.date,
-                            onSelect = { PortaHaptics.tick(view); selectedDate = it },
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(PortaSpacing.shapeL)
+                        .background(colors.panel)
+                        .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+                        .padding(PortaSpacing.space4),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text("活跃热力图（近 $windowDays 天）", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            selectedDay?.date ?: "",
+                            color = colors.accent,
+                            style = PortaType.mono,
                         )
-                        selectedDay?.let { day ->
-                            Spacer(Modifier.height(10.dp))
-                            val s = day.stats
-                            Text(
-                                text = "${day.date} · 请求 ${s.attempts} 次（完成 ${s.completed} / 中断 ${s.interrupted} / 失败 ${s.failed}）" +
-                                    if (s.withInput + s.withOutput > 0) " · Tokens ${formatTokensCompact(s.input + s.output)}" else "",
-                                color = colors.subText,
-                                style = PortaType.caption.tnum(),
-                            )
-                        }
+                    }
+                    Spacer(Modifier.height(PortaSpacing.space3))
+                    HeatmapStrip(
+                        days = sliceDays,
+                        selectedDate = selectedDay?.date,
+                        onSelect = { PortaHaptics.tick(view); selectedDate = it },
+                    )
+                    selectedDay?.let { day ->
+                        Spacer(Modifier.height(PortaSpacing.space3))
+                        val s = day.stats
+                        Text(
+                            text = "${day.date} · 请求 ${s.attempts} 次（完成 ${s.completed} / 中断 ${s.interrupted} / 失败 ${s.failed}）" +
+                                if (s.withInput + s.withOutput > 0) " · Tokens ${formatTokensCompact(s.input + s.output)}" else "",
+                            color = colors.subText,
+                            style = PortaType.caption.tnum(),
+                        )
                     }
                 }
 
-                // Model share breakdown
+                // Model share breakdown inside single-container LinkedGroup
                 if (snapshot.activity.models.isNotEmpty()) {
-                    StudioSectionTitle("模型调用分布（365 天汇总）")
+                    GroupSectionHeader("模型调用分布（365 天汇总）", terminalTag = "MODEL DISTRIBUTION")
                     val sorted = remember(snapshot.activity.models) {
                         snapshot.activity.models.entries.sortedByDescending { it.value.attempts }.take(8)
                     }
                     val peak = sorted.maxOfOrNull { it.value.attempts }?.coerceAtLeast(1L) ?: 1L
-                    LinkedCardGroup {
+                    LinkedGroup {
                         sorted.forEachIndexed { idx, (name, st) ->
                             val meta = remember(name) { ModelCatalog.inspect(name.ifBlank { "other" }) }
-                            LinkedCard(shape = linkedCardShape(idx, sorted.size), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
-                                Column {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    ) {
-                                        VendorMark(vendor = meta.vendor, size = 24.dp)
-                                        Text(
-                                            text = if (name.isBlank()) "其他模型" else meta.displayName,
-                                            color = colors.text,
-                                            style = PortaType.label,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f),
-                                        )
-                                        Text(
-                                            "${st.attempts} 次",
-                                            color = colors.subText,
-                                            style = PortaType.mono,
-                                        )
-                                    }
-                                    Spacer(Modifier.height(6.dp))
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space3),
+                                ) {
+                                    VendorMark(vendor = meta.vendor, size = 24.dp)
+                                    Text(
+                                        text = if (name.isBlank()) "其他模型" else meta.displayName,
+                                        color = colors.text,
+                                        style = PortaType.label,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    Text(
+                                        "${st.attempts} 次",
+                                        color = colors.subText,
+                                        style = PortaType.mono,
+                                    )
+                                }
+                                Spacer(Modifier.height(6.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(4.dp)
+                                        .clip(RoundedCornerShape(2.dp))
+                                        .background(colors.surfaceSunken),
+                                ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(3.dp))
-                                            .background(colors.panelHi),
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth((st.attempts.toFloat() / peak).coerceIn(0.06f, 1f))
-                                                .fillMaxHeight()
-                                                .clip(RoundedCornerShape(3.dp))
-                                                .background(colors.accent),
-                                        )
-                                    }
+                                            .fillMaxWidth((st.attempts.toFloat() / peak).coerceIn(0.06f, 1f))
+                                            .fillMaxHeight()
+                                            .clip(RoundedCornerShape(2.dp))
+                                            .background(colors.accent),
+                                    )
                                 }
+                            }
+                            if (idx < sorted.lastIndex) {
+                                GroupDivider(hasIcon = true, insetStart = 52.dp)
                             }
                         }
                     }
                 }
 
-                StudioSectionTitle("预算控制与数据摘要")
+                GroupSectionHeader("预算控制与数据摘要", terminalTag = "BUDGET & EXPORT")
                 val dailyText = if (snapshot.limits.dailyUsd > 0) formatUsd(snapshot.limits.dailyUsd) else "未开启"
                 val monthlyText = if (snapshot.limits.monthlyUsd > 0) formatUsd(snapshot.limits.monthlyUsd) else "未开启"
-                LinkedCardGroup {
-                    LinkedNavRow(
+                LinkedGroup {
+                    GroupNavRow(
                         title = "日 / 月美元预算上限",
                         summary = "日上限 $dailyText · 月上限 $monthlyText（仅本机估值，不替代站点账单）",
                         icon = Icons.Rounded.AccountBalanceWallet,
-                        shape = linkedCardShape(0, 2),
                         onClick = { showBudgetDialog = true },
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "复制活动统计摘要",
                         summary = "复制近 $windowDays 天汇总以便核对账单",
                         icon = Icons.Rounded.ContentCopy,
-                        shape = linkedCardShape(1, 2),
                         onClick = {
                             val summary = buildString {
                                 append("Porta 近 ").append(windowDays).append(" 天本机统计 (").append(snapshot.activity.timezone).append(")\n")

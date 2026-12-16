@@ -15,16 +15,15 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -35,6 +34,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.TerminalStatusLine
 import com.hlhaya.porta.ui.drawer.CreateProjectDialog
 import com.hlhaya.porta.ui.drawer.ImportProjectDialog
 import com.hlhaya.porta.ui.drawer.ProjectDetailDialog
@@ -164,11 +164,13 @@ fun PortaApp(controller: PortaController) {
             Box(modifier = Modifier.fillMaxSize().background(colors.bg)) {
             if (!snapshot.ready) {
                 Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) {
-                    if (snapshot.event.isNotBlank()) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            PortaMarkStatic(modifier = Modifier.size(64.dp))
-                            Spacer(Modifier.height(14.dp))
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        PortaMarkStatic(modifier = Modifier.size(60.dp))
+                        Spacer(Modifier.height(PortaSpacing.space4))
+                        if (snapshot.event.isNotBlank()) {
                             Text(snapshot.event, color = colors.error, style = PortaType.label)
+                        } else {
+                            TerminalStatusLine(label = "loading", color = colors.accent)
                         }
                     }
                 }
@@ -344,13 +346,13 @@ fun PortaApp(controller: PortaController) {
                     val isErr = snapshot.event.contains("失败") || snapshot.event.contains("未完成") || snapshot.event.contains("无法")
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
                         modifier = Modifier
-                            .shadow(12.dp, RoundedCornerShape(20.dp))
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(PortaSpacing.shapeFull)
                             .background(colors.panel)
+                            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeFull)
                             .clickable { controller.clearEvent() }
-                            .padding(horizontal = 15.dp, vertical = 10.dp),
+                            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                     ) {
                         Box(
                             Modifier

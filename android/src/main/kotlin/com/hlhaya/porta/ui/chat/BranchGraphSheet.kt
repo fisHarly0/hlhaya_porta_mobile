@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.hlhaya.porta.ui.components.HexMark
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.portaPressScale
@@ -188,7 +188,7 @@ fun BranchGraphSheet(
                                 }
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                         ) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(c))
+                            HexMark(size = 10.dp, color = c, filled = branch.isCurrent)
                             Text(
                                 text = if (idx == 0 && branch.parentId.isEmpty()) "主线" else branch.title.removePrefix("分支 · ").take(14),
                                 color = if (branch.isCurrent) c else colors.text,
@@ -306,7 +306,7 @@ fun BranchGraphSheet(
                                     }
                                     .padding(horizontal = 14.dp, vertical = 12.dp),
                             ) {
-                                Box(Modifier.size(10.dp).clip(CircleShape).background(oColor))
+                                HexMark(size = 12.dp, color = oColor, filled = true)
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(other.title, color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)

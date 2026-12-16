@@ -30,6 +30,7 @@ import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
+import com.hlhaya.porta.ui.components.StudioTextButton
 import com.hlhaya.porta.ui.personal.RedeemCodeDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PlazaGroup
@@ -228,9 +229,10 @@ fun PlazaSheet(
                                     onRefresh = { controller.refresh() },
                                     onLogout = { controller.logout() },
                                     footerActions = {
-                                        StudioPillButton("兑换码充值", primary = false, modifier = Modifier.weight(1f)) {
+                                        StudioPillButton("兑换码充值", primary = true, modifier = Modifier.weight(1f)) {
                                             showRedeemDialog = true
                                         }
+                                        StudioTextButton("模型广场", onClick = { connectedTab = 0 })
                                     },
                                 )
                             }

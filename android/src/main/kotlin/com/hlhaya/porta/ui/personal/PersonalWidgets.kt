@@ -14,8 +14,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioPillButton
@@ -23,29 +25,86 @@ import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.ActivityDay
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaColors
+import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 import java.util.Locale
+
+data class KpiItem(
+    val label: String,
+    val value: String,
+    val sub: String,
+)
+
+/**
+ * Responsive 3-KPI strip (Visual Spec v1 §6.4):
+ * Uses 3 columns normally, and switches to 2+1 on compact widths or fontScale >= 1.2x so values never clip.
+ */
+@Composable
+fun KpiCardGrid(
+    items: List<KpiItem>,
+    modifier: Modifier = Modifier,
+) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val stacked = fontScale >= 1.2f || maxWidth < 340.dp
+        if (stacked && items.size == 3) {
+            Column(verticalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+                ) {
+                    KpiCard(items[0].label, items[0].value, items[0].sub, Modifier.weight(1f))
+                    KpiCard(items[1].label, items[1].value, items[1].sub, Modifier.weight(1f))
+                }
+                KpiCard(items[2].label, items[2].value, items[2].sub, Modifier.fillMaxWidth())
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+            ) {
+                items.forEach { item ->
+                    KpiCard(item.label, item.value, item.sub, Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun KpiCard(label: String, value: String, sub: String, modifier: Modifier) {
     val colors = LocalPortaColors.current
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(PortaSpacing.shapeL)
             .background(colors.panel)
-            .padding(horizontal = 12.dp, vertical = 13.dp),
+            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+            .padding(horizontal = PortaSpacing.space3, vertical = PortaSpacing.space3),
     ) {
-        Text(label, color = colors.subText, style = PortaType.caption)
-        Spacer(Modifier.height(5.dp))
+        Text(
+            text = label,
+            color = colors.subText,
+            style = PortaType.caption,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(PortaSpacing.space1))
         Text(
             text = value,
             color = colors.text,
             style = PortaType.title.tnum(),
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(3.dp))
-        Text(sub, color = colors.subText, style = PortaType.caption.tnum(), maxLines = 1)
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = sub,
+            color = colors.subText,
+            style = PortaType.caption.tnum(),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

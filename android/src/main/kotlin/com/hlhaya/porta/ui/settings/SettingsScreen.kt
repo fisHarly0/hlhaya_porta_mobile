@@ -22,11 +22,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
-import com.hlhaya.porta.ui.components.LinkedCardGroup
-import com.hlhaya.porta.ui.components.LinkedNavRow
+import com.hlhaya.porta.ui.components.GroupDivider
+import com.hlhaya.porta.ui.components.GroupNavRow
+import com.hlhaya.porta.ui.components.GroupSectionHeader
+import com.hlhaya.porta.ui.components.LinkedGroup
 import com.hlhaya.porta.ui.components.StudioIconButton
-import com.hlhaya.porta.ui.components.StudioSectionTitle
-import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.ContrastLevel
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
@@ -196,24 +196,27 @@ private fun SettingsHubView(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
-                StudioSectionTitle("体验与连接")
-                LinkedCardGroup {
-                    LinkedNavRow(
+                GroupSectionHeader("外观", terminalTag = "APPEARANCE", topPadding = PortaSpacing.space2)
+                LinkedGroup {
+                    GroupNavRow(
                         title = "外观与动效",
                         summary = themeSummary,
                         icon = Icons.Rounded.Palette,
-                        shape = linkedCardShape(0, 3),
                         onClick = { onNavigate(SettingsSubPage.APPEARANCE) },
                     )
-                    LinkedNavRow(
+                }
+
+                GroupSectionHeader("模型与协议", terminalTag = "MODEL & SERVICE")
+                LinkedGroup {
+                    GroupNavRow(
                         title = "模型与服务",
                         summary = serviceSummary,
                         icon = Icons.Rounded.CloudQueue,
                         badge = if (snapshot.isOfficial) "官方" else "本机",
-                        shape = linkedCardShape(1, 3),
                         onClick = { onNavigate(SettingsSubPage.SERVICE) },
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "官方模型广场",
                         summary = when {
                             snapshot.isOfficial -> snapshot.balance
@@ -223,46 +226,45 @@ private fun SettingsHubView(
                         },
                         icon = Icons.Rounded.Public,
                         badge = when {
-                            snapshot.isOfficial -> "已连接"
-                            snapshot.groups.isNotEmpty() -> "免密钥"
+                            snapshot.isOfficial -> "ONLINE"
+                            snapshot.groups.isNotEmpty() -> "PLAZA"
                             snapshot.account.signedIn -> "已登录"
                             else -> null
                         },
-                        badgeTint = colors.copperText,
-                        shape = linkedCardShape(2, 3),
+                        badgeTint = if (snapshot.isOfficial || snapshot.groups.isNotEmpty()) colors.accent else colors.copperText,
+                        monoBadge = snapshot.isOfficial || snapshot.groups.isNotEmpty(),
                         onClick = onOpenPlaza,
                     )
                 }
 
-                StudioSectionTitle("记忆与数据")
-                LinkedCardGroup {
-                    LinkedNavRow(
+                GroupSectionHeader("记忆与数据", terminalTag = "MEMORY & DATA")
+                LinkedGroup {
+                    GroupNavRow(
                         title = "显式记忆",
                         summary = "全局 ${snapshot.globalMemory.size} · 项目 ${snapshot.projectMemory.size} · 会话 ${snapshot.sessionMemory.size}",
                         icon = Icons.Rounded.AutoStories,
                         badge = if (memTotal > 0) "$memTotal 条" else null,
-                        shape = linkedCardShape(0, 3),
                         onClick = onOpenMemories,
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "个人记录与预算",
                         summary = "个人中心 · 站点用量、兑换码与预算",
                         icon = Icons.Rounded.Insights,
-                        shape = linkedCardShape(1, 3),
                         onClick = onOpenPersonal,
                     )
-                    LinkedNavRow(
+                    GroupDivider()
+                    GroupNavRow(
                         title = "导入加密快照",
                         summary = "用恢复码导入 PORTA3 项目与对话",
                         icon = Icons.Rounded.EnhancedEncryption,
-                        shape = linkedCardShape(2, 3),
                         onClick = onImportProject,
                     )
                 }
 
-                StudioSectionTitle("开源与关于")
-                LinkedCardGroup {
-                    LinkedNavRow(
+                GroupSectionHeader("关于", terminalTag = "ABOUT")
+                LinkedGroup {
+                    GroupNavRow(
                         title = "关于 Porta",
                         summary = if (updateState.hasUpdate && updateState.release != null) {
                             "发现新版本 v${updateState.release.version} · 点击更新"
@@ -271,8 +273,8 @@ private fun SettingsHubView(
                         },
                         icon = Icons.Rounded.Info,
                         badge = if (updateState.hasUpdate) "新版本" else "v${updateState.currentVersion.substringBefore('-')}",
-                        badgeTint = if (updateState.hasUpdate) colors.copperText else colors.accent,
-                        shape = linkedCardShape(0, 1),
+                        badgeTint = if (updateState.hasUpdate) colors.copperText else colors.subText,
+                        monoBadge = !updateState.hasUpdate,
                         onClick = { onNavigate(SettingsSubPage.ABOUT) },
                     )
                 }

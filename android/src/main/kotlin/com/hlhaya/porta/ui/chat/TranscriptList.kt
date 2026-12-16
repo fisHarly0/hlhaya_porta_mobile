@@ -1,28 +1,19 @@
 package com.hlhaya.porta.ui.chat
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
@@ -34,19 +25,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
-import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.components.StudioBadge
-import com.hlhaya.porta.ui.components.portaPressScale
+import com.hlhaya.porta.ui.components.TerminalStatusLine
 import com.hlhaya.porta.ui.theme.ChatMsg
 import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -198,13 +183,20 @@ private fun UserTurnBubble(
                 modifier = Modifier.padding(bottom = 5.dp),
             )
         }
+        val bubbleShape = RoundedCornerShape(
+            topStart = PortaSpacing.radiusL,
+            topEnd = PortaSpacing.radiusL,
+            bottomStart = PortaSpacing.radiusL,
+            bottomEnd = PortaSpacing.space1,
+        )
         Box(
             modifier = Modifier
                 .widthIn(max = 310.dp)
-                .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp, bottomStart = 20.dp, bottomEnd = 6.dp))
-                .background(if (turnMark == "EXCLUDE") colors.panelHi else colors.accentSoft)
+                .clip(bubbleShape)
+                .background(if (turnMark == "EXCLUDE") colors.surfaceSunken else colors.panelHi)
+                .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
                 .combinedClickable(onClick = {}, onLongClick = onLongPress)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
         ) {
             Text(
                 text = msg.content,
@@ -234,6 +226,7 @@ private fun AssistantTurnBlock(
     val colors = LocalPortaColors.current
     val context = LocalContext.current
     val view = LocalView.current
+    var showMoreActions by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4),
@@ -322,13 +315,20 @@ private fun AssistantTurnBlock(
                 PortaHaptics.confirm(view)
                 onCopyFeedback("已复制回复")
             }
-            ReplyActionChip(Icons.Rounded.FormatQuote, "引用回复") { onQuote() }
             ReplyActionChip(Icons.Rounded.Refresh, "重新生成", enabled = !busy) { onRegenerate() }
             ReplyActionChip(Icons.AutoMirrored.Rounded.CallSplit, "从这里分叉", enabled = !busy) { onBranch() }
-            ReplyActionChip(Icons.Rounded.SelectAll, "自由选择文字") { onSelectText() }
-            ReplyActionChip(Icons.Rounded.Share, "分享回复") { onShare() }
-            ReplyActionChip(Icons.Rounded.BookmarkAdd, "存为记忆") { onSaveMemory() }
+            ReplyActionChip(Icons.Rounded.MoreHoriz, "更多回复操作") { showMoreActions = true }
         }
+    }
+
+    if (showMoreActions) {
+        ReplyMoreActionsDialog(
+            onQuote = onQuote,
+            onSelectText = onSelectText,
+            onShare = onShare,
+            onSaveMemory = onSaveMemory,
+            onDismiss = { showMoreActions = false },
+        )
     }
 }
 
@@ -345,7 +345,7 @@ private fun LiveAssistantBlock(
     val pulse = if (motion.enabled) {
         val inf = rememberInfiniteTransition(label = "stream_pulse")
         inf.animateFloat(
-            initialValue = 0.56f,
+            initialValue = 0.62f,
             targetValue = 1.0f,
             animationSpec = infiniteRepeatable(tween(920), RepeatMode.Reverse),
             label = "pulse_alpha",
@@ -355,25 +355,28 @@ private fun LiveAssistantBlock(
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+            modifier = Modifier.padding(bottom = PortaSpacing.space2),
         ) {
             PortaMarkStatic(
                 alpha = pulse,
                 modifier = Modifier.size(16.dp).graphicsLayer {
-                    val s = 0.94f + 0.10f * ((pulse - 0.56f) / 0.44f)
+                    val s = 0.95f + 0.08f * ((pulse - 0.62f) / 0.38f)
                     scaleX = s; scaleY = s
                 },
             )
-            Text(
-                text = if (stream.isEmpty() && thought.isEmpty()) "正在思考…" else "PORTA · $modelName",
-                color = colors.accent,
-                style = PortaType.monoMicro,
-            )
+            if (stream.isEmpty() && thought.isEmpty()) {
+                TerminalStatusLine(label = "thinking", color = colors.accent)
+            } else {
+                Text(text = "PORTA", color = colors.subText, style = PortaType.monoMicro)
+                if (modelName.isNotBlank()) {
+                    Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
+                }
+            }
         }
         if (thought.isNotBlank()) {
-            ThoughtCard(label = "思考中", text = thought, streaming = true)
-            Spacer(Modifier.height(10.dp))
+            ThoughtCard(label = "thinking", text = thought, streaming = true)
+            Spacer(Modifier.height(PortaSpacing.space3))
         }
         if (stream.isNotBlank()) {
             RichMessageBody(
@@ -382,103 +385,8 @@ private fun LiveAssistantBlock(
                 onOpenCodeViewer = onOpenCodeViewer,
                 onCopyFeedback = onCopyFeedback,
             )
-        }
-    }
-}
-
-@Composable
-private fun ThoughtCard(label: String, text: String, streaming: Boolean) {
-    val colors = LocalPortaColors.current
-    val motion = LocalPortaMotion.current
-    val view = LocalView.current
-    var expanded by remember(streaming) { mutableStateOf(streaming) }
-    val chevronRot by animateFloatAsState(if (expanded) 180f else 0f, motion.springSnap(), label = "thought_rot")
-    val preview = remember(text) { text.replace('\n', ' ').trim() }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(PortaSpacing.shapeL)
-            .background(colors.panel)
-            .animateContentSize(animationSpec = motion.enterSpring())
-            .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
-            .clickable(role = Role.Button) { PortaHaptics.tick(view); expanded = !expanded }
-            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = colors.copper, modifier = Modifier.size(15.dp))
-                Text(label, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
-                if (!expanded && preview.isNotBlank()) {
-                    Text(
-                        text = preview,
-                        color = colors.subText.copy(alpha = 0.78f),
-                        style = PortaType.caption,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            Icon(
-                Icons.Rounded.ExpandMore,
-                contentDescription = if (expanded) "收起思考" else "展开思考",
-                tint = colors.subText,
-                modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevronRot },
-            )
-        }
-        if (expanded) {
-            Spacer(Modifier.height(8.dp))
-            Text(text = text, color = colors.subText, style = PortaType.caption)
-        }
-    }
-}
-
-@Composable
-private fun ReplyActionChip(
-    icon: ImageVector,
-    desc: String,
-    enabled: Boolean = true,
-    onClick: () -> Unit,
-) {
-    val colors = LocalPortaColors.current
-    val view = LocalView.current
-    val src = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(PortaSpacing.touchTarget)
-            .clickable(
-                enabled = enabled,
-                interactionSource = src,
-                indication = null,
-                role = Role.Button,
-            ) {
-                PortaHaptics.tick(view)
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .portaPressScale(src, 0.88f)
-                .clip(CircleShape)
-                .indication(src, PortaLiquidIndication(colors.isDark)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = desc,
-                tint = if (enabled) colors.subText else colors.subText.copy(alpha = 0.3f),
-                modifier = Modifier.size(16.dp),
-            )
+            Spacer(Modifier.height(PortaSpacing.space1))
+            CursorMark(color = colors.accent)
         }
     }
 }

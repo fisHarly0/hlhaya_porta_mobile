@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -19,13 +21,16 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hlhaya.porta.PortaController
+import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.chat.BranchGraphSheet
 import com.hlhaya.porta.ui.chat.ChatFloatingTopBar
 import com.hlhaya.porta.ui.chat.ChatToolsDialog
@@ -393,8 +398,30 @@ private fun EmptyHomeStage(
                 transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(150)) },
                 label = "homeGreeting",
             ) { text ->
+                val greetingAnnotated = remember(text) {
+                    buildAnnotatedString {
+                        append(text)
+                        appendInlineContent("porta_cursor", "_")
+                    }
+                }
+                val inlineCursor = remember(colors.accent) {
+                    mapOf(
+                        "porta_cursor" to InlineTextContent(
+                            Placeholder(
+                                width = PortaType.title.fontSize * 0.72f,
+                                height = PortaType.title.lineHeight,
+                                placeholderVerticalAlign = PlaceholderVerticalAlign.Center,
+                            )
+                        ) {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                CursorMark(color = colors.accent)
+                            }
+                        }
+                    )
+                }
                 Text(
-                    text = text,
+                    text = greetingAnnotated,
+                    inlineContent = inlineCursor,
                     color = colors.text,
                     style = PortaType.title,
                     textAlign = TextAlign.Center,
