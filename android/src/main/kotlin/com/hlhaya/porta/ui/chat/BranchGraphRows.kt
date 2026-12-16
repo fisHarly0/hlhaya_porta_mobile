@@ -82,7 +82,7 @@ internal fun AncestorBranchRow(
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("源自父分支 · ${parent.title}", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("在第 ${(forkTurn.coerceAtLeast(0)) + 1} 轮处分叉 · 点击切回父分支", color = colors.subText, fontSize = 11.5.sp)
+                Text("在第 ${(forkTurn.coerceAtLeast(0)) + 1} 轮处分叉 · 点击切回父分支", color = colors.subText, fontSize = 12.sp)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText.copy(alpha = 0.55f), modifier = Modifier.size(17.dp))
         }
@@ -142,7 +142,7 @@ internal fun TurnMetroRow(
                     Text(
                         text = "#${turnIndex + 1}",
                         color = laneColor,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -175,7 +175,7 @@ internal fun TurnMetroRow(
             Text(
                 text = prompt.replace('\n', ' ').trim().ifBlank { "（空提问）" },
                 color = colors.text,
-                fontSize = 13.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -301,7 +301,7 @@ internal fun ForkChildBranchRow(
                     )
                 }
                 Spacer(Modifier.height(3.dp))
-                Text(preview, color = colors.subText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(preview, color = colors.subText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(6.dp))
             Icon(Icons.Rounded.ChevronRight, null, tint = childColor.copy(alpha = 0.75f), modifier = Modifier.size(18.dp))
@@ -338,7 +338,7 @@ internal fun DraftMetroRow(
                 .background(colors.panelHi)
                 .padding(horizontal = 14.dp, vertical = 11.dp),
         ) {
-            Text("当前未发送草稿", color = laneColor, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+            Text("当前未发送草稿", color = laneColor, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(3.dp))
             Text(draft.replace('\n', ' ').trim(), color = colors.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }

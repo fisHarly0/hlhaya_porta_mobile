@@ -117,7 +117,7 @@ fun MemoryManagerDialog(
                 Text(
                     if (scope == "project") "当前对话未归属项目，进入项目后再添加项目记忆。" else "请先发送至少一轮对话后再添加会话级记忆。",
                     color = colors.subText,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                 )
             }
         } else if (list.isEmpty()) {
@@ -157,7 +157,7 @@ fun MemoryManagerDialog(
                                         Text(
                                             item.label.ifBlank { "未命名" },
                                             color = colors.text,
-                                            fontSize = 13.5.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
@@ -266,7 +266,7 @@ private fun MemoryEditorDialog(
                         Text(
                             name,
                             color = if (active) colors.onAccent else colors.subText,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }

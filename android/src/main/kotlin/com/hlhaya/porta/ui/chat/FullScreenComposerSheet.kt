@@ -88,7 +88,7 @@ fun FullScreenComposerSheet(
                 ) {
                     Icon(Icons.Rounded.CloseFullscreen, "收起全屏输入", tint = colors.icon, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("收起", color = colors.text, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+                    Text("收起", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                 }
 
                 val lines = (draft.count { it == '\n' } + 1).coerceAtLeast(1)
@@ -125,7 +125,7 @@ fun FullScreenComposerSheet(
                     Text(
                         "在这里沉浸编辑长文、提示词或代码片段…",
                         color = colors.subText,
-                        fontSize = 16.sp,
+                        fontSize = 17.sp,
                         lineHeight = 25.sp,
                     )
                 }
@@ -133,7 +133,7 @@ fun FullScreenComposerSheet(
                     value = draft,
                     onValueChange = onDraftChange,
                     cursorBrush = SolidColor(colors.accent),
-                    textStyle = TextStyle(color = colors.text, fontSize = 16.sp, lineHeight = 25.sp),
+                    textStyle = TextStyle(color = colors.text, fontSize = 17.sp, lineHeight = 25.sp),
                     modifier = Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = 260.dp)
@@ -175,7 +175,7 @@ fun FullScreenComposerSheet(
         StudioDialog(onDismiss = { confirmClear = false }) {
             Text("清空当前草稿？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("清空后将无法恢复当前未发送的文本内容。", color = colors.subText, fontSize = 13.5.sp)
+            Text("清空后将无法恢复当前未发送的文本内容。", color = colors.subText, fontSize = 14.sp)
             Spacer(Modifier.height(18.dp))
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = { confirmClear = false })
@@ -216,6 +216,6 @@ private fun StudioMiniToolPill(
     ) {
         Icon(icon, label, tint = colors.icon, modifier = Modifier.size(17.dp))
         Spacer(Modifier.width(6.dp))
-        Text(label, color = colors.text, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
     }
 }

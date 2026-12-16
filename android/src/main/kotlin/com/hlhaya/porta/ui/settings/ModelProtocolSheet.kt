@@ -54,7 +54,7 @@ fun ServiceConfigDialog(
         Text(
             "仅支持 HTTPS 端点，凭据只保存在本机硬件加密空间。更换服务或密钥时会先征得你的确认再隔离旧会话。",
             color = colors.subText,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             lineHeight = 17.sp,
         )
         Spacer(Modifier.height(12.dp))
@@ -190,7 +190,7 @@ fun ModelProtocolDialog(
                     else -> "OpenAI Chat Completions：默认兼容路径，保留图片能力"
                 },
                 color = colors.subText,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 lineHeight = 16.sp,
             )
 
@@ -230,7 +230,7 @@ fun ModelProtocolDialog(
             Text("本机单价估算（USD / 百万 Tokens）", color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
-                    Text("输入单价 ($/M)", color = colors.subText, fontSize = 11.5.sp)
+                    Text("输入单价 ($/M)", color = colors.subText, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
                     StudioTextField(
                         value = inputPrice,
@@ -240,7 +240,7 @@ fun ModelProtocolDialog(
                     )
                 }
                 Column(Modifier.weight(1f)) {
-                    Text("输出单价 ($/M)", color = colors.subText, fontSize = 11.5.sp)
+                    Text("输出单价 ($/M)", color = colors.subText, fontSize = 12.sp)
                     Spacer(Modifier.height(4.dp))
                     StudioTextField(
                         value = outputPrice,

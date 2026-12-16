@@ -242,7 +242,7 @@ internal fun AboutSubPage(
                 Text(
                     text = MIT_LICENSE_TEXT,
                     color = colors.text,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     lineHeight = 17.sp,
                     fontFamily = FontFamily.Monospace,
                 )
@@ -282,7 +282,7 @@ internal fun AboutSubPage(
                             Text(
                                 text = item.name,
                                 color = colors.text,
-                                fontSize = 13.5.sp,
+                                fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.weight(1f),
                             )
@@ -372,7 +372,7 @@ private fun PortaBrandHeroCard(version: String, buildLabel: String) {
                     Text(
                         text = "PORTA",
                         color = colors.text,
-                        fontSize = 23.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.6.sp,
                     )
@@ -382,7 +382,7 @@ private fun PortaBrandHeroCard(version: String, buildLabel: String) {
                 Text(
                     text = "轻盈、开源的随身 AI 思考空间",
                     color = colors.subText,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(

@@ -47,6 +47,7 @@ import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.ChatMsg
+import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
@@ -121,7 +122,7 @@ fun TranscriptList(
             } else {
                 AssistantTurnBlock(
                     msg = msg,
-                    modelName = snapshot.model,
+                    modelName = ModelCatalog.shortName(snapshot.model),
                     version = snapshot.versions[msg.line],
                     busy = snapshot.busy,
                     onOpenCodeViewer = onOpenCodeViewer,
@@ -140,7 +141,7 @@ fun TranscriptList(
         if (snapshot.busy || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty()) {
             item(key = "live_stream") {
                 LiveAssistantBlock(
-                    modelName = snapshot.model,
+                    modelName = ModelCatalog.shortName(snapshot.model),
                     thought = snapshot.thought,
                     stream = snapshot.stream,
                     onOpenCodeViewer = onOpenCodeViewer,
@@ -204,7 +205,7 @@ private fun UserTurnBubble(
             Text(
                 text = msg.content,
                 color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
-                fontSize = 15.5.sp,
+                fontSize = 15.sp,
                 lineHeight = 23.sp,
             )
         }
@@ -244,13 +245,13 @@ private fun AssistantTurnBlock(
             Text(
                 text = "PORTA",
                 color = colors.subText,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = FontFamily.Monospace,
                 letterSpacing = 1.6.sp,
             )
             if (modelName.isNotBlank()) {
-                Text("· $modelName", color = colors.subText.copy(alpha = 0.75f), fontSize = 11.5.sp, maxLines = 1)
+                Text("· $modelName", color = colors.subText.copy(alpha = 0.75f), fontSize = 12.sp, maxLines = 1)
             }
         }
 
@@ -300,7 +301,7 @@ private fun AssistantTurnBlock(
                     Text(
                         text = "${version.selected + 1}/${version.count}",
                         color = colors.subText,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         style = TextStyle(fontFeatureSettings = "tnum"),
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
@@ -416,7 +417,7 @@ private fun ThoughtCard(label: String, text: String, streaming: Boolean) {
                 modifier = Modifier.weight(1f),
             ) {
                 Icon(Icons.Rounded.AutoAwesome, null, tint = colors.copper, modifier = Modifier.size(15.dp))
-                Text(label, color = colors.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                Text(label, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 if (!expanded && preview.isNotBlank()) {
                     Text(
                         text = preview,

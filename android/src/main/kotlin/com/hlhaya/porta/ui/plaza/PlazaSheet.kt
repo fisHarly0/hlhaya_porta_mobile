@@ -126,12 +126,12 @@ fun PlazaSheet(
                                 Text(
                                     text = parsedBalance.amount,
                                     color = colors.text,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
                                 )
                                 if (parsedBalance.unit.isNotBlank()) {
-                                    Text(parsedBalance.unit, color = colors.copper, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(parsedBalance.unit, color = colors.copper, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -322,7 +322,7 @@ fun PlazaSheet(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 VendorMark(vendor = meta.vendor, size = 32.dp)
                 Column {
-                    Text(meta.displayName, color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+                    Text(meta.displayName, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                     Text("${group.name} · ${formatGroupRate(group)}", color = colors.copper, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 }
             }

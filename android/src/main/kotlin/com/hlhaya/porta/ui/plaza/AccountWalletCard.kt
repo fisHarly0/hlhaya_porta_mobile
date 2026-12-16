@@ -120,7 +120,7 @@ fun AccountWalletCard(
                         Text(
                             text = displayName,
                             color = colors.text,
-                            fontSize = 16.sp,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -165,7 +165,7 @@ fun AccountWalletCard(
                 verticalAlignment = Alignment.Bottom,
             ) {
                 Column {
-                    Text(parsed.label, color = colors.subText, fontSize = 11.5.sp, fontWeight = FontWeight.Medium)
+                    Text(parsed.label, color = colors.subText, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(3.dp))
                     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
@@ -193,7 +193,7 @@ fun AccountWalletCard(
                             Text(
                                 text = channelLabel,
                                 color = colors.text,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -204,7 +204,7 @@ fun AccountWalletCard(
                             Text(
                                 text = modelCountText,
                                 color = colors.subText,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                             )
                         }

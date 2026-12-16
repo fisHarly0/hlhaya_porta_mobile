@@ -183,7 +183,7 @@ private fun SettingsHubView(
                 size = 38.dp,
             )
             Spacer(Modifier.width(12.dp))
-            Text("设置", color = colors.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+            Text("设置", color = colors.text, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         }
 
         Column(

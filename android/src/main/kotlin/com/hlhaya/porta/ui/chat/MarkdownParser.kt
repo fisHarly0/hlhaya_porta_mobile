@@ -179,7 +179,7 @@ private fun AnnotatedString.Builder.appendInlineStyled(text: String, colors: Por
                     withStyle(
                         SpanStyle(
                             fontFamily = FontFamily.Monospace,
-                            fontSize = 13.5.sp,
+                            fontSize = 14.sp,
                             color = colors.accent,
                             background = colors.panelHi,
                         )

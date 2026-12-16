@@ -87,7 +87,7 @@ internal fun NativeLoginSection(
         Text(
             if (authTab == 1) "邮箱注册即自动登录，同步云端余额与模型目录" else "应用内原生登录，免建密钥直连官方模型广场",
             color = colors.subText,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
         )
     }
 
@@ -103,13 +103,13 @@ internal fun NativeLoginSection(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.VerifiedUser, null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                Text("两步验证（2FA）", color = colors.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Text("两步验证（2FA）", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 "账号 ${account.maskedEmail.ifBlank { "hlhaya" }} 已启用两步验证，请输入验证器中的 6 位动态验证码。",
                 color = colors.subText,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 lineHeight = 18.sp,
             )
             Spacer(Modifier.height(14.dp))
@@ -217,7 +217,7 @@ internal fun NativeLoginSection(
                 Text(
                     "会话令牌经 Android Keystore 硬件加密保存，重启应用自动保持登录；明文密码绝不落盘。",
                     color = colors.subText,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     lineHeight = 16.5.sp,
                 )
                 if (account.agreement.enabled && account.agreement.documents.isNotEmpty()) {
@@ -260,13 +260,13 @@ internal fun NativeLoginSection(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Rounded.Key, null, tint = colors.accent, modifier = Modifier.size(19.dp))
-                    Text("直接粘贴个人密钥", color = colors.text, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
+                    Text("直接粘贴个人密钥", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     "如果你已在网站创建过 API Key，可直接在此粘贴 sk-... 密钥，无需登录密码即可拉取模型目录、实时余额与 90 天用量。",
                     color = colors.subText,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     lineHeight = 18.sp,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -409,7 +409,7 @@ internal fun AccountKeysManagerSection(
                             Text(
                                 text = "${key.name.ifBlank { "密钥 #${key.id}" }}  ·  ${key.masked}",
                                 color = colors.subText,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontFamily = FontFamily.Monospace,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,

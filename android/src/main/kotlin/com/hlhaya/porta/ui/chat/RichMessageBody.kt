@@ -64,7 +64,7 @@ fun RichMessageBody(
                     Text(
                         text = buildInlineStyled(block.text, colors),
                         color = colors.textBody,
-                        fontSize = 15.5.sp,
+                        fontSize = 15.sp,
                         lineHeight = 24.5.sp,
                     )
                 }
@@ -80,7 +80,7 @@ fun RichMessageBody(
                         Text(
                             text = buildInlineStyled(block.text, colors),
                             color = colors.textBody,
-                            fontSize = 15.5.sp,
+                            fontSize = 15.sp,
                             lineHeight = 24.sp,
                             modifier = Modifier.weight(1f),
                         )
@@ -105,7 +105,7 @@ fun RichMessageBody(
                         Text(
                             text = buildInlineStyled(block.text, colors),
                             color = colors.subText,
-                            fontSize = 14.5.sp,
+                            fontSize = 15.sp,
                             lineHeight = 22.sp,
                         )
                     }
@@ -169,7 +169,7 @@ private fun CodeFenceCard(
             Text(
                 text = lang.ifBlank { "code" }.lowercase(),
                 color = colors.subText,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -177,7 +177,7 @@ private fun CodeFenceCard(
                 Text(
                     text = if (wrap) "代码横向滚动" else "代码自动换行",
                     color = colors.subText,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier.clickable { PortaHaptics.tick(view); wrap = !wrap },
                 )
                 Icon(
@@ -205,7 +205,7 @@ private fun CodeFenceCard(
                     Text(
                         if (copied) "已复制" else "复制代码",
                         color = if (copied) colors.accent else colors.subText,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -254,7 +254,7 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
             Text(
                 text = "复制公式",
                 color = colors.accent,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 modifier = Modifier.clickable {
                     copyPlainText(context, raw)
                     PortaHaptics.confirm(view)
@@ -268,7 +268,7 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
                 text = pretty.ifBlank { raw },
                 color = colors.text,
                 fontFamily = FontFamily.Serif,
-                fontSize = 16.sp,
+                fontSize = 17.sp,
                 lineHeight = 24.sp,
             )
         }
@@ -310,7 +310,7 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
                     Text(
                         text = headers.getOrNull(c).orEmpty(),
                         color = colors.text,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.weight(weights[c]),
                     )
@@ -328,7 +328,7 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
                         Text(
                             text = buildInlineStyled(r.getOrNull(c).orEmpty(), colors),
                             color = colors.textBody,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             lineHeight = 18.sp,
                             modifier = Modifier.weight(weights[c]),
                         )
@@ -348,14 +348,14 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     headers.forEach { h ->
-                        Text(h, color = colors.text, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
+                        Text(h, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
                     }
                 }
                 HorizontalDivider(color = colors.subText.copy(alpha = 0.16f), thickness = 1.dp)
                 rows.forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         r.forEach { cell ->
-                            Text(buildInlineStyled(cell, colors), color = colors.textBody, fontSize = 12.5.sp, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
+                            Text(buildInlineStyled(cell, colors), color = colors.textBody, fontSize = 13.sp, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
                         }
                     }
                 }

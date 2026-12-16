@@ -82,7 +82,7 @@ internal fun SettingsInfoNoticeCard(
                 Text(title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.height(8.dp))
-            Text(body, color = colors.subText, fontSize = 12.5.sp, lineHeight = 19.sp)
+            Text(body, color = colors.subText, fontSize = 13.sp, lineHeight = 19.sp)
         }
     }
 }

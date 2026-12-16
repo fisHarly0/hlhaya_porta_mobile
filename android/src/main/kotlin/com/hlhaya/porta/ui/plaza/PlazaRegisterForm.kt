@@ -163,7 +163,7 @@ internal fun RegisterFormCard(
         Text(
             text = "注册成功后将自动登录并加密保持会话状态，重启应用无需反复登录。",
             color = colors.subText,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             lineHeight = 16.5.sp,
         )
         if (agreement.enabled && agreement.documents.isNotEmpty()) {

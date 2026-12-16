@@ -122,7 +122,7 @@ fun FloatingComposer(
                         ) {
                             Icon(Icons.Rounded.Image, null, tint = colors.accent, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("已选图片", color = colors.accent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text("已选图片", color = colors.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.Rounded.Close, "移除图片", tint = colors.accent, modifier = Modifier.size(13.dp))
                         }
@@ -157,7 +157,7 @@ fun FloatingComposer(
                         .padding(top = 4.dp, bottom = 6.dp, end = 4.dp),
                 ) {
                     if (draft.isEmpty()) {
-                        Text(hint, color = colors.subText, fontSize = 15.5.sp, lineHeight = 22.sp)
+                        Text(hint, color = colors.subText, fontSize = 15.sp, lineHeight = 22.sp)
                     }
                     BasicTextField(
                         value = draft,
@@ -166,7 +166,7 @@ fun FloatingComposer(
                         minLines = 1,
                         maxLines = 5,
                         cursorBrush = SolidColor(colors.accent),
-                        textStyle = TextStyle(color = colors.text, fontSize = 15.5.sp, lineHeight = 22.sp),
+                        textStyle = TextStyle(color = colors.text, fontSize = 15.sp, lineHeight = 22.sp),
                         onTextLayout = { layout -> lineCount = layout.lineCount.coerceAtLeast(1) },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -305,7 +305,7 @@ fun FloatingComposer(
                             Text(
                                 text = "$logicalLines 行 · ${draft.length} 字 · 全屏",
                                 color = colors.subText,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                             )

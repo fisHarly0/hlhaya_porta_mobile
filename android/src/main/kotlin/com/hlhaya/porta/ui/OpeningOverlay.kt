@@ -187,7 +187,7 @@ fun OpeningOverlay(
         Text(
             text = "PORTA",
             color = colors.accent,
-            fontSize = 21.sp,
+            fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = FontFamily.Monospace,
             letterSpacing = 5.5.sp,

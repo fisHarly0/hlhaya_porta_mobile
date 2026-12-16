@@ -267,7 +267,7 @@ fun PersonalScreen(
                                         Text(
                                             text = if (name.isBlank()) "其他模型" else meta.displayName,
                                             color = colors.text,
-                                            fontSize = 13.5.sp,
+                                            fontSize = 14.sp,
                                             fontWeight = FontWeight.Medium,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,

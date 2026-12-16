@@ -165,7 +165,7 @@ internal fun OfficialModelPickerBody(
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("没有找到匹配的模型", color = colors.subText, fontSize = 13.5.sp)
+                Text("没有找到匹配的模型", color = colors.subText, fontSize = 14.sp)
             }
         } else {
             val (favRows, vendorSections) = grouped
@@ -236,7 +236,7 @@ private fun FilterChipPill(
         Text(
             text = label,
             color = if (selected) colors.onAccent else colors.text,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
         )
         Text(
@@ -264,7 +264,7 @@ internal fun VendorGroupHeader(title: String, count: Int, vendor: ModelVendor?) 
             }
             Text(title, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
-        Text("$count", color = colors.subText, fontSize = 11.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+        Text("$count", color = colors.subText, fontSize = 12.sp, style = TextStyle(fontFeatureSettings = "tnum"))
     }
 }
 
@@ -288,7 +288,7 @@ private fun ModelCatalogRow(
                     Text(
                         text = meta.displayName,
                         color = if (active) colors.accent else colors.text,
-                        fontSize = 14.5.sp,
+                        fontSize = 15.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -302,7 +302,7 @@ private fun ModelCatalogRow(
                 Text(
                     text = meta.rawId,
                     color = colors.subText,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -344,7 +344,7 @@ internal fun PlazaRateModelRow(
                 Text(
                     text = meta.displayName,
                     color = if (active) colors.accent else colors.text,
-                    fontSize = 14.5.sp,
+                    fontSize = 15.sp,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -353,7 +353,7 @@ internal fun PlazaRateModelRow(
                 Text(
                     text = subtitle,
                     color = colors.subText,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

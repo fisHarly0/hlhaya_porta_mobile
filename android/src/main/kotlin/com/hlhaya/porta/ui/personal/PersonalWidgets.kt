@@ -36,7 +36,7 @@ fun KpiCard(label: String, value: String, sub: String, modifier: Modifier) {
             .background(colors.panel)
             .padding(horizontal = 12.dp, vertical = 13.dp),
     ) {
-        Text(label, color = colors.subText, fontSize = 11.5.sp)
+        Text(label, color = colors.subText, fontSize = 12.sp)
         Spacer(Modifier.height(5.dp))
         Text(
             text = value,
@@ -91,7 +91,7 @@ fun HeatmapStrip(
                                     .clickable { onSelect(day.date) },
                             )
                             Spacer(Modifier.height(4.dp))
-                            Text(day.date.takeLast(2), color = colors.subText, fontSize = 10.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+                            Text(day.date.takeLast(2), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
                         }
                     }
                 }
@@ -131,13 +131,13 @@ fun HeatmapStrip(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("少", color = colors.subText, fontSize = 10.5.sp)
+            Text("少", color = colors.subText, fontSize = 11.sp)
             Spacer(Modifier.width(5.dp))
             listOf(colors.panelHi, colors.accent.copy(0.28f), colors.accent.copy(0.52f), colors.accent.copy(0.78f), colors.accent).forEach { c ->
                 Box(Modifier.padding(horizontal = 1.5.dp).size(10.dp).clip(RoundedCornerShape(2.5.dp)).background(c))
             }
             Spacer(Modifier.width(5.dp))
-            Text("多", color = colors.subText, fontSize = 10.5.sp)
+            Text("多", color = colors.subText, fontSize = 11.sp)
         }
     }
 }
@@ -156,7 +156,7 @@ fun BudgetEditorDialog(
     StudioDialog(onDismiss = onDismiss) {
         Text("本机美元预算上限", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("留空或填 0 关闭对应周期。开启后，临时对话或未配置单价的模型会在发送前提示拦截。", color = colors.subText, fontSize = 12.5.sp, lineHeight = 17.sp)
+        Text("留空或填 0 关闭对应周期。开启后，临时对话或未配置单价的模型会在发送前提示拦截。", color = colors.subText, fontSize = 13.sp, lineHeight = 17.sp)
         Spacer(Modifier.height(12.dp))
         StudioTextField(
             value = daily,

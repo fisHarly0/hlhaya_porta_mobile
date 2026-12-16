@@ -223,7 +223,7 @@ fun ContextControlDialog(
         Text(
             "默认携带最近 10 轮（预算 96 KiB）。扩展后最多携带 64 轮，可能增加模型用量。",
             color = colors.subText,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             lineHeight = 17.sp,
         )
         Spacer(Modifier.height(12.dp))
@@ -257,7 +257,7 @@ fun ContextControlDialog(
                     val mode = snapshot.pins[turnIdx] ?: "NORMAL"
                     LinkedCard(shape = RoundedCornerShape(12.dp), padding = PaddingValues(10.dp)) {
                         Column {
-                            Text("第 ${turnIdx + 1} 轮 · $q", color = colors.text, fontSize = 12.5.sp, maxLines = 1)
+                            Text("第 ${turnIdx + 1} 轮 · $q", color = colors.text, fontSize = 13.sp, maxLines = 1)
                             Spacer(Modifier.height(6.dp))
                             PortaSlidingSegment(
                                 options = listOf("NORMAL" to "默认", "PIN" to "固定", "EXCLUDE" to "排除"),
@@ -300,7 +300,7 @@ fun DocumentPreviewDialog(
                 .verticalScroll(rememberScrollState())
                 .padding(12.dp),
         ) {
-            Text(currentText, color = colors.textBody, fontSize = 13.5.sp, lineHeight = 20.sp)
+            Text(currentText, color = colors.textBody, fontSize = 14.sp, lineHeight = 20.sp)
         }
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

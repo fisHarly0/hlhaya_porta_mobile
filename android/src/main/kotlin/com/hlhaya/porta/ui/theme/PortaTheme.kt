@@ -56,11 +56,11 @@ private val WarmStudioLight = PortaColors(
     accent = Color(0xFF0E6B47),
     accentSoft = Color(0xFFE3EFEA),
     onAccent = Color(0xFFFFFFFF),
-    copper = Color(0xFFC07D2A),
+    copper = Color(0xFF8F5A17),
     copperSoft = Color(0xFFF4EBD9),
     text = Color(0xFF1D1F1E),
     textBody = Color(0xFF2E3330),
-    subText = Color(0xFF787B79),
+    subText = Color(0xFF646866),
     icon = Color(0xFF5C605E),
     scrim = Color(0x38000000),
     error = Color(0xFFC83E37),
@@ -80,7 +80,7 @@ private val GraphiteStudioDark = PortaColors(
     copperSoft = Color(0xFF2B2111),
     text = Color(0xFFF2F4F3),
     textBody = Color(0xFFD7DCDA),
-    subText = Color(0xFF8B9095),
+    subText = Color(0xFF979CA1),
     icon = Color(0xFF9DA2A7),
     scrim = Color(0x7A000000),
     error = Color(0xFFFF6B6B),
@@ -119,7 +119,7 @@ fun resolvePortaColors(
                 panelHi = Color(0xFFEAE5DB),
                 text = Color(0xFF2A2D2B),
                 textBody = Color(0xFF3B403D),
-                subText = Color(0xFF848785),
+                subText = Color(0xFF6C706E),
             )
             ContrastLevel.STANDARD -> WarmStudioLight
             ContrastLevel.HIGH -> WarmStudioLight.copy(

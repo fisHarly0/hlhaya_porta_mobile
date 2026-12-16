@@ -84,7 +84,7 @@ internal fun DrawerAccountBar(
                 Text(
                     text = displayName,
                     color = colors.text,
-                    fontSize = 13.5.sp,
+                    fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -92,7 +92,7 @@ internal fun DrawerAccountBar(
                 Text(
                     text = sub,
                     color = if (signed && parsed.available) colors.copper else colors.subText,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (signed && parsed.available) FontWeight.Medium else FontWeight.Normal,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                     maxLines = 1,
@@ -117,7 +117,7 @@ fun HistoryActionDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text(hit.title.ifBlank { "对话操作" }, color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+        Text(hit.title.ifBlank { "对话操作" }, color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 2)
         Spacer(Modifier.height(12.dp))
         if (filterMode == 2) {
             HistoryMenuRow(Icons.Rounded.RestoreFromTrash, "恢复对话") {
@@ -164,7 +164,7 @@ fun RenameChatDialog(
     val colors = LocalPortaColors.current
     var text by remember(hit) { mutableStateOf(hit.title) }
     StudioDialog(onDismiss = onDismiss) {
-        Text("重命名对话", color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+        Text("重命名对话", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(12.dp))
         StudioTextField(value = text, onValueChange = { text = it }, placeholder = "输入新标题")
         Spacer(Modifier.height(16.dp))
@@ -186,7 +186,7 @@ fun MoveChatDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("选择目标项目", color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+        Text("选择目标项目", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         HistoryMenuRow(Icons.Rounded.ChatBubbleOutline, "移回普通对话区") {
             onMoveTo("")
@@ -209,7 +209,7 @@ fun EraseChatDialog(
 ) {
     val colors = LocalPortaColors.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("彻底删除此对话？", color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+        Text("彻底删除此对话？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text("将从本机加密记录中永久移除「${hit.title}」，无法恢复。", color = colors.subText, fontSize = 13.sp)
         Spacer(Modifier.height(16.dp))
@@ -242,6 +242,6 @@ private fun HistoryMenuRow(
     ) {
         Icon(icon, null, tint = if (danger) colors.error else colors.icon, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(12.dp))
-        Text(label, color = if (danger) colors.error else colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = if (danger) colors.error else colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
     }
 }

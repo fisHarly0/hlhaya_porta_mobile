@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.VisualTransformation
@@ -104,7 +106,7 @@ fun LinkedCard(
             .background(colors.panel)
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+                    Modifier.clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark), role = Role.Button) {
                         PortaHaptics.tick(view)
                         onClick()
                     }
@@ -120,7 +122,7 @@ fun LinkedCard(
 @Composable
 fun StudioSwitch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
@@ -143,10 +145,22 @@ fun StudioSwitch(
             .size(48.dp, 28.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(track.copy(alpha = if (enabled) 1f else 0.45f))
-            .clickable(enabled = enabled, interactionSource = switchSrc, indication = null) {
-                PortaHaptics.tick(view)
-                onCheckedChange(!checked)
-            }
+            .then(
+                if (onCheckedChange != null) {
+                    Modifier.toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        interactionSource = switchSrc,
+                        indication = null,
+                    ) {
+                        PortaHaptics.tick(view)
+                        onCheckedChange(it)
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .padding(3.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -187,7 +201,7 @@ fun LinkedNavRow(
                     Spacer(Modifier.width(14.dp))
                 }
                 Column {
-                    Text(title, color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                    Text(title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     if (summary.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(summary, color = colors.subText, fontSize = 12.sp, lineHeight = 16.sp)
@@ -221,9 +235,25 @@ fun LinkedSwitchRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val colors = LocalPortaColors.current
-    LinkedCard(
-        shape = shape,
-        onClick = if (enabled) ({ onCheckedChange(!checked) }) else null,
+    val view = LocalView.current
+    val rowSrc = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (enabled) Modifier.portaPressScale(rowSrc, 0.99f) else Modifier)
+            .clip(shape)
+            .background(colors.panel)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                interactionSource = rowSrc,
+                indication = PortaLiquidIndication(colors.isDark),
+            ) {
+                PortaHaptics.tick(view)
+                onCheckedChange(it)
+            }
+            .padding(horizontal = 18.dp, vertical = 14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -242,7 +272,7 @@ fun LinkedSwitchRow(
                     Text(
                         title,
                         color = if (enabled) colors.text else colors.subText,
-                        fontSize = 14.5.sp,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     if (summary.isNotBlank()) {
@@ -251,7 +281,7 @@ fun LinkedSwitchRow(
                     }
                 }
             }
-            StudioSwitch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+            StudioSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
         }
     }
 }
@@ -275,7 +305,7 @@ fun <T> LinkedSegmentRow(
                     Spacer(Modifier.width(14.dp))
                 }
                 Column {
-                    Text(title, color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+                    Text(title, color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                     if (summary.isNotBlank()) {
                         Spacer(Modifier.height(2.dp))
                         Text(summary, color = colors.subText, fontSize = 12.sp, lineHeight = 16.sp)
@@ -341,6 +371,7 @@ fun StudioPillButton(
     }
     Box(
         modifier = modifier
+            .heightIn(min = 48.dp)
             .portaPressScale(src, 0.97f)
             .clip(RoundedCornerShape(14.dp))
             .background(bg.copy(alpha = if (enabled) 1f else 0.45f))
@@ -348,6 +379,7 @@ fun StudioPillButton(
                 enabled = enabled,
                 interactionSource = src,
                 indication = PortaLiquidIndication(isDark = primary || danger || colors.isDark),
+                role = Role.Button,
             ) {
                 PortaHaptics.tap(view)
                 onClick()
@@ -355,7 +387,7 @@ fun StudioPillButton(
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = fg, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        Text(text, color = fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
     }
 }
 
@@ -381,7 +413,7 @@ fun StudioIconButton(
             .then(if (lean) Modifier.portaTouchLean(src, 2.dp) else Modifier)
             .clip(CircleShape)
             .background(containerColor)
-            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark), role = Role.Button) {
                 PortaHaptics.tick(view)
                 onClick()
             },
@@ -415,7 +447,7 @@ fun StudioTextField(
             .padding(horizontal = 14.dp, vertical = 12.dp),
     ) {
         if (value.isEmpty()) {
-            Text(placeholder, color = colors.subText, fontSize = 14.5.sp)
+            Text(placeholder, color = colors.subText, fontSize = 15.sp)
         }
         BasicTextField(
             value = value,
@@ -426,7 +458,7 @@ fun StudioTextField(
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             cursorBrush = SolidColor(colors.accent),
-            textStyle = TextStyle(color = colors.text, fontSize = 14.5.sp, lineHeight = 20.sp),
+            textStyle = TextStyle(color = colors.text, fontSize = 15.sp, lineHeight = 20.sp),
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused },

@@ -106,7 +106,7 @@ fun UpdateDialog(
                             if (release.build > 0) append(" (Build ").append(release.build).append(")")
                         },
                         color = colors.accent,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = FontFamily.Monospace,
                     )
@@ -205,7 +205,7 @@ fun UpdateDialog(
                             Text(
                                 text = "${(rawFrac * 100).toInt()}%",
                                 color = colors.accent,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold,
                                 style = TextStyle(fontFeatureSettings = "tnum"),
                             )
@@ -234,7 +234,7 @@ fun UpdateDialog(
                     Text(
                         text = "正在校验 SHA-256 摘要与应用签名证书…",
                         color = colors.accent,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.Medium,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -259,7 +259,7 @@ fun UpdateDialog(
                         Text(
                             text = "安装包已校验通过。请先在系统设置中开启「允许安装来自此来源的应用」，返回后将自动继续安装。",
                             color = colors.text,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             lineHeight = 18.sp,
                         )
                     }
@@ -286,7 +286,7 @@ fun UpdateDialog(
                         Text(
                             text = "安装包完整性与签名校验通过，可直接安装升级",
                             color = colors.accent,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
@@ -313,7 +313,7 @@ fun UpdateDialog(
                         Text(
                             text = state.errorMessage.ifBlank { "更新下载未完成，请重试或改用浏览器下载。" },
                             color = colors.error,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             lineHeight = 18.sp,
                         )
                     }
@@ -328,7 +328,7 @@ fun UpdateDialog(
                             Text(
                                 text = "暂不更新",
                                 color = colors.subText,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(onClick = onDismiss)
@@ -350,7 +350,7 @@ fun UpdateDialog(
                             Text(
                                 text = "忽略此版本",
                                 color = colors.subText,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .clickable(onClick = onIgnoreVersion)
@@ -359,7 +359,7 @@ fun UpdateDialog(
                             Text(
                                 text = "稍后提醒",
                                 color = colors.subText,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))

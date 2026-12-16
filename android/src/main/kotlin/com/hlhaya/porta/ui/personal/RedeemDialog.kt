@@ -24,12 +24,12 @@ fun RedeemCodeDialog(
     var code by remember { mutableStateOf("") }
 
     StudioDialog(onDismiss = onDismiss) {
-        Text("兑换码充值", color = colors.text, fontSize = 17.5.sp, fontWeight = FontWeight.Bold)
+        Text("兑换码充值", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
         Text(
             "输入 hlhaya 余额卡密、订阅兑换码或并发码，兑换成功后立即同步更新你的钱包余额。",
             color = colors.subText,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             lineHeight = 18.sp,
         )
         Spacer(Modifier.height(14.dp))

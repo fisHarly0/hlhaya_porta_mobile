@@ -72,8 +72,8 @@ fun ChatFloatingTopBar(
     val topScrim = remember(colors.bg) {
         Brush.verticalGradient(
             0.00f to colors.bg,
-            0.54f to colors.bg.copy(alpha = 0.88f),
-            0.84f to colors.bg.copy(alpha = 0.36f),
+            0.62f to colors.bg.copy(alpha = 0.94f),
+            0.86f to colors.bg.copy(alpha = 0.6f),
             1.00f to Color.Transparent,
         )
     }
@@ -85,7 +85,7 @@ fun ChatFloatingTopBar(
                 .fillMaxWidth()
                 .background(topScrim)
                 .statusBarsPadding()
-                .height(if (snapshot.currentProject != null) 98.dp else 66.dp),
+                .height(if (snapshot.currentProject != null) 120.dp else 84.dp),
         )
 
         Column(
@@ -160,7 +160,7 @@ fun ChatFloatingTopBar(
                             else -> cleanModel.ifBlank { "Porta" }
                         },
                         color = if (snapshot.isTemporary) colors.copper else colors.text,
-                        fontSize = 13.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -215,7 +215,7 @@ fun ChatFloatingTopBar(
                     Text(
                         text = "项目 · ${proj.name}",
                         color = colors.text,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

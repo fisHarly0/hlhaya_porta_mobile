@@ -406,7 +406,7 @@ private fun EmptyHomeStage(
                 Text(
                     text = "项目空间 · $projectName",
                     color = colors.subText,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                 )
             }
         }

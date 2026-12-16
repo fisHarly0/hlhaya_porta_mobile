@@ -105,7 +105,7 @@ internal fun SiteUsageAnalyticsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("消费与用量趋势", color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+            Text("消费与用量趋势", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(7, 30, 90).forEach { d ->
                     val active = report.days == d
@@ -118,7 +118,7 @@ internal fun SiteUsageAnalyticsSection(
                         Text(
                             text = "${d}天",
                             color = if (active) colors.accent else colors.subText,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier.pointerInput(d) { detectTapGestures { onChangeDays(d) } },
                         )
@@ -158,7 +158,7 @@ internal fun SiteUsageAnalyticsSection(
                 Text(
                     text = focus.date,
                     color = colors.text,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
@@ -202,7 +202,7 @@ internal fun SiteUsageAnalyticsSection(
                                 Text(
                                     text = meta.displayName.ifBlank { row.model },
                                     color = colors.text,
-                                    fontSize = 13.5.sp,
+                                    fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -211,7 +211,7 @@ internal fun SiteUsageAnalyticsSection(
                                 Text(
                                     text = "${formatCny(row.actualCost)} · ${formatTokensCompact(row.totalTokens)}",
                                     color = colors.copper,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
                                 )
@@ -382,9 +382,9 @@ private fun SiteTrendCanvas(
 
         Spacer(Modifier.height(6.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(points.first().date.takeLast(5), color = colors.subText, fontSize = 10.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
-            Text("点按图表查看单日明细", color = colors.subText.copy(alpha = 0.7f), fontSize = 10.5.sp)
-            Text(points.last().date.takeLast(5), color = colors.subText, fontSize = 10.5.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text(points.first().date.takeLast(5), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
+            Text("点按图表查看单日明细", color = colors.subText.copy(alpha = 0.7f), fontSize = 11.sp)
+            Text(points.last().date.takeLast(5), color = colors.subText, fontSize = 11.sp, style = TextStyle(fontFeatureSettings = "tnum"))
         }
     }
 }

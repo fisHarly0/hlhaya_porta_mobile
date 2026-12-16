@@ -125,7 +125,7 @@ fun BranchGraphSheet(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StudioIconButton(Icons.Rounded.Close, "关闭分支图谱", onDismiss, containerColor = colors.panel, size = 36.dp)
                     Column {
-                        Text("分支图谱", color = colors.text, fontSize = 18.5.sp, fontWeight = FontWeight.Bold)
+                        Text("分支图谱", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         val stats = buildString {
                             append("共 ${family.size} 条分支 · $turnCount 轮")
                             if (versionBranchCount > 0) append(" · $versionBranchCount 处多版本")
@@ -155,7 +155,7 @@ fun BranchGraphSheet(
                             .padding(horizontal = 11.dp, vertical = 7.dp),
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.CallSplit, null, tint = colors.accent, modifier = Modifier.size(15.dp))
-                        Text("新建分支", color = colors.accent, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                        Text("新建分支", color = colors.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -192,7 +192,7 @@ fun BranchGraphSheet(
                             Text(
                                 text = if (idx == 0 && branch.parentId.isEmpty()) "主线" else branch.title.removePrefix("分支 · ").take(14),
                                 color = if (branch.isCurrent) c else colors.text,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = if (branch.isCurrent) FontWeight.SemiBold else FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -311,12 +311,12 @@ fun BranchGraphSheet(
                                 Box(Modifier.size(10.dp).clip(CircleShape).background(oColor))
                                 Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(other.title, color = colors.text, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(other.title, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val meta = buildString {
                                         if (other.forkTurn >= 0) append("第 ${other.forkTurn + 1} 轮分叉 · ")
                                         append(if (other.turns > 0) "${other.turns} 轮对话" else "草稿待发")
                                     }
-                                    Text(meta, color = colors.subText, fontSize = 11.5.sp)
+                                    Text(meta, color = colors.subText, fontSize = 12.sp)
                                 }
                                 Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
                             }

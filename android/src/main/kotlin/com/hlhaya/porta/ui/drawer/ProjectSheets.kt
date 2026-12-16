@@ -42,7 +42,7 @@ fun CreateProjectDialog(
     StudioDialog(onDismiss = onDismiss) {
         Text("新建项目空间", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("项目可独立设定专属模型、系统指令和背景资料，与普通对话隔离管理。", color = colors.subText, fontSize = 12.5.sp)
+        Text("项目可独立设定专属模型、系统指令和背景资料，与普通对话隔离管理。", color = colors.subText, fontSize = 13.sp)
         Spacer(Modifier.height(14.dp))
         StudioTextField(value = name, onValueChange = { name = it }, placeholder = "例如：Porta 移动端设计")
         Spacer(Modifier.height(16.dp))
@@ -147,7 +147,7 @@ fun ProjectDetailDialog(
 
     if (confirmDelete) {
         StudioDialog(onDismiss = { confirmDelete = false }) {
-            Text("删除项目「${project.name}」？", color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+            Text("删除项目「${project.name}」？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(6.dp))
             Text("删除项目后原有对话将保留并移回普通对话区。", color = colors.subText, fontSize = 13.sp)
             Spacer(Modifier.height(16.dp))
@@ -182,7 +182,7 @@ fun ProjectExportDialog(
         Text(
             "仅包含非回收站对话、回答版本、项目设定与排除标记，不含草稿、凭据或思考原文。请将下方恢复码与文件分开保存：",
             color = colors.subText,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             lineHeight = 18.sp,
         )
         Spacer(Modifier.height(12.dp))
@@ -234,7 +234,7 @@ fun ImportProjectDialog(
     StudioDialog(onDismiss = onDismiss, secure = true) {
         Text("导入项目快照（PORTA3）", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(6.dp))
-        Text("输入导出时生成的恢复码后选择 .porta 快照文件，将在当前空间作为归档新项目安全导入。", color = colors.subText, fontSize = 12.5.sp)
+        Text("输入导出时生成的恢复码后选择 .porta 快照文件，将在当前空间作为归档新项目安全导入。", color = colors.subText, fontSize = 13.sp)
         Spacer(Modifier.height(12.dp))
         StudioTextField(value = code, onValueChange = { code = it }, placeholder = "粘贴恢复码")
         Spacer(Modifier.height(16.dp))

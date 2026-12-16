@@ -277,7 +277,7 @@ fun WorkspaceDrawer(
                                 ) {
                                     Icon(Icons.Rounded.FolderOpen, null, tint = colors.copper, modifier = Modifier.size(28.dp))
                                     Spacer(Modifier.height(8.dp))
-                                    Text("还没有项目空间", color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
+                                    Text("还没有项目空间", color = colors.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                                     Spacer(Modifier.height(4.dp))
                                     Text("为不同任务独立设定指令、模型和记忆，并支持 PORTA3 加密快照。", color = colors.subText, fontSize = 12.sp)
                                     Spacer(Modifier.height(12.dp))
@@ -319,7 +319,7 @@ fun WorkspaceDrawer(
                                                 append(proj.model.ifBlank { proj.background.ifBlank { "专属项目工作区" } })
                                                 if (proj.archived) append(" · 已归档")
                                             }
-                                            Text(subtitle, color = colors.subText, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(subtitle, color = colors.subText, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         }
                                     }
                                     if (active) StudioBadge("当前", colors.accent, colors.panel)
