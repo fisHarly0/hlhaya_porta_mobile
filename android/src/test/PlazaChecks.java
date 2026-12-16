@@ -74,7 +74,22 @@ final class PlazaChecks {
         denied(()->r.endpoint(s.base(),s.key(),"chat/completions",Relay.payload("chat/wide",new JSONArray(),"hi",false)));
         denied(()->r.endpoint(s.base(),s.key(),"chat/completions",payload));
         s.select(p,22,"chat/wide");
-        check(!backup.equals(s.backupScope()) && !s.active.has("compose"),"group isolation");
+        check(backup.equals(s.backupScope()) && first==s.active && "private draft".equals(s.active.optString("compose")),"same-account cross-group continuity");
+        check(s.group==22 && "chat/wide".equals(s.active.optString("model")),"group model updated");
+        // Different hlhaya account strictly isolates history & drafts
+        String otherToken="TEST-OTHER-9876543210abcdefghijklmnopq";
+        JSONObject otherGrant=new JSONObject().put("token_type","Bearer").put("scope",Plaza.SCOPE).put("sub","two")
+                .put("access_token",otherToken).put("expires_in",600);
+        JSONObject otherCatalog=new JSONObject().put("groups",groups).put("sub","two");
+        Plaza.Transport otherHttp=(path,post,bearer)->{
+            if(path.equals("/api/v1/porta/model-plaza") && otherToken.equals(bearer)) return otherCatalog;
+            if(path.equals("/oauth/revoke")) return new JSONObject();
+            throw new AssertionError(path);
+        };
+        Plaza other=Plaza.adopt(otherHttp,otherGrant,System.nanoTime());
+        s.select(other,22,"chat/wide");
+        check(!backup.equals(s.backupScope()) && first!=s.active && !s.active.has("compose"),"cross-account isolation");
+        other.revoke();
         s.leave();
         check(!s.local.toString().contains(token) && "original".equals(s.key()),"no grant on disk");
         p.revoke();

@@ -37,7 +37,8 @@ for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','Rich
   assert.ok(pbx.includes('path = '+filename+';') && existsSync(file('ios/Porta/' + filename)))
 }
 assert.ok(!read('android/build.ps1').includes('..\\..\\artwork'))
-assert.equal(read('android/src/main/AndroidManifest.xml').match(/<uses-permission/g)?.length, 1)
+const manifestPermissions = [...read('android/src/main/AndroidManifest.xml').matchAll(/<uses-permission\s+android:name="([^"]+)"/g)].map(m => m[1]).sort()
+assert.deepEqual(manifestPermissions, ['android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'], 'unexpected Android permission')
 
 // 折面须和原始图标一致。首页和开场复用同一绘制器，防止切换时标志突然变形。
 const drawing = read('artwork/06-p01.svg')

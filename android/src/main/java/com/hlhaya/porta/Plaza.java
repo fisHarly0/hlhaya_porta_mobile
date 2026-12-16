@@ -79,12 +79,15 @@ final class Plaza {
     private final Transport transport;
     private volatile String token;
     private final String subject;
-    private final long deadline;
+    private volatile long deadline;
     private volatile JSONArray groups=new JSONArray();
     JSONObject report;
     static Plaza exchange(Transport transport,String form) throws Exception {
         long start=System.nanoTime();
-        Plaza session=new Plaza(transport,transport.send("/oauth/token",form,null),start);
+        return adopt(transport,transport.send("/oauth/token",form,null),start);
+    }
+    static Plaza adopt(Transport transport,JSONObject grant,long start) throws Exception {
+        Plaza session=new Plaza(transport,grant,start);
         try { session.refresh(); return session; }
         catch(Exception e) { session.revoke(); throw e; }
     }
@@ -96,6 +99,17 @@ final class Plaza {
         if(!token.matches("[a-zA-Z0-9._~-]{32,1024}") || !subject.matches("[a-zA-Z0-9._~-]{1,128}") ||
                 !"Bearer".equals(grant.opt("token_type")) || !SCOPE.equals(grant.opt("scope")) || ttl>3600)
             throw new Relay.Denied();
+        deadline=start+ttl*1000000000L;
+    }
+    synchronized void replaceGrant(JSONObject grant,long start) throws Exception {
+        if(token.isEmpty()) throw new Relay.Denied();
+        String nextToken=field(grant,"access_token");
+        String nextSub=field(grant,"sub");
+        long ttl=positive(grant,"expires_in");
+        if(!nextToken.matches("[a-zA-Z0-9._~-]{32,1024}") || !subject.equals(nextSub) ||
+                !"Bearer".equals(grant.opt("token_type")) || !SCOPE.equals(grant.opt("scope")) || ttl>3600)
+            throw new Relay.Denied();
+        token=nextToken;
         deadline=start+ttl*1000000000L;
     }
     private static String field(JSONObject data,String key) throws Exception {
@@ -121,8 +135,33 @@ final class Plaza {
             throw new Relay.Denied();
         target.put(key,value);
     }
+    private static void optionalLabel(JSONObject source,JSONObject target,String key) throws JSONException {
+        Object value=source.opt(key);
+        if(value instanceof String) {
+            String clean=((String)value).trim();
+            if(Relay.validModel(clean)) target.put(key,clean);
+        }
+    }
+    private static void optionalPositiveLong(JSONObject source,JSONObject target,String key,long max) throws JSONException {
+        Object value=source.opt(key);
+        if(value instanceof Number) {
+            double n=((Number)value).doubleValue();
+            if(n>0 && n<=max && n==Math.rint(n)) target.put(key,(long)n);
+        }
+    }
+    private static void optionalNonNegDouble(JSONObject source,JSONObject target,String key) throws JSONException {
+        Object value=source.opt(key);
+        if(value instanceof Number) {
+            double n=((Number)value).doubleValue();
+            if(Double.isFinite(n) && n>=0) target.put(key,n);
+        }
+    }
     String token() { return System.nanoTime()-deadline>=0?"":token; }
     long remaining() { return Math.max(0,(deadline-System.nanoTime())/1000000L); }
+    long renewDelayMs() { long left=remaining(); return left<=60000L?0L:left-60000L; }
+    boolean needsRenew() { return remaining()<=60000L; }
+    String subject() { return subject; }
+    String accountScope() throws Exception { return hash(ISSUER+"\n"+subject); }
     String scope(long group) throws Exception { return hash(ISSUER+"\n"+subject+"\n"+group); }
     void refresh() throws Exception {
         groups=new JSONArray(); report=null;
@@ -147,7 +186,13 @@ final class Plaza {
                 if(!names.add(label)) throw new Relay.Denied();
                 JSONObject item=new JSONObject().put("name",label);
                 rate(m,item,"rate_multiplier",false);
-                rate(m,item,"fixed_sale_rate",false); models.put(item);
+                rate(m,item,"fixed_sale_rate",false);
+                optionalLabel(m,item,"display_name");
+                optionalLabel(m,item,"provider");
+                optionalPositiveLong(m,item,"context_window",100_000_000L);
+                optionalNonNegDouble(m,item,"input_price");
+                optionalNonNegDouble(m,item,"output_price");
+                models.put(item);
             }
             result.put(clean);
         }

@@ -1,6 +1,9 @@
 package com.hlhaya.porta.ui.drawer
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -14,17 +17,92 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
+import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextField
+import com.hlhaya.porta.ui.components.portaPressScale
+import com.hlhaya.porta.ui.plaza.AccountAvatar
+import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.HistoryHit
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
+import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.ProjectItem
+
+@Composable
+internal fun DrawerAccountBar(
+    snapshot: PortaSnapshot,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val view = LocalView.current
+    val src = remember { MutableInteractionSource() }
+    val signed = snapshot.isOfficial || snapshot.account.signedIn || snapshot.groups.isNotEmpty()
+    val displayName = snapshot.account.displayName.ifBlank { if (snapshot.isOfficial) "hlhaya 官方空间" else "登录 hlhaya 账号" }
+    val balRaw = when {
+        snapshot.balance != "额度暂不可用" -> snapshot.balance
+        snapshot.account.balanceText.isNotBlank() -> snapshot.account.balanceText
+        else -> ""
+    }
+    val parsed = remember(balRaw) { ModelCatalog.parseBalance(balRaw) }
+    val sub = when {
+        signed && parsed.available -> "${parsed.amount} ${parsed.unit}".trim()
+        signed && snapshot.account.email.isNotBlank() -> snapshot.account.email
+        signed -> "api.hlhaya.cn · 已连接"
+        else -> "同步官方模型与余额"
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        modifier = Modifier
+            .fillMaxWidth()
+            .portaPressScale(src, 0.98f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(colors.panel)
+            .border(1.dp, colors.border, RoundedCornerShape(16.dp))
+            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+                PortaHaptics.tick(view)
+                onClick()
+            }
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f).padding(end = 6.dp),
+        ) {
+            AccountAvatar(name = if (signed) displayName else "H", size = 34.dp, official = signed)
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = displayName,
+                    color = colors.text,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = sub,
+                    color = if (signed && parsed.available) colors.copper else colors.subText,
+                    fontSize = 11.5.sp,
+                    fontWeight = if (signed && parsed.available) FontWeight.Medium else FontWeight.Normal,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText, modifier = Modifier.size(18.dp))
+    }
+}
 
 @Composable
 fun HistoryActionDialog(

@@ -76,6 +76,8 @@ final class AnswerActions {
             valid();
             if(!Relay.validModel(model)) throw new AnswerVersions.Rejected(AnswerVersions.Issue.INVALID);
             payload=versions.payload(model,space.optBoolean("stream",true));
+            String effort=PortaController.cleanEffort(space.optString("reasoningEffort",""));
+            if(!effort.isEmpty() && spaces.plaza==null) payload.put("reasoning_effort",effort);
             ActivityStats.guard(space,payload.getString("model"),temporary);
             Relay.base(base);
             Relay.checkKey(key);

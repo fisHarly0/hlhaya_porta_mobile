@@ -1,6 +1,7 @@
 package com.hlhaya.porta.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -44,6 +45,7 @@ fun ChatToolsDialog(
     onDictate: () -> Unit,
     onOpenContext: () -> Unit,
     onOpenMemories: () -> Unit,
+    onOpenBranches: () -> Unit,
     onToggleTemporary: () -> Unit,
     onExportMarkdown: () -> Unit,
     onDismiss: () -> Unit,
@@ -72,9 +74,17 @@ fun ChatToolsDialog(
                 }
             }
             if (hasMessages) {
-                StudioPillButton("复制整段对话 Markdown", primary = false, modifier = Modifier.fillMaxWidth()) {
-                    onDismiss()
-                    onExportMarkdown()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!isTemporary) {
+                        StudioPillButton("分支图谱", primary = false, modifier = Modifier.weight(1f)) {
+                            onDismiss()
+                            onOpenBranches()
+                        }
+                    }
+                    StudioPillButton("复制 Markdown", primary = false, modifier = Modifier.weight(1f)) {
+                        onDismiss()
+                        onExportMarkdown()
+                    }
                 }
             }
         }
@@ -84,11 +94,13 @@ fun ChatToolsDialog(
 @Composable
 fun QuickModelDialog(
     snapshot: PortaSnapshot,
+    onSelectModel: (String) -> Unit,
     onOpenPlaza: () -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val view = LocalView.current
     val allModels = remember(snapshot.models, snapshot.profiles, snapshot.model) {
         buildList {
             if (snapshot.model.isNotBlank()) add(snapshot.model)
@@ -130,6 +142,11 @@ fun QuickModelDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (active) colors.accentSoft else colors.panelHi)
+                            .clickable(enabled = !active) {
+                                PortaHaptics.tick(view)
+                                onSelectModel(m)
+                                onDismiss()
+                            }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
                     ) {
                         Text(m, color = if (active) colors.accent else colors.text, fontSize = 13.5.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
@@ -254,7 +271,7 @@ private fun ToolGridCard(
     val src = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .portaPressScale(src, 0.94f)
+            .portaPressScale(src, 0.965f)
             .clip(RoundedCornerShape(16.dp))
             .background(colors.panelHi.copy(alpha = if (enabled) 1f else 0.45f))
             .clickable(enabled = enabled, interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
@@ -285,5 +302,92 @@ private fun SheetMenuRow(icon: ImageVector, label: String, onClick: () -> Unit) 
         Icon(icon, null, tint = colors.icon, modifier = Modifier.size(19.dp))
         Spacer(Modifier.width(12.dp))
         Text(label, color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+private data class ThinkingOption(val value: String, val title: String, val desc: String, val badge: String = "")
+
+private val THINKING_OPTIONS = listOf(
+    ThinkingOption("", "自动（模型默认）", "遵循模型或站点默认思考策略，不额外覆写"),
+    ThinkingOption("none", "关闭思考", "优先直接作答，响应更快、消耗更低"),
+    ThinkingOption("low", "低强度", "轻度快速推理，适合日常问答与简单代码", "LOW"),
+    ThinkingOption("medium", "中强度", "平衡思考深度与速度，适合多数分析写作", "MED"),
+    ThinkingOption("high", "高强度", "深度多步推演，适合复杂架构与排错", "HIGH"),
+    ThinkingOption("xhigh", "极高强度", "最大推理预算，适合难题攻坚（消耗更高）", "MAX"),
+)
+
+@Composable
+fun ThinkingEffortDialog(
+    current: String,
+    isPlazaMode: Boolean,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val view = LocalView.current
+    StudioDialog(onDismiss = onDismiss) {
+        Text("思考强度", color = colors.text, fontSize = 17.5.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = "通过标准 reasoning_effort 参数调节支持推理模型的思考深度。",
+            color = colors.subText,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+        )
+        Spacer(Modifier.height(12.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            THINKING_OPTIONS.forEach { opt ->
+                val selected = current == opt.value
+                val isMax = opt.value == "xhigh"
+                val accentColor = if (isMax) colors.copper else colors.accent
+                val softColor = if (isMax) colors.copperSoft else colors.accentSoft
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (selected) softColor else colors.panelHi)
+                        .border(1.dp, if (selected) accentColor.copy(alpha = 0.55f) else colors.border, RoundedCornerShape(14.dp))
+                        .clickable {
+                            PortaHaptics.tick(view)
+                            onSelect(opt.value)
+                            onDismiss()
+                        }
+                        .padding(horizontal = 13.dp, vertical = 11.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = opt.title,
+                                color = if (selected) accentColor else colors.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (opt.badge.isNotEmpty()) {
+                                StudioBadge(opt.badge, fg = accentColor, bg = if (selected) colors.panel else softColor)
+                            }
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(opt.desc, color = colors.subText, fontSize = 11.5.sp, lineHeight = 16.sp)
+                    }
+                    if (selected) {
+                        Icon(Icons.Rounded.CheckCircle, null, tint = accentColor, modifier = Modifier.size(19.dp))
+                    }
+                }
+            }
+        }
+        if (isPlazaMode) {
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "提示：当前处于免密钥模型广场模式，需服务端放行 reasoning_effort 字段后生效；通道密钥模式下立即生效。",
+                color = colors.subText,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
+            )
+        }
     }
 }

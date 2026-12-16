@@ -35,32 +35,32 @@ data class MotionConfig(val speed: MotionSpeed) {
     val enabled: Boolean get() = activeSpeed != MotionSpeed.OFF
 
     fun snapBouncy(): AnimationSpec<Float> = when (activeSpeed) {
-        MotionSpeed.NORMAL -> spring(dampingRatio = 0.58f, stiffness = 420f)
-        MotionSpeed.FAST -> spring(dampingRatio = 0.72f, stiffness = 1200f)
+        MotionSpeed.NORMAL -> spring(dampingRatio = 0.88f, stiffness = 780f)
+        MotionSpeed.FAST -> spring(dampingRatio = 0.94f, stiffness = 1400f)
         MotionSpeed.OFF -> snap()
     }
 
     fun springSoft(): AnimationSpec<Float> = when (activeSpeed) {
-        MotionSpeed.NORMAL -> spring(dampingRatio = 0.85f, stiffness = 360f)
-        MotionSpeed.FAST -> spring(dampingRatio = 0.90f, stiffness = 1200f)
+        MotionSpeed.NORMAL -> spring(dampingRatio = 0.92f, stiffness = 420f)
+        MotionSpeed.FAST -> spring(dampingRatio = 0.96f, stiffness = 1100f)
         MotionSpeed.OFF -> snap()
     }
 
     fun springSnap(): AnimationSpec<Float> = when (activeSpeed) {
-        MotionSpeed.NORMAL -> spring(dampingRatio = 0.90f, stiffness = 520f)
-        MotionSpeed.FAST -> spring(dampingRatio = 0.95f, stiffness = 1500f)
+        MotionSpeed.NORMAL -> spring(dampingRatio = 0.92f, stiffness = 680f)
+        MotionSpeed.FAST -> spring(dampingRatio = 0.96f, stiffness = 1500f)
         MotionSpeed.OFF -> snap()
     }
 
     fun springJelly(): AnimationSpec<Float> = when (activeSpeed) {
-        MotionSpeed.NORMAL -> spring(dampingRatio = 0.48f, stiffness = 280f)
-        MotionSpeed.FAST -> spring(dampingRatio = 0.68f, stiffness = 1000f)
+        MotionSpeed.NORMAL -> spring(dampingRatio = 0.84f, stiffness = 560f)
+        MotionSpeed.FAST -> spring(dampingRatio = 0.92f, stiffness = 1200f)
         MotionSpeed.OFF -> snap()
     }
 
     fun <T> enterSpring(): FiniteAnimationSpec<T> = when (activeSpeed) {
-        MotionSpeed.NORMAL -> spring(dampingRatio = 0.85f, stiffness = 360f)
-        MotionSpeed.FAST -> spring(dampingRatio = 0.90f, stiffness = 1200f)
+        MotionSpeed.NORMAL -> spring(dampingRatio = 0.90f, stiffness = 460f)
+        MotionSpeed.FAST -> spring(dampingRatio = 0.95f, stiffness = 1200f)
         MotionSpeed.OFF -> snap()
     }
 
@@ -83,14 +83,19 @@ object PortaHaptics {
     }
 
     fun tap(view: View) {
-        view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+        val code = if (Build.VERSION.SDK_INT >= 34) {
+            HapticFeedbackConstants.SEGMENT_TICK
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        view.performHapticFeedback(code)
     }
 
     fun confirm(view: View) {
         val code = if (Build.VERSION.SDK_INT >= 30) {
             HapticFeedbackConstants.CONFIRM
         } else {
-            HapticFeedbackConstants.CONTEXT_CLICK
+            HapticFeedbackConstants.CLOCK_TICK
         }
         view.performHapticFeedback(code)
     }

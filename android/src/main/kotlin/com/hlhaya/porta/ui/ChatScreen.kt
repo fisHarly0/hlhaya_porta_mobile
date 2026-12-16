@@ -1,32 +1,33 @@
 package com.hlhaya.porta.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hlhaya.porta.PortaController
+import com.hlhaya.porta.ui.chat.BranchGraphSheet
 import com.hlhaya.porta.ui.chat.ChatFloatingTopBar
 import com.hlhaya.porta.ui.chat.ChatToolsDialog
 import com.hlhaya.porta.ui.chat.CodeViewerOverlay
@@ -35,26 +36,20 @@ import com.hlhaya.porta.ui.chat.DocumentPreviewDialog
 import com.hlhaya.porta.ui.chat.FloatingComposer
 import com.hlhaya.porta.ui.chat.FreeSelectOverlay
 import com.hlhaya.porta.ui.chat.FullScreenComposerSheet
+import com.hlhaya.porta.ui.chat.HomeGreetings
 import com.hlhaya.porta.ui.chat.JumpToLatestPill
 import com.hlhaya.porta.ui.chat.QuickModelDialog
 import com.hlhaya.porta.ui.chat.TempExitConfirmDialog
+import com.hlhaya.porta.ui.chat.ThinkingEffortDialog
 import com.hlhaya.porta.ui.chat.TranscriptList
-import com.hlhaya.porta.ui.components.PortaLiquidIndication
-import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
-import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.copyPlainText
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.launch
 
-private val HOME_SHORTCUTS = listOf(
-    Triple("写点东西", Icons.Rounded.EditNote, "帮我起草一段文字："),
-    Triple("总结内容", Icons.Rounded.Summarize, "请帮我提炼以下内容的核心要点：\n"),
-    Triple("找找灵感", Icons.Rounded.Lightbulb, "给我 5 个有创意的点子，关于："),
-    Triple("翻译文字", Icons.Rounded.Translate, "请将下面这段文字自然地翻译成中文：\n"),
-)
+private const val DEFAULT_HOME_GREETING = "今天想聊点什么？"
 
 /**
  * Primary chat screen: floating frosted top bar, borderless empty state, streaming transcript,
@@ -65,6 +60,7 @@ fun ChatScreen(
     snapshot: PortaSnapshot,
     controller: PortaController,
     markAlpha: Float,
+    openingActive: Boolean,
     onAnchorBounds: (Rect) -> Unit,
     onOpenDrawer: () -> Unit,
     onOpenProject: (String) -> Unit,
@@ -76,7 +72,6 @@ fun ChatScreen(
 ) {
     val colors = LocalPortaColors.current
     val context = LocalContext.current
-    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val hazeState = remember { HazeState() }
     val listState = rememberLazyListState()
@@ -100,6 +95,20 @@ fun ChatScreen(
     var showContextDialog by remember(snapshot.space) { mutableStateOf(false) }
     var showTempExitConfirm by remember(snapshot.space) { mutableStateOf(false) }
     var showModelPicker by remember(snapshot.space) { mutableStateOf(false) }
+    var showThinkingDialog by remember(snapshot.space) { mutableStateOf(false) }
+    var showBranchGraph by remember(snapshot.space) { mutableStateOf(false) }
+    var greetingSeed by remember { mutableIntStateOf(0) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        var seenFirstResume = false
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                if (seenFirstResume) greetingSeed++ else seenFirstResume = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var codeViewer by remember(snapshot.space) { mutableStateOf<Pair<String, String>?>(null) }
     var selectTextContent by remember(snapshot.space) { mutableStateOf<String?>(null) }
     var previewDismissed by remember(snapshot.space, snapshot.previewPages) { mutableStateOf(false) }
@@ -113,14 +122,18 @@ fun ChatScreen(
         }
     }
 
+    val activeHaze = if (hasConversation && !openingActive) hazeState else null
+
     Box(modifier = modifier.fillMaxSize().background(colors.bg)) {
-        // Scrollable / Main content marked as hazeSource for real-time frosted top & bottom islands
-        Box(modifier = Modifier.fillMaxSize().hazeSource(hazeState)) {
+        // Only engage Haze offscreen source capture when messages actually scroll under frosted islands
+        Box(modifier = Modifier.fillMaxSize().then(if (activeHaze != null) Modifier.hazeSource(activeHaze) else Modifier)) {
             if (!hasConversation) {
                 EmptyHomeStage(
                     markAlpha = markAlpha,
+                    greetingKey = "${snapshot.space}_${snapshot.index}_${snapshot.account.displayName}_$greetingSeed",
+                    projectName = snapshot.currentProject?.name.orEmpty(),
+                    displayName = snapshot.account.displayName,
                     onAnchorBounds = onAnchorBounds,
-                    onPickShortcut = { prompt -> updateDraft(prompt) },
                 )
             } else {
                 TranscriptList(
@@ -141,6 +154,7 @@ fun ChatScreen(
                     onRegenerate = { controller.regenerate(it) },
                     onSelectVersion = { line, ver -> controller.selectVersion(line, ver) },
                     onEditAndBranch = { q, text -> controller.editQuestion(q, text) },
+                    onBranchTurn = { q -> controller.branch(q) },
                     onMarkTurn = { turn, mode -> controller.mark(turn, mode) },
                     onCopyFeedback = { controller.toast(it) },
                 )
@@ -150,7 +164,7 @@ fun ChatScreen(
         ChatFloatingTopBar(
             snapshot = snapshot,
             hasConversation = hasConversation,
-            hazeState = hazeState,
+            hazeState = activeHaze,
             onAnchorBounds = onAnchorBounds,
             onOpenDrawer = onOpenDrawer,
             onTapModelPill = {
@@ -160,7 +174,11 @@ fun ChatScreen(
                     else -> showModelPicker = true
                 }
             },
-            onNewChat = { controller.newChat() },
+            onOpenBranches = { showBranchGraph = true },
+            onNewChat = {
+                greetingSeed++
+                controller.newChat()
+            },
             onOpenProject = onOpenProject,
             modifier = Modifier.align(Alignment.TopCenter),
         )
@@ -168,7 +186,7 @@ fun ChatScreen(
         // Floating frosted "Jump to latest" pill rendered outside hazeSource for real RenderEffect blur
         JumpToLatestPill(
             visible = hasConversation && showJumpLatest,
-            hazeState = hazeState,
+            hazeState = activeHaze,
             onClick = {
                 scope.launch {
                     val last = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
@@ -189,16 +207,23 @@ fun ChatScreen(
             hint = "给 Porta 发消息",
             busy = snapshot.busy,
             hasPhoto = snapshot.hasPhoto,
+            reasoningEffort = snapshot.reasoningEffort,
             extended = snapshot.extended,
             extract = snapshot.extract,
-            hazeState = hazeState,
+            hazeState = activeHaze,
             onRemovePhoto = { controller.removePhoto() },
             onOpenTools = { showTools = true },
+            onOpenThinkingEffort = { showThinkingDialog = true },
             onOpenFullScreen = { showFullComposer = true },
             onOpenContext = { showContextDialog = true },
             onSend = {
                 controller.draft(localDraft)
-                controller.send()
+                if (!snapshot.isOfficial && !snapshot.isTemporary && snapshot.model.isBlank()) {
+                    controller.toast("请先登录 hlhaya，当前输入已为你保留")
+                    onOpenPlaza()
+                } else {
+                    controller.send()
+                }
             },
             onStop = { controller.stop() },
             modifier = Modifier.align(Alignment.BottomCenter),
@@ -215,6 +240,7 @@ fun ChatScreen(
             onDictate = { controller.dictate() },
             onOpenContext = { showContextDialog = true },
             onOpenMemories = { onOpenMemories(null) },
+            onOpenBranches = { showBranchGraph = true },
             onToggleTemporary = { if (snapshot.isTemporary) showTempExitConfirm = true else controller.temporary(true) },
             onExportMarkdown = {
                 val md = controller.markdown()
@@ -230,9 +256,29 @@ fun ChatScreen(
     if (showModelPicker) {
         QuickModelDialog(
             snapshot = snapshot,
+            onSelectModel = { controller.selectModel(it) },
             onOpenPlaza = onOpenPlaza,
             onOpenSettings = onOpenSettings,
             onDismiss = { showModelPicker = false },
+        )
+    }
+
+    if (showThinkingDialog) {
+        ThinkingEffortDialog(
+            current = snapshot.reasoningEffort,
+            isPlazaMode = snapshot.groups.isNotEmpty() && snapshot.isOfficial,
+            onSelect = { controller.reasoningEffort(it) },
+            onDismiss = { showThinkingDialog = false },
+        )
+    }
+
+    if (showBranchGraph) {
+        BranchGraphSheet(
+            snapshot = snapshot,
+            onOpenBranch = { controller.openChat(it) },
+            onForkTurn = { controller.branch(it) },
+            onSelectVersion = { line, ver -> controller.selectVersion(line, ver) },
+            onDismiss = { showBranchGraph = false },
         )
     }
 
@@ -244,7 +290,12 @@ fun ChatScreen(
             onDictate = { controller.dictate() },
             onSend = {
                 controller.draft(localDraft)
-                controller.send()
+                if (!snapshot.isOfficial && !snapshot.isTemporary && snapshot.model.isBlank()) {
+                    controller.toast("请先登录 hlhaya，当前输入已为你保留")
+                    onOpenPlaza()
+                } else {
+                    controller.send()
+                }
             },
             onDismiss = { showFullComposer = false },
         )
@@ -297,12 +348,20 @@ fun ChatScreen(
 @Composable
 private fun EmptyHomeStage(
     markAlpha: Float,
+    greetingKey: String,
+    projectName: String,
+    displayName: String,
     onAnchorBounds: (Rect) -> Unit,
-    onPickShortcut: (String) -> Unit,
 ) {
     val colors = LocalPortaColors.current
-    val view = LocalView.current
-    val markSrc = remember { MutableInteractionSource() }
+    val greeting = remember(greetingKey, projectName, displayName) {
+        HomeGreetings.next(
+            defaultGreeting = DEFAULT_HOME_GREETING,
+            projectName = projectName,
+            displayName = displayName,
+        )
+    }
+
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
@@ -315,66 +374,41 @@ private fun EmptyHomeStage(
                 .fillMaxWidth()
                 .heightIn(min = maxHeight)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(top = 72.dp, bottom = 136.dp),
+                .padding(horizontal = 28.dp)
+                .padding(top = 72.dp, bottom = 148.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             PortaMarkStatic(
                 alpha = markAlpha,
                 modifier = Modifier
-                    .size(68.dp)
-                    .portaPressScale(markSrc, 0.90f)
-                    .clickable(interactionSource = markSrc, indication = null) { PortaHaptics.tick(view) }
+                    .size(62.dp)
                     .testTag(PortaTags.HOME)
                     .onGloballyPositioned { onAnchorBounds(it.boundsInRoot()) },
             )
-            Spacer(Modifier.height(18.dp))
-            Text("今天想聊点什么？", color = colors.text, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text("轻盈、无干扰的随身思考空间", color = colors.subText, fontSize = 13.5.sp)
-            Spacer(Modifier.height(24.dp))
-            Column(
-                modifier = Modifier.fillMaxWidth().widthIn(max = 420.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                HOME_SHORTCUTS.chunked(2).forEach { row ->
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { (title, icon, prompt) ->
-                            ShortcutCard(title, icon, Modifier.weight(1f)) { onPickShortcut(prompt) }
-                        }
-                    }
-                }
+            Spacer(Modifier.height(22.dp))
+            AnimatedContent(
+                targetState = greeting,
+                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(150)) },
+                label = "homeGreeting",
+            ) { text ->
+                Text(
+                    text = text,
+                    color = colors.text,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = (-0.3).sp,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            if (projectName.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "项目空间 · $projectName",
+                    color = colors.subText,
+                    fontSize = 12.5.sp,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun ShortcutCard(
-    title: String,
-    icon: ImageVector,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val colors = LocalPortaColors.current
-    val view = LocalView.current
-    val src = remember { MutableInteractionSource() }
-    Column(
-        modifier = modifier
-            .heightIn(min = 84.dp)
-            .portaPressScale(src, 0.96f)
-            .clip(RoundedCornerShape(18.dp))
-            .background(colors.panel)
-            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
-                PortaHaptics.tick(view)
-                onClick()
-            }
-            .padding(horizontal = 16.dp, vertical = 15.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Icon(icon, null, tint = colors.accent, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.height(10.dp))
-        Text(title, color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
     }
 }

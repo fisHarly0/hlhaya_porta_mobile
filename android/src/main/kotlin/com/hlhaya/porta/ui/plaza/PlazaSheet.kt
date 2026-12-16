@@ -1,15 +1,18 @@
 package com.hlhaya.porta.ui.plaza
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,32 +28,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
-import com.hlhaya.porta.ui.components.LinkedCard
-import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
-import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
-import com.hlhaya.porta.ui.components.StudioTextField
-import com.hlhaya.porta.ui.components.linkedCardShape
-import com.hlhaya.porta.ui.components.portaSheen
+import com.hlhaya.porta.ui.personal.RedeemCodeDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PlazaGroup
 import com.hlhaya.porta.ui.theme.PlazaModel
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
-import java.util.Locale
 
 /**
- * Official hlhaya Model Plaza sheet: group-first browsing and cross-group same-model comparison.
- * Strictly honors mobile-core-0150: LOGIN_ENABLED remains false until production server deploys
- * PORTA_ENABLED=true and release-signed HTTPS App Link. Never auto-selects a paid group.
+ * Flagship native hlhaya Account, Wallet & Vendor-Grouped Model Picker sheet.
  */
-object PlazaConfig {
-    const val LOGIN_ENABLED: Boolean = false
-}
-
 @Composable
 fun PlazaSheet(
     snapshot: PortaSnapshot,
@@ -59,12 +50,39 @@ fun PlazaSheet(
 ) {
     val colors = LocalPortaColors.current
     val view = LocalView.current
-    var mode by remember { mutableIntStateOf(0) } // 0=按分组浏览, 1=同名跨组对比
-    var pickedGroupId by remember(snapshot.groups, snapshot.groupId) {
-        mutableStateOf(snapshot.groupId.takeIf { id -> snapshot.groups.any { it.id == id } } ?: snapshot.groups.firstOrNull()?.id ?: 0L)
+    val account = snapshot.account
+    val hasSession = snapshot.isOfficial || account.signedIn || snapshot.groups.isNotEmpty()
+    val balanceHeadline = when {
+        snapshot.balance != "额度暂不可用" -> snapshot.balance
+        account.balanceText.isNotBlank() -> account.balanceText
+        else -> ""
     }
-    var query by remember { mutableStateOf("") }
+    val parsedBalance = remember(balanceHeadline) { ModelCatalog.parseBalance(balanceHeadline) }
+
+    var connectedTab by remember(snapshot.isOfficial, account.signedIn, snapshot.groups.isNotEmpty()) { mutableIntStateOf(0) }
+    var lastActiveKeyId by remember { mutableLongStateOf(account.activeKeyId) }
+    LaunchedEffect(account.activeKeyId, snapshot.isOfficial) {
+        if (snapshot.isOfficial && account.activeKeyId != 0L && account.activeKeyId != lastActiveKeyId) {
+            connectedTab = 0
+        }
+        lastActiveKeyId = account.activeKeyId
+    }
     var pendingPick by remember { mutableStateOf<Pair<PlazaGroup, PlazaModel>?>(null) }
+    var showRedeemDialog by remember { mutableStateOf(false) }
+    val showingAccountCard = account.signedIn && (connectedTab == 1 || (!snapshot.isOfficial && snapshot.groups.isEmpty()))
+
+    LaunchedEffect(hasSession) {
+        if (!hasSession && !account.agreement.loaded) {
+            controller.loadLoginAgreement()
+        }
+    }
+
+    val headerTitle = when {
+        !hasSession -> "hlhaya 官方账号"
+        snapshot.groups.isNotEmpty() -> if (connectedTab == 1) "账号与余额" else "官方模型广场"
+        snapshot.isOfficial -> if (connectedTab == 1) "账号与通道" else "选择模型"
+        else -> "账号与通道"
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -78,7 +96,7 @@ fun PlazaSheet(
                 .statusBarsPadding()
                 .navigationBarsPadding(),
         ) {
-            // Top bar
+            // Crisp Studio top bar
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -86,167 +104,202 @@ fun PlazaSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     StudioIconButton(Icons.Rounded.Close, "关闭模型广场", onDismiss, containerColor = colors.panel, size = 36.dp)
-                    Column {
-                        Text("hlhaya 模型广场", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            snapshot.balance,
-                            color = colors.copper,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
-                        )
-                    }
+                    Text(headerTitle, color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                if (snapshot.groups.isNotEmpty()) {
-                    StudioIconButton(Icons.Rounded.Refresh, "刷新目录", { controller.refresh() }, containerColor = colors.panel, size = 36.dp)
+
+                if (hasSession) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (parsedBalance.available && connectedTab == 0 && (snapshot.isOfficial || snapshot.groups.isNotEmpty())) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.panel)
+                                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                                    .clickable(enabled = account.signedIn || snapshot.groups.isNotEmpty()) {
+                                        PortaHaptics.tick(view)
+                                        connectedTab = 1
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                            ) {
+                                Text(
+                                    text = parsedBalance.amount,
+                                    color = colors.text,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                )
+                                if (parsedBalance.unit.isNotBlank()) {
+                                    Text(parsedBalance.unit, color = colors.copper, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                        }
+                        if (!showingAccountCard) {
+                            StudioIconButton(Icons.Rounded.Refresh, "刷新目录与余额", { controller.refresh() }, containerColor = colors.panel, size = 36.dp)
+                        }
+                        if (!account.signedIn) {
+                            StudioIconButton(Icons.AutoMirrored.Rounded.Logout, "退出官方账号", { controller.logout() }, tint = colors.error, containerColor = colors.panel, size = 36.dp)
+                        }
+                    }
                 }
             }
 
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-            ) {
-                if (snapshot.groups.isEmpty()) {
-                    // Unlinked or pending server rollout state
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(colors.panel)
-                            .padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(Icons.Rounded.Public, null, tint = colors.copper, modifier = Modifier.size(34.dp))
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            if (PlazaConfig.LOGIN_ENABLED) "使用系统浏览器登录 hlhaya" else "官方浏览器授权待站点部署上线",
-                            color = colors.text,
-                            fontSize = 16.5.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            if (PlazaConfig.LOGIN_ENABLED) {
-                                "登录后将拉取你当前账号可调用的分组与文字模型目录，由你明确选组后进入独立隔离对话，无需手动创建 API 密钥。"
-                            } else {
-                                "Android 客户端 PKCE 授权与模型广场界面已就绪。当前等待 api.hlhaya.cn 生产环境开启 PORTA_ENABLED 与正式签名 App Link 验签；期间可在设置页继续使用个人 API 密钥或自定义 HTTPS 服务。"
-                            },
-                            color = colors.subText,
-                            fontSize = 13.sp,
-                            lineHeight = 19.sp,
-                        )
-                        Spacer(Modifier.height(18.dp))
-                        if (PlazaConfig.LOGIN_ENABLED) {
-                            StudioPillButton(
-                                text = "前往浏览器授权登录",
-                                modifier = Modifier.fillMaxWidth(),
-                                onClick = { controller.login() },
-                            )
+            // Status / error banner directly inside Dialog window
+            AnimatedVisibility(visible = snapshot.event.isNotBlank()) {
+                val isErr = snapshot.event.contains("失败") || snapshot.event.contains("不正确") ||
+                    snapshot.event.contains("无法") || snapshot.event.contains("失效") ||
+                    snapshot.event.contains("过期") || snapshot.event.contains("限制") ||
+                    snapshot.event.contains("未完成") || snapshot.event.contains("条款") ||
+                    snapshot.event.contains("频繁") || snapshot.event.contains("有效")
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (isErr) colors.error.copy(alpha = 0.12f) else colors.accentSoft)
+                        .clickable { controller.clearEvent() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(if (isErr) colors.error else colors.accent))
+                    Text(
+                        text = snapshot.event,
+                        color = if (isErr) colors.error else colors.text,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            // Preserved pre-login draft return banner
+            if (snapshot.isOfficial && snapshot.draft.isNotBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.accent)
+                        .clickable { PortaHaptics.tap(view); onDismiss() }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = "已保留你登录前的提问 · 点此返回发送",
+                        color = colors.onAccent,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text("→", color = colors.onAccent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            // Segmented navigation when signed in and browsing models/plaza
+            if (account.signedIn && (snapshot.isOfficial || snapshot.groups.isNotEmpty())) {
+                PortaSlidingSegment(
+                    options = listOf(
+                        0 to if (snapshot.groups.isNotEmpty()) "模型广场" else "官方模型 (${snapshot.models.size})",
+                        1 to if (snapshot.groups.isNotEmpty()) "账号与余额" else "账号与通道",
+                    ),
+                    selected = connectedTab,
+                    compact = true,
+                    onSelect = { connectedTab = it },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                )
+            }
+
+            // Main body
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                when {
+                    // Keyless Porta Plaza loaded
+                    snapshot.groups.isNotEmpty() -> {
+                        if (connectedTab == 1 && account.signedIn) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                            ) {
+                                AccountWalletCard(
+                                    snapshot = snapshot,
+                                    balanceHeadline = balanceHeadline,
+                                    onRefresh = { controller.refresh() },
+                                    onLogout = { controller.logout() },
+                                    footerActions = {
+                                        StudioPillButton("兑换码充值", primary = false, modifier = Modifier.weight(1f)) {
+                                            showRedeemDialog = true
+                                        }
+                                    },
+                                )
+                            }
                         } else {
-                            StudioBadge("生产门禁开启中 · 个人密钥可用", colors.copper, colors.copperSoft)
+                            PlazaGroupsPickerBody(
+                                snapshot = snapshot,
+                                onPickModel = { g, m -> pendingPick = g to m },
+                            )
                         }
                     }
-                } else {
-                    PortaSlidingSegment(
-                        options = listOf(0 to "按分组浏览", 1 to "跨组模型对比"),
-                        selected = mode,
-                        compact = true,
-                        onSelect = { mode = it },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    StudioTextField(value = query, onValueChange = { query = it }, placeholder = "搜索模型名称")
-                    Spacer(Modifier.height(10.dp))
 
-                    if (mode == 0) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    // Connected official key space
+                    snapshot.isOfficial -> {
+                        if (connectedTab == 1 && account.signedIn) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .padding(bottom = 24.dp),
+                            ) {
+                                AccountKeysManagerSection(
+                                    snapshot = snapshot,
+                                    balanceHeadline = balanceHeadline,
+                                    controller = controller,
+                                    onConnected = { connectedTab = 0 },
+                                )
+                            }
+                        } else {
+                            OfficialModelPickerBody(
+                                snapshot = snapshot,
+                                onSelectModel = { model ->
+                                    controller.selectModel(model)
+                                    onDismiss()
+                                },
+                                onSwitchChannel = if (account.signedIn) ({ connectedTab = 1 }) else null,
+                            )
+                        }
+                    }
+
+                    // Signed into hlhaya account, picking or creating channel key
+                    account.signedIn -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 8.dp)
+                                .padding(bottom = 24.dp),
                         ) {
-                            snapshot.groups.forEach { g ->
-                                val active = g.id == pickedGroupId
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .portaSheen(active)
-                                        .background(if (active) colors.accent else colors.panel)
-                                        .clickable { PortaHaptics.tick(view); pickedGroupId = g.id }
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                ) {
-                                    Text(
-                                        g.name,
-                                        color = if (active) colors.onAccent else colors.text,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Text(
-                                        formatGroupRate(g),
-                                        color = if (active) colors.onAccent.copy(alpha = 0.85f) else colors.copper,
-                                        fontSize = 11.5.sp,
-                                        style = TextStyle(fontFeatureSettings = "tnum"),
-                                    )
-                                }
-                            }
+                            AccountKeysManagerSection(
+                                snapshot = snapshot,
+                                balanceHeadline = balanceHeadline,
+                                controller = controller,
+                                onConnected = onDismiss,
+                            )
                         }
-                        Spacer(Modifier.height(12.dp))
-                        val activeGroup = snapshot.groups.firstOrNull { it.id == pickedGroupId }
-                        val filtered = activeGroup?.models.orEmpty().filter {
-                            query.isBlank() || it.name.contains(query.trim(), ignoreCase = true)
-                        }
-                        if (activeGroup != null) {
-                            LinkedCardGroup {
-                                filtered.forEachIndexed { idx, model ->
-                                    LinkedCard(
-                                        shape = linkedCardShape(idx, filtered.size),
-                                        onClick = { pendingPick = activeGroup to model },
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically,
-                                        ) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(model.name, color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.Medium)
-                                                Text(formatModelRateNote(activeGroup, model), color = colors.subText, fontSize = 12.sp)
-                                            }
-                                            if (snapshot.groupId == activeGroup.id && snapshot.model == model.name) {
-                                                StudioBadge("当前", colors.accent, colors.accentSoft)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val pairs = remember(snapshot.groups, query) {
-                            snapshot.groups.flatMap { g -> g.models.map { g to it } }
-                                .filter { query.isBlank() || it.second.name.contains(query.trim(), ignoreCase = true) }
-                                .sortedBy { it.second.name }
-                        }
-                        LinkedCardGroup {
-                            pairs.forEachIndexed { idx, (g, m) ->
-                                LinkedCard(
-                                    shape = linkedCardShape(idx, pairs.size),
-                                    onClick = { pendingPick = g to m },
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Column(Modifier.weight(1f)) {
-                                            Text(m.name, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                                            Text("${g.name} · ${formatModelRateNote(g, m)}", color = colors.subText, fontSize = 12.sp)
-                                        }
-                                        StudioBadge(formatGroupRate(g), colors.copper, colors.copperSoft)
-                                    }
-                                }
-                            }
+                    }
+
+                    // Signed out — native login form
+                    else -> {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 6.dp)
+                                .padding(bottom = 24.dp),
+                        ) {
+                            NativeLoginSection(snapshot = snapshot, controller = controller)
                         }
                     }
                 }
@@ -254,12 +307,28 @@ fun PlazaSheet(
         }
     }
 
+    if (showRedeemDialog) {
+        RedeemCodeDialog(
+            busy = snapshot.busy,
+            onRedeem = { controller.redeemCode(it) },
+            onDismiss = { showRedeemDialog = false },
+        )
+    }
     pendingPick?.let { (group, model) ->
+        val meta = remember(model.name, model.provider, model.contextWindow) {
+            ModelCatalog.inspect(model.name, model.provider, model.contextWindow)
+        }
         StudioDialog(onDismiss = { pendingPick = null }) {
-            Text("确认进入此分组？", color = colors.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                VendorMark(vendor = meta.vendor, size = 32.dp)
+                Column {
+                    Text(meta.displayName, color = colors.text, fontSize = 16.5.sp, fontWeight = FontWeight.Bold)
+                    Text("${group.name} · ${formatGroupRate(group)}", color = colors.copper, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
             Text(
-                "分组：${group.name}（${formatGroupRate(group)}）\n模型：${model.name}\n计费提示：${formatModelRateNote(group, model)}\n\n切换分组将进入该分组的独立对话空间，不会带入旧组历史，费用按站点实际结算为准。",
+                "计费说明：${formatModelRateNote(group, model)}\n\n切换分组将保留当前对话记录与上下文，后续消息将按新分组模型计费（以站点实际结算为准）。",
                 color = colors.subText,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
@@ -267,7 +336,7 @@ fun PlazaSheet(
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f)) { pendingPick = null }
-                StudioPillButton("确认使用", modifier = Modifier.weight(1f)) {
+                StudioPillButton("确认进入", modifier = Modifier.weight(1f)) {
                     controller.selectGroup(group.id, model.name)
                     pendingPick = null
                     onDismiss()
@@ -275,19 +344,4 @@ fun PlazaSheet(
             }
         }
     }
-}
-
-private fun formatGroupRate(g: PlazaGroup): String {
-    val userRate = g.userRateMultiplier
-    return if (userRate != null) {
-        String.format(Locale.US, "你的倍率 %.2fx", userRate)
-    } else {
-        String.format(Locale.US, "组倍率 %.2fx", g.rateMultiplier)
-    }
-}
-
-private fun formatModelRateNote(g: PlazaGroup, m: PlazaModel): String = when {
-    m.fixedSaleRate != null -> String.format(Locale.US, "固定售价倍率 %.2fx（不再乘组倍率）", m.fixedSaleRate)
-    m.rateMultiplier != null -> String.format(Locale.US, "模型倍率 %.2fx · 组 %s", m.rateMultiplier, formatGroupRate(g))
-    else -> "按站点实际调用定价（${formatGroupRate(g)}）"
 }

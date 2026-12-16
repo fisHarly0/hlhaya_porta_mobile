@@ -1,31 +1,23 @@
 package com.hlhaya.porta.ui.personal
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,13 +27,13 @@ import com.hlhaya.porta.ui.components.LinkedCard
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.LinkedNavRow
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
-import com.hlhaya.porta.ui.components.StudioBadge
-import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioSectionTitle
-import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
+import com.hlhaya.porta.ui.plaza.AccountWalletCard
+import com.hlhaya.porta.ui.plaza.ModelCatalog
+import com.hlhaya.porta.ui.plaza.VendorMark
 import com.hlhaya.porta.ui.theme.ActivityDay
 import com.hlhaya.porta.ui.theme.ActivityTotals
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -50,7 +42,6 @@ import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.theme.formatTokensCompact
 import com.hlhaya.porta.ui.theme.formatUsd
-import java.util.Locale
 
 /**
  * 365-day local activity dashboard with honest coverage reporting, 5-level emerald heatmap,
@@ -69,9 +60,17 @@ fun PersonalScreen(
     val context = LocalContext.current
     val view = LocalView.current
 
+    var centerTab by remember(snapshot.account.signedIn) { mutableIntStateOf(if (snapshot.account.signedIn) 0 else 1) } // 0=站点用量, 1=本机统计
     var windowDays by remember(snapshot.space) { mutableIntStateOf(90) }
     var selectedDate by remember(snapshot.space) { mutableStateOf<String?>(null) }
     var showBudgetDialog by remember(snapshot.space) { mutableStateOf(false) }
+    var showRedeemDialog by remember(snapshot.space) { mutableStateOf(false) }
+
+    LaunchedEffect(snapshot.account.signedIn) {
+        if (snapshot.account.signedIn && !snapshot.account.siteUsage.loaded) {
+            controller.loadSiteUsage(30)
+        }
+    }
 
     val sliceDays = remember(snapshot.activity.days, windowDays) {
         snapshot.activity.days.takeLast(windowDays)
@@ -96,8 +95,12 @@ fun PersonalScreen(
             StudioIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回对话", onBack, containerColor = colors.panel, size = 38.dp)
             Spacer(Modifier.width(12.dp))
             Column {
-                Text("个人记录", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("台北日历 · ${snapshot.activity.timezone}", color = colors.subText, fontSize = 12.sp)
+                Text("个人中心", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    if (snapshot.account.signedIn) "账号钱包 · 站点用量与兑换" else "台北日历 · ${snapshot.activity.timezone}",
+                    color = colors.subText,
+                    fontSize = 12.sp,
+                )
             }
         }
 
@@ -111,61 +114,65 @@ fun PersonalScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
-                // Official hlhaya hero card
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    colors.panel,
-                                    if (snapshot.isOfficial) colors.copperSoft else colors.accentSoft,
-                                )
-                            )
-                        )
-                        .padding(18.dp),
+                // Unified Editorial Account & Wallet Card
+                val signed = snapshot.isOfficial || snapshot.account.signedIn || snapshot.groups.isNotEmpty()
+                val balLine = when {
+                    snapshot.balance != "额度暂不可用" -> snapshot.balance
+                    snapshot.account.balanceText.isNotBlank() -> snapshot.account.balanceText
+                    else -> ""
+                }
+                AccountWalletCard(
+                    snapshot = snapshot,
+                    balanceHeadline = balLine,
+                    onRefresh = if (signed) ({ controller.refresh() }) else null,
+                    onLogout = if (signed) ({ controller.logout() }) else null,
                 ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Icon(Icons.Rounded.Public, null, tint = colors.copper, modifier = Modifier.size(20.dp))
-                                Text("hlhaya 官方服务", color = colors.text, fontSize = 15.5.sp, fontWeight = FontWeight.Bold)
-                            }
-                            StudioBadge(
-                                text = if (snapshot.isOfficial) "官方空间" else "本机空间",
-                                fg = if (snapshot.isOfficial) colors.copper else colors.accent,
-                                bg = colors.panel,
-                            )
-                        }
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = if (snapshot.isOfficial) snapshot.balance else "未接入官方分组 · 个人密钥与自定义服务可直接使用",
-                            color = if (snapshot.isOfficial) colors.copper else colors.subText,
-                            fontSize = if (snapshot.isOfficial) 20.sp else 13.sp,
-                            fontWeight = if (snapshot.isOfficial) FontWeight.Bold else FontWeight.Normal,
-                            style = TextStyle(fontFeatureSettings = "tnum"),
+                    if (snapshot.account.signedIn) {
+                        StudioPillButton(
+                            text = "兑换码充值",
+                            modifier = Modifier.weight(1f),
+                            onClick = { showRedeemDialog = true },
                         )
-                        Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StudioPillButton(
-                                text = if (snapshot.isOfficial) "打开模型广场" else "登录 / 查看广场",
-                                modifier = Modifier.weight(1f),
-                                onClick = onOpenPlaza,
-                            )
-                            if (snapshot.isOfficial) {
-                                StudioPillButton("退出授权", primary = false, onClick = { controller.logout() })
-                            } else {
-                                StudioPillButton("个人密钥", primary = false, onClick = onOpenSettings)
-                            }
+                        StudioPillButton(
+                            text = if (snapshot.isOfficial) "模型与通道" else "进入广场",
+                            primary = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenPlaza,
+                        )
+                    } else {
+                        StudioPillButton(
+                            text = when {
+                                snapshot.isOfficial -> "选择官方模型"
+                                snapshot.groups.isNotEmpty() -> "进入官方广场"
+                                else -> "登录 / 注册 hlhaya"
+                            },
+                            modifier = Modifier.weight(1f),
+                            onClick = onOpenPlaza,
+                        )
+                        if (!signed) {
+                            StudioPillButton("自定义服务", primary = false, onClick = onOpenSettings)
                         }
                     }
                 }
 
+                if (snapshot.account.signedIn) {
+                    Spacer(Modifier.height(14.dp))
+                    PortaSlidingSegment(
+                        options = listOf(0 to "站点用量图表", 1 to "本机 365 天统计"),
+                        selected = centerTab,
+                        compact = true,
+                        onSelect = { centerTab = it },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (snapshot.account.signedIn && centerTab == 0) {
+                    SiteUsageAnalyticsSection(
+                        report = snapshot.account.siteUsage,
+                        redeemHistory = snapshot.account.redeemHistory,
+                        onChangeDays = { days -> controller.loadSiteUsage(days) },
+                    )
+                } else {
                 StudioSectionTitle("本机活动统计（真实覆盖 · 缺失不补零）")
                 PortaSlidingSegment(
                     options = listOf(7 to "7 天", 30 to "30 天", 90 to "90 天", 365 to "365 天"),
@@ -248,11 +255,17 @@ fun PersonalScreen(
                     val peak = sorted.maxOfOrNull { it.value.attempts }?.coerceAtLeast(1L) ?: 1L
                     LinkedCardGroup {
                         sorted.forEachIndexed { idx, (name, st) ->
+                            val meta = remember(name) { ModelCatalog.inspect(name.ifBlank { "other" }) }
                             LinkedCard(shape = linkedCardShape(idx, sorted.size), padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
                                 Column {
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        VendorMark(vendor = meta.vendor, size = 24.dp)
                                         Text(
-                                            name.ifBlank { "其他模型" },
+                                            text = if (name.isBlank()) "其他模型" else meta.displayName,
                                             color = colors.text,
                                             fontSize = 13.5.sp,
                                             fontWeight = FontWeight.Medium,
@@ -318,6 +331,7 @@ fun PersonalScreen(
                         },
                     )
                 }
+                }
             }
         }
     }
@@ -331,6 +345,13 @@ fun PersonalScreen(
                 showBudgetDialog = false
             },
             onDismiss = { showBudgetDialog = false },
+        )
+    }
+    if (showRedeemDialog) {
+        RedeemCodeDialog(
+            busy = snapshot.busy,
+            onRedeem = { controller.redeemCode(it) },
+            onDismiss = { showRedeemDialog = false },
         )
     }
 }

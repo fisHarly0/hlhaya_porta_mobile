@@ -38,10 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
-import com.hlhaya.porta.ui.components.portaPressGrow
 import com.hlhaya.porta.ui.components.portaPressScale
-import com.hlhaya.porta.ui.components.portaTouchGlow
-import com.hlhaya.porta.ui.components.portaTouchLean
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
@@ -58,11 +55,13 @@ fun FloatingComposer(
     hint: String,
     busy: Boolean,
     hasPhoto: Boolean,
+    reasoningEffort: String,
     extended: Boolean,
     extract: Boolean,
-    hazeState: HazeState,
+    hazeState: HazeState?,
     onRemovePhoto: () -> Unit,
     onOpenTools: () -> Unit,
+    onOpenThinkingEffort: () -> Unit,
     onOpenFullScreen: () -> Unit,
     onOpenContext: () -> Unit,
     onSend: () -> Unit,
@@ -184,7 +183,7 @@ fun FloatingComposer(
                     Box(
                         modifier = Modifier
                             .size(32.dp)
-                            .portaPressScale(expSrc, 0.88f)
+                            .portaPressScale(expSrc, 0.93f)
                             .clip(CircleShape)
                             .background(colors.panelHi)
                             .clickable(interactionSource = expSrc, indication = PortaLiquidIndication(colors.isDark)) {
@@ -213,8 +212,7 @@ fun FloatingComposer(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .portaPressScale(plusSrc, 0.88f)
-                            .portaTouchLean(plusSrc, 4.dp)
+                            .portaPressScale(plusSrc, 0.93f)
                             .clip(CircleShape)
                             .background(colors.panelHi)
                             .clickable(interactionSource = plusSrc, indication = PortaLiquidIndication(colors.isDark)) {
@@ -224,6 +222,65 @@ fun FloatingComposer(
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(Icons.Rounded.Add, "工具与附件", tint = colors.icon, modifier = Modifier.size(20.dp))
+                    }
+
+                    val thinkSrc = remember { MutableInteractionSource() }
+                    val thinkBg = when (reasoningEffort) {
+                        "xhigh" -> colors.copperSoft
+                        "low", "medium", "high" -> colors.accentSoft
+                        else -> colors.panelHi
+                    }
+                    val thinkFg = when (reasoningEffort) {
+                        "xhigh" -> colors.copper
+                        "low", "medium", "high" -> colors.accent
+                        else -> colors.subText
+                    }
+                    val thinkLabel = if (showExpand) {
+                        when (reasoningEffort) {
+                            "none" -> "关"
+                            "low" -> "低"
+                            "medium" -> "中"
+                            "high" -> "高"
+                            "xhigh" -> "极高"
+                            else -> "自动"
+                        }
+                    } else {
+                        when (reasoningEffort) {
+                            "none" -> "不思考"
+                            "low" -> "思考 · 低"
+                            "medium" -> "思考 · 中"
+                            "high" -> "思考 · 高"
+                            "xhigh" -> "思考 · 极高"
+                            else -> "思考 · 自动"
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .portaPressScale(thinkSrc, 0.96f)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(thinkBg)
+                            .clickable(
+                                enabled = !busy,
+                                interactionSource = thinkSrc,
+                                indication = PortaLiquidIndication(colors.isDark),
+                            ) {
+                                PortaHaptics.tick(view)
+                                onOpenThinkingEffort()
+                            }
+                            .semantics { contentDescription = "选择思考强度" }
+                            .padding(horizontal = 11.dp),
+                    ) {
+                        Icon(Icons.Rounded.Psychology, null, tint = thinkFg, modifier = Modifier.size(15.dp))
+                        Text(
+                            text = thinkLabel,
+                            color = thinkFg,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
                     }
 
                     AnimatedVisibility(
@@ -236,7 +293,7 @@ fun FloatingComposer(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .portaPressScale(chipSrc, 0.95f)
+                                .portaPressScale(chipSrc, 0.97f)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(colors.panelHi)
                                 .clickable(interactionSource = chipSrc, indication = PortaLiquidIndication(colors.isDark)) {
@@ -276,14 +333,13 @@ fun FloatingComposer(
                     modifier = Modifier
                         .size(38.dp)
                         .testTag(PortaTags.SEND)
-                        .then(if (canSend || busy) Modifier.portaPressGrow(sendSrc, 0.05f).portaTouchLean(sendSrc, 5.dp) else Modifier)
+                        .then(if (canSend || busy) Modifier.portaPressScale(sendSrc, 0.93f) else Modifier)
                         .clip(CircleShape)
                         .background(sendBg)
-                        .portaTouchGlow(sendSrc, radius = 28.dp)
                         .clickable(
                             enabled = canSend || busy,
                             interactionSource = sendSrc,
-                            indication = null,
+                            indication = PortaLiquidIndication(isDark = true),
                         ) {
                             PortaHaptics.tap(view)
                             if (busy) onStop() else onSend()

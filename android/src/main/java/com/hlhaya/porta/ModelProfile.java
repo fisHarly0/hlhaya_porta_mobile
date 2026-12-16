@@ -60,7 +60,11 @@ final class ModelProfile {
         switch(protocol) {
             case RESPONSES:
                 body.put("store",false).put("input",history).put("instructions",system);
-                if(!effort.isEmpty()) body.put("reasoning",new JSONObject().put("effort",effort));
+                String wireEffort=canonical.optString("reasoning_effort","");
+                if(wireEffort.isEmpty()) wireEffort=effort;
+                if(!wireEffort.isEmpty() && !"none".equals(wireEffort)) {
+                    body.put("reasoning",new JSONObject().put("effort","xhigh".equals(wireEffort)?"high":wireEffort));
+                }
                 if(maxOutput>0) body.put("max_output_tokens",maxOutput);
                 return new Request(base+"/responses",body,key);
             case ANTHROPIC:

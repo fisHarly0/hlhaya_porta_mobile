@@ -99,7 +99,7 @@ fun LinkedCard(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.portaPressScale(src, 0.985f) else Modifier)
+            .then(if (onClick != null) Modifier.portaPressScale(src, 0.99f) else Modifier)
             .clip(shape)
             .background(colors.panel)
             .then(
@@ -137,12 +137,13 @@ fun StudioSwitch(
         animationSpec = motion.springSnap(),
         label = "swThumb",
     )
+    val switchSrc = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
             .size(48.dp, 28.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(track.copy(alpha = if (enabled) 1f else 0.45f))
-            .clickable(enabled = enabled) {
+            .clickable(enabled = enabled, interactionSource = switchSrc, indication = null) {
                 PortaHaptics.tick(view)
                 onCheckedChange(!checked)
             }
@@ -340,11 +341,14 @@ fun StudioPillButton(
     }
     Box(
         modifier = modifier
-            .then(if (primary) Modifier.portaPressGrow(src, 0.025f) else Modifier.portaPressScale(src, 0.96f))
+            .portaPressScale(src, 0.97f)
             .clip(RoundedCornerShape(14.dp))
             .background(bg.copy(alpha = if (enabled) 1f else 0.45f))
-            .portaTouchGlow(src, radius = 38.dp)
-            .clickable(enabled = enabled, interactionSource = src, indication = null) {
+            .clickable(
+                enabled = enabled,
+                interactionSource = src,
+                indication = PortaLiquidIndication(isDark = primary || danger || colors.isDark),
+            ) {
                 PortaHaptics.tap(view)
                 onClick()
             }
@@ -365,7 +369,7 @@ fun StudioIconButton(
     containerColor: Color = Color.Transparent,
     size: Dp = 40.dp,
     iconSize: Dp = 20.dp,
-    lean: Boolean = true,
+    lean: Boolean = false,
 ) {
     val colors = LocalPortaColors.current
     val view = LocalView.current
@@ -373,8 +377,8 @@ fun StudioIconButton(
     Box(
         modifier = modifier
             .size(size)
-            .portaPressScale(src, 0.88f)
-            .then(if (lean) Modifier.portaTouchLean(src, 4.dp) else Modifier)
+            .portaPressScale(src, 0.93f)
+            .then(if (lean) Modifier.portaTouchLean(src, 2.dp) else Modifier)
             .clip(CircleShape)
             .background(containerColor)
             .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {

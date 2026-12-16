@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -73,6 +74,7 @@ fun TranscriptList(
     onRegenerate: (Int) -> Unit,
     onSelectVersion: (Int, Int) -> Unit,
     onEditAndBranch: (Int, String) -> Unit,
+    onBranchTurn: (Int) -> Unit,
     onMarkTurn: (Int, String) -> Unit,
     onCopyFeedback: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -129,6 +131,7 @@ fun TranscriptList(
                     onShare = { onShare(msg.content) },
                     onRegenerate = { onRegenerate(msg.line) },
                     onSelectVersion = { v -> onSelectVersion(msg.line, v) },
+                    onBranch = { onBranchTurn(msg.line - 1) },
                     onCopyFeedback = onCopyFeedback,
                 )
             }
@@ -221,6 +224,7 @@ private fun AssistantTurnBlock(
     onShare: () -> Unit,
     onRegenerate: () -> Unit,
     onSelectVersion: (Int) -> Unit,
+    onBranch: () -> Unit,
     onCopyFeedback: (String) -> Unit,
 ) {
     val colors = LocalPortaColors.current
@@ -320,6 +324,7 @@ private fun AssistantTurnBlock(
             }
             ReplyActionChip(Icons.Rounded.FormatQuote, "引用回复") { onQuote() }
             ReplyActionChip(Icons.Rounded.Refresh, "重新生成", enabled = !busy) { onRegenerate() }
+            ReplyActionChip(Icons.AutoMirrored.Rounded.CallSplit, "从这里分叉", enabled = !busy) { onBranch() }
             ReplyActionChip(Icons.Rounded.SelectAll, "自由选择文字") { onSelectText() }
             ReplyActionChip(Icons.Rounded.Share, "分享回复") { onShare() }
             ReplyActionChip(Icons.Rounded.BookmarkAdd, "存为记忆") { onSaveMemory() }

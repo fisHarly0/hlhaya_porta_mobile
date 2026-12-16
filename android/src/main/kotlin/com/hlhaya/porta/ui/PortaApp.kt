@@ -1,6 +1,7 @@
 package com.hlhaya.porta.ui
 
 import android.animation.ValueAnimator
+import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
@@ -30,6 +31,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.drawer.CreateProjectDialog
@@ -40,10 +44,13 @@ import com.hlhaya.porta.ui.personal.PersonalScreen
 import com.hlhaya.porta.ui.plaza.PlazaSheet
 import com.hlhaya.porta.ui.settings.MemoryManagerDialog
 import com.hlhaya.porta.ui.settings.SettingsScreen
+import com.hlhaya.porta.ui.update.UpdateCoordinator
+import com.hlhaya.porta.ui.update.UpdateDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaTheme
 import com.hlhaya.porta.ui.theme.parseSnapshot
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 
 object PortaTags {
@@ -73,6 +80,21 @@ fun PortaApp(controller: PortaController) {
     }
     val snapshot = remember(uiState) { parseSnapshot(uiState) }
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val updateScope = rememberCoroutineScope()
+    val updater = remember(context, controller) {
+        UpdateCoordinator(context, updateScope) { controller.toast(it) }
+    }
+
+    DisposableEffect(lifecycleOwner, updater) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                updater.onHostResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     PortaTheme(prefs = snapshot.appearance) {
         val colors = LocalPortaColors.current
@@ -82,29 +104,44 @@ fun PortaApp(controller: PortaController) {
         CompositionLocalProvider(LocalIndication provides indication) {
             var route by remember { mutableStateOf(PortaRoute.CHAT) }
             var drawerOpen by remember { mutableStateOf(false) }
+            var drawerMounted by remember { mutableStateOf(false) }
+            if (drawerOpen && !drawerMounted) drawerMounted = true
             var plazaOpen by remember { mutableStateOf(false) }
             var createProjectOpen by remember { mutableStateOf(false) }
             var importProjectOpen by remember { mutableStateOf(false) }
             var openProjectId by remember { mutableStateOf<String?>(null) }
             var memoryDialogState by remember { mutableStateOf<Pair<String, String?>?>(null) }
 
-            // Opening ceremony state: plays once on cold launch if intro enabled & animations active
+            // Opening ceremony state: plays full version once per calendar day, lite version on repeat opens
             var introStarted by remember { mutableStateOf(false) }
             var showOpening by remember { mutableStateOf(false) }
             var openingFull by remember { mutableStateOf(true) }
-            var openingProgress by remember { mutableFloatStateOf(1f) }
-            var homeAnchor by remember { mutableStateOf<Rect?>(null) }
+            val openingReveal = remember { mutableFloatStateOf(1f) }
+            val homeAnchor = remember { mutableStateOf<Rect?>(null) }
 
             LaunchedEffect(snapshot.ready) {
                 if (snapshot.ready && !introStarted) {
                     introStarted = true
                     if (snapshot.appearance.intro && ValueAnimator.areAnimatorsEnabled() && motion.enabled) {
-                        openingFull = !snapshot.appearance.introSeen
-                        openingProgress = 0f
+                        val today = LocalDate.now().toString()
+                        val uiPrefs = context.getSharedPreferences("porta_opening_prefs", Context.MODE_PRIVATE)
+                        val isFirstToday = uiPrefs.getString("last_full_day", "") != today
+                        openingFull = isFirstToday
+                        if (isFirstToday) {
+                            uiPrefs.edit().putString("last_full_day", today).apply()
+                        }
+                        openingReveal.floatValue = 0f
                         showOpening = true
                     } else {
-                        openingProgress = 1f
+                        openingReveal.floatValue = 1f
                     }
+                }
+            }
+
+            // Silent auto-check once ready and after opening animation completes
+            LaunchedEffect(snapshot.ready, showOpening) {
+                if (snapshot.ready && !showOpening) {
+                    updater.runAutoCheckIfDue()
                 }
             }
 
@@ -124,19 +161,23 @@ fun PortaApp(controller: PortaController) {
             }
 
             Box(modifier = Modifier.fillMaxSize().background(colors.bg)) {
-                if (!snapshot.ready) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            if (!snapshot.ready) {
+                Box(Modifier.fillMaxSize().background(colors.bg), contentAlignment = Alignment.Center) {
+                    if (snapshot.event.isNotBlank()) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             PortaMarkStatic(modifier = Modifier.size(64.dp))
-                            if (snapshot.event.isNotBlank()) {
-                                Spacer(Modifier.height(14.dp))
-                                Text(snapshot.event, color = colors.error, fontSize = 14.sp)
-                            }
+                            Spacer(Modifier.height(14.dp))
+                            Text(snapshot.event, color = colors.error, fontSize = 14.sp)
                         }
                     }
-                } else {
-                    val stageAlpha = if (showOpening) openingProgress else 1f
-                    Box(modifier = Modifier.fillMaxSize().graphicsLayer { alpha = stageAlpha }) {
+                }
+            } else {
+                    // Read openingReveal strictly inside graphicsLayer so ChatScreen never recomposes during opening
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (showOpening) openingReveal.floatValue else 1f },
+                    ) {
                         AnimatedContent(
                             targetState = route,
                             transitionSpec = {
@@ -156,7 +197,8 @@ fun PortaApp(controller: PortaController) {
                                     snapshot = snapshot,
                                     controller = controller,
                                     markAlpha = if (showOpening) 0f else 1f,
-                                    onAnchorBounds = { homeAnchor = it },
+                                    openingActive = showOpening,
+                                    onAnchorBounds = { homeAnchor.value = it },
                                     onOpenDrawer = { drawerOpen = true },
                                     onOpenProject = { openProjectId = it },
                                     onOpenMemories = { prefill ->
@@ -175,11 +217,14 @@ fun PortaApp(controller: PortaController) {
                                 PortaRoute.SETTINGS -> SettingsScreen(
                                     snapshot = snapshot,
                                     controller = controller,
+                                    updateState = updater.state,
+                                    onCheckUpdate = { updater.checkManually() },
+                                    onToggleAutoUpdate = { updater.setAutoCheck(it) },
                                     onBack = { route = PortaRoute.CHAT },
                                     onReplayOpening = {
                                         route = PortaRoute.CHAT
                                         openingFull = true
-                                        openingProgress = 0f
+                                        openingReveal.floatValue = 0f
                                         showOpening = true
                                     },
                                     onOpenMemories = { memoryDialogState = "global" to null },
@@ -198,17 +243,20 @@ fun PortaApp(controller: PortaController) {
                         }
                     }
 
-                    WorkspaceDrawer(
-                        visible = drawerOpen,
-                        snapshot = snapshot,
-                        controller = controller,
-                        onDismiss = { drawerOpen = false },
-                        onOpenPersonal = { route = PortaRoute.PERSONAL },
-                        onOpenSettings = { route = PortaRoute.SETTINGS },
-                        onOpenProject = { openProjectId = it },
-                        onCreateProject = { createProjectOpen = true },
-                        onImportProject = { importProjectOpen = true },
-                    )
+                    if (drawerMounted) {
+                        WorkspaceDrawer(
+                            visible = drawerOpen,
+                            snapshot = snapshot,
+                            controller = controller,
+                            onDismiss = { drawerOpen = false },
+                            onOpenPlaza = { plazaOpen = true },
+                            onOpenPersonal = { route = PortaRoute.PERSONAL },
+                            onOpenSettings = { route = PortaRoute.SETTINGS },
+                            onOpenProject = { openProjectId = it },
+                            onCreateProject = { createProjectOpen = true },
+                            onImportProject = { importProjectOpen = true },
+                        )
+                    }
 
                     if (plazaOpen) {
                         PlazaSheet(
@@ -256,18 +304,27 @@ fun PortaApp(controller: PortaController) {
                         )
                     }
 
+                    if (updater.state.dialogVisible) {
+                        UpdateDialog(
+                            state = updater.state,
+                            onStartDownload = { updater.startDownload() },
+                            onCancelDownload = { updater.cancelDownload() },
+                            onInstallReady = { updater.installReadyApk() },
+                            onOpenPermissionSettings = { updater.openInstallPermissionSettings() },
+                            onOpenBrowserFallback = { updater.openFallbackInBrowser() },
+                            onIgnoreVersion = { updater.ignoreCurrentRelease() },
+                            onDismiss = { updater.dismissDialog() },
+                        )
+                    }
+
                     if (showOpening) {
                         OpeningOverlay(
                             fullCeremony = openingFull,
-                            targetRect = homeAnchor,
-                            onProgress = { openingProgress = it },
+                            targetRectState = homeAnchor,
+                            revealState = openingReveal,
                             onComplete = {
                                 showOpening = false
-                                openingProgress = 1f
-                                val p = snapshot.appearance
-                                if (!p.introSeen && !snapshot.isTemporary && !snapshot.busy) {
-                                    controller.appearance(p.theme, p.contrast, p.speed, p.glass, p.terminalDark, p.intro, true)
-                                }
+                                openingReveal.floatValue = 1f
                             },
                         )
                     }

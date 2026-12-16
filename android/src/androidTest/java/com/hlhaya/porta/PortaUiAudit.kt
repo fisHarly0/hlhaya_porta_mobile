@@ -165,6 +165,17 @@ class PortaUiAudit {
             book.details.put(detail0)
             book.chats.put(secondTurns)
             book.details.put(detail1)
+            // Create two realistic child branches off turn 1 and turn 2 so BranchGraphSheet shows a rich curved DAG
+            val b1 = book.branch(0, 2)
+            if (b1 >= 0) {
+                book.rename(b1, "探索 · 更轻盈的毛玻璃参数")
+                book.complete(b1, "如果改成极简半透明卡片不做高斯模糊，视觉层次如何保持？", "可以通过 3dp 物理缝隙与 5% 背景色阶差替代模糊，同时降低 GPU 采样开销。")
+            }
+            val b2 = book.branch(0, 2)
+            if (b2 >= 0) {
+                book.rename(b2, "对比 · 120Hz 阻尼手感实验")
+                book.draft(b2, "把临界阻尼比调到 0.90 后，在连续快速点击下的响应体感怎样？")
+            }
             indexF.setInt(c, 0)
 
             // Seed 70 days of realistic 365-day activity for PersonalScreen heatmap & model share bars
@@ -232,12 +243,15 @@ class PortaUiAudit {
         val c = controller()
         waitReady(c)
 
-        // 1. Clean Warm Studio Light Empty Home
+        // 1. Clean Warm Studio Light Empty Home (natural Claude-style static greeting)
         ui.runOnIdle { c.appearance(1, 1.0, 1.0, true, false, true, true) }
         ui.onNodeWithTag(PortaTags.HOME).assertIsDisplayed()
         ui.onNodeWithTag(PortaTags.INPUT).assertIsDisplayed()
         ui.onNodeWithTag(PortaTags.SEND).assertIsDisplayed()
         snap("01-home-light")
+        ui.onNodeWithContentDescription("新建对话").performClick()
+        ui.waitForIdle()
+        snap("01a-home-newchat-light", settleMs = 260L)
 
         // 2. Multi-line composer expand trigger, Home IME-open resilience, & QQ-style Fullscreen Writing Studio
         val multiDraft = "请结合 Porta Studio 设计规范：\n1. 评审顶栏与底栏实时毛玻璃层次\n2. 对比联体卡片在浅色与深石墨主题下的可读性\n3. 给出 120Hz 弹簧回弹的微调建议"
@@ -271,6 +285,14 @@ class PortaUiAudit {
         ui.onRoot().performTouchInput { swipeDown(startY = centerY * 0.45f, endY = centerY * 0.95f, durationMillis = 320) }
         ui.waitForIdle()
 
+        // 3b. Interactive Bezier Branch Graph Sheet (Light)
+        ui.onNodeWithContentDescription("打开分支图谱").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("分支图谱").assertIsDisplayed()
+        snap("04c-branch-graph-light", settleMs = 360L)
+        ui.onNodeWithContentDescription("关闭分支图谱").performClick()
+        ui.waitForIdle()
+
         // 4. Full-screen immersive code viewer
         ui.onNodeWithContentDescription("全屏查看代码").performClick()
         ui.waitForIdle()
@@ -300,24 +322,48 @@ class PortaUiAudit {
         ui.onNodeWithText("Porta 设计工作室").assertIsDisplayed()
         snap("08-drawer-projects-light")
 
-        // 7. Settings Screen (Warm Studio Light)
-        ui.onNodeWithText("设置与外观").performClick()
+        // 7. Distilled 2-level Settings Hub + Appearance + About GitHub Open-Source Sub-Pages (Light)
+        ui.onNodeWithText("设置").performClick()
         ui.waitForIdle()
         ui.onNodeWithTag(PortaTags.SETTINGS).assertIsDisplayed()
-        snap("09-settings-light")
+        snap("09-settings-hub-light")
 
-        // 8. Protocol & Pricing Sheet
-        ui.onNodeWithText("多协议方言与单价").performScrollTo().performClick()
+        ui.onNodeWithText("外观与动效").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("主题模式").assertIsDisplayed()
+        snap("09b-settings-appearance-light")
+        ui.onNodeWithContentDescription("返回设置").performClick()
+        ui.waitForIdle()
+
+        ui.onNodeWithText("关于 Porta").performScrollTo().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("GitHub 开源项目").assertIsDisplayed()
+        snap("09c-settings-about-light")
+        ui.onNodeWithText("开源致谢与技术栈").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("AndroidX Jetpack Compose").assertIsDisplayed()
+        snap("09d-settings-credits-light")
+        ui.onNodeWithText("完成").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithContentDescription("返回设置").performClick()
+        ui.waitForIdle()
+
+        // 8. Model & Service Sub-Page -> Protocol & Pricing Sheet
+        ui.onNodeWithText("模型与服务").performScrollTo().performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("多协议方言与单价").performClick()
         ui.waitForIdle()
         ui.onNodeWithText("协议方言与本机单价").assertIsDisplayed()
         snap("10-protocol-sheet-light")
         ui.onNodeWithContentDescription("关闭").performClick()
         ui.waitForIdle()
+        ui.onNodeWithContentDescription("返回设置").performClick()
+        ui.waitForIdle()
 
         // 9. Explicit 3-tier Memory Sheet
-        ui.onNodeWithText("显式记忆库").performScrollTo().performClick()
+        ui.onNodeWithText("显式记忆").performScrollTo().performClick()
         ui.waitForIdle()
-        ui.onNodeWithText("显式记忆").assertIsDisplayed()
+        ui.onNodeWithText("全局").assertIsDisplayed()
         ui.onNodeWithText("全局").performClick()
         ui.waitForIdle()
         ui.onNodeWithText("界面审美", substring = true).assertIsDisplayed()
@@ -325,16 +371,40 @@ class PortaUiAudit {
         ui.onNodeWithContentDescription("关闭").performClick()
         ui.waitForIdle()
 
-        // 10. Official Model Plaza Sheet
-        ui.onNodeWithText("hlhaya 官方模型广场").performScrollTo().performClick()
+        // 10. Native In-App hlhaya Login & Official Model Plaza Sheet
+        ui.onNodeWithText("官方模型广场").performScrollTo().performClick()
         ui.waitForIdle()
         ui.onNodeWithTag(PortaTags.PLAZA).assertIsDisplayed()
+        ui.onNodeWithText("登录 hlhaya 账号").assertIsDisplayed()
+        ui.onNodeWithText("账号密码登录").assertIsDisplayed()
         snap("12-plaza-light")
+        ui.onNodeWithText("注册账号").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("注册 hlhaya 账号").assertIsDisplayed()
+        snap("12b-plaza-register-light", settleMs = 260L)
+        // Seed in-memory signed-in official state to visually inspect the redesigned post-login Model Picker, Wallet & Personal Center Charts
+        ui.runOnIdle { seedSignedInOfficialAuditState(c) }
+        ui.waitForIdle()
+        snap("12c-plaza-models-light", settleMs = 360L)
+        ui.onNodeWithText("账号与通道").performClick()
+        ui.waitForIdle()
+        snap("12d-plaza-account-light", settleMs = 360L)
         ui.onNodeWithContentDescription("关闭模型广场").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("个人记录与预算").performScrollTo().performClick()
+        ui.waitForIdle()
+        snap("13c-personal-center-signedin-light", settleMs = 450L)
+        ui.runOnIdle { c.logout(); c.openChat(0) }
+        ui.waitForIdle()
+        ui.onNodeWithContentDescription("返回对话").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithContentDescription("打开历史对话侧栏").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("设置").performClick()
         ui.waitForIdle()
 
         // 11. Personal 365-day Dashboard (Warm Studio Light: 90-day + 365-day toggle)
-        ui.onNodeWithText("个人记录与 365 天预算").performScrollTo().performClick()
+        ui.onNodeWithText("个人记录与预算").performScrollTo().performClick()
         ui.waitForIdle()
         ui.onNodeWithTag(PortaTags.PERSONAL).assertIsDisplayed()
         snap("13a-personal-90d-light", settleMs = 500L)
@@ -350,17 +420,29 @@ class PortaUiAudit {
         ui.runOnIdle { c.appearance(2, 1.0, 1.0, true, false, true, true) }
         snap("14-chat-rich-graphite-dark", settleMs = 500L)
 
+        ui.onNodeWithContentDescription("打开分支图谱").performClick()
+        ui.waitForIdle()
+        snap("14b-branch-graph-graphite-dark", settleMs = 360L)
+        ui.onNodeWithContentDescription("关闭分支图谱").performClick()
+        ui.waitForIdle()
+
         ui.runOnIdle { c.newChat() }
         ui.onNodeWithTag(PortaTags.HOME).assertIsDisplayed()
         snap("15-home-graphite-dark")
 
         ui.onNodeWithContentDescription("打开历史对话侧栏").performClick()
         ui.waitForIdle()
-        ui.onNodeWithText("设置与外观").performClick()
+        ui.onNodeWithText("设置").performClick()
         ui.waitForIdle()
-        snap("16-settings-graphite-dark")
+        snap("16-settings-hub-graphite-dark")
 
-        ui.onNodeWithText("个人记录与 365 天预算").performScrollTo().performClick()
+        ui.onNodeWithText("关于 Porta").performScrollTo().performClick()
+        ui.waitForIdle()
+        snap("16b-settings-about-graphite-dark")
+        ui.onNodeWithContentDescription("返回设置").performClick()
+        ui.waitForIdle()
+
+        ui.onNodeWithText("个人记录与预算").performScrollTo().performClick()
         ui.waitForIdle()
         snap("17-personal-graphite-dark", settleMs = 500L)
         ui.onNodeWithContentDescription("返回对话").performClick()
@@ -375,22 +457,27 @@ class PortaUiAudit {
         ui.waitForIdle()
         snap("19-chat-terminal-night", settleMs = 500L)
 
-        // 14. Opening Replay Verification at exact deterministic animation frames (t=760ms <H>, t=1780ms PORTA lock)
+        // 14. Opening Replay Verification (t=760ms <H>, t=1780ms PORTA lock) + Double-Tap Accelerate to Lite
         ui.runOnIdle { c.newChat(); c.appearance(1, 1.0, 1.0, true, false, true, true) }
         ui.onNodeWithContentDescription("打开历史对话侧栏").performClick()
         ui.waitForIdle()
-        ui.onNodeWithText("设置与外观").performClick()
+        ui.onNodeWithText("设置").performClick()
+        ui.waitForIdle()
+        ui.onNodeWithText("关于 Porta").performScrollTo().performClick()
         ui.waitForIdle()
         ui.onNodeWithText("重播开场动画").performScrollTo()
         ui.mainClock.autoAdvance = false
         ui.onNodeWithText("重播开场动画").performClick()
-        ui.mainClock.advanceTimeBy(760L)
+        ui.mainClock.advanceTimeBy(780L)
         snap("20a-opening-typed-H-light", settleMs = 150L)
         ui.mainClock.advanceTimeBy(1020L)
         snap("20b-opening-locked-PORTA-light", settleMs = 150L)
         ui.onNodeWithTag(PortaTags.OPENING).assertIsDisplayed()
+        // Double-tap accelerates Full -> Lite; letting Lite clock finish smoothly lands on Home
+        ui.onNodeWithTag(PortaTags.OPENING).performClick()
         ui.onNodeWithTag(PortaTags.OPENING).performClick()
         ui.mainClock.autoAdvance = true
+        ui.waitUntil(5000) { runCatching { ui.onNodeWithTag(PortaTags.OPENING).fetchSemanticsNode() }.isFailure }
         ui.waitForIdle()
         ui.onNodeWithTag(PortaTags.HOME).assertIsDisplayed()
     }

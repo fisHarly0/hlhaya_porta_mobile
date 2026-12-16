@@ -12,6 +12,7 @@ final class Spaces {
     static final String BASE="https://api.hlhaya.cn/v1";
     final JSONObject local;
     private String secret="";
+    private String accountScope="";
     JSONObject active;
     JSONObject report;
     LocalDate end;
@@ -21,30 +22,42 @@ final class Spaces {
     long group;
     String key() { return plaza!=null?plaza.token():linked()?secret:local.optString("key",""); }
     String backupScope() throws Exception {
-        return plaza==null?ChatArchive.scope(linked(),base(),key()):"plaza:"+plaza.scope(group);
+        if(plaza!=null) return "plaza:"+plaza.accountScope();
+        String id=linked() && !accountScope.isEmpty()?"account:"+accountScope:key();
+        return ChatArchive.scope(linked(),base(),id);
     }
     void select(Plaza grant,long id,String model) throws Exception {
         JSONArray models=grant.models(id,model);
         JSONObject accounts=local.optJSONObject("plaza");
         if(accounts==null) local.put("plaza",accounts=new JSONObject());
-        String scope=grant.scope(id);
+        String scope=grant.accountScope();
         JSONObject space=accounts.optJSONObject(scope);
         if(space==null) {
             space=new JSONObject().put("theme",active.optInt("theme",1)).put("stream",active.optBoolean("stream",true));
             accounts.put(scope,space);
         }
+        String legacyGroup=grant.scope(id);
+        if(!scope.equals(legacyGroup)) migrate(space,accounts,legacyGroup);
+        JSONObject officialProfiles=local.optJSONObject("official");
+        if(officialProfiles!=null && !grant.subject().isEmpty()) {
+            migrate(space,officialProfiles,scopeHash("account:uid:"+grant.subject()));
+        }
         space.put("model",model).put("models",models);
-        secret=""; active=space; group=id; plaza=grant;
+        secret=""; accountScope=""; active=space; group=id; plaza=grant;
         report=grant.report; end=today();
     }
     String base() { return linked()?BASE:local.optString("base",""); }
 
     void connect(String key,String[] ids) throws Exception {
+        connect(key,ids,"",Collections.emptyList());
+    }
+
+    void connect(String key,String[] ids,String accountKey,Collection<String> legacyHints) throws Exception {
         if(plaza!=null) throw new Relay.Denied();
         Relay.checkKey(key);
         if(ids.length==0) throw new Relay.Problem("没有可用的官方模型。");
-        String scope=android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256")
-                .digest((BASE+"\n"+key).getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
+        String cleanedAccount=accountKey==null?"":accountKey.trim();
+        String scope=cleanedAccount.isEmpty()?scopeHash(key):scopeHash("account:"+cleanedAccount);
         JSONObject profiles=local.optJSONObject("official");
         if(profiles==null) local.put("official",profiles=new JSONObject());
         JSONObject space=profiles.optJSONObject(scope);
@@ -52,12 +65,96 @@ final class Spaces {
             space=new JSONObject().put("theme",active.optInt("theme",1)).put("stream",active.optBoolean("stream",true));
             profiles.put(scope,space);
         }
+        if(!cleanedAccount.isEmpty()) {
+            migrate(space,profiles,scopeHash(key));
+            if(legacyHints!=null) {
+                for(String hint:legacyHints) {
+                    if(hint==null || hint.trim().isEmpty()) continue;
+                    String h=scopeHash(hint.trim());
+                    if(!scope.equals(h)) migrate(space,profiles,h);
+                }
+            }
+        }
         String selected=space.optString("model");
         if(!Arrays.asList(ids).contains(selected)) selected=ids[0];
         space.put("models",new JSONArray(Arrays.asList(ids))).put("model",selected);
-        report=null; end=null; secret=key; active=space;
+        report=null; end=null; secret=key; accountScope=cleanedAccount; active=space;
     }
-    void leave() { plaza=null; group=0; active=local; secret=""; report=null; end=null; }
+    void leave() { plaza=null; group=0; accountScope=""; active=local; secret=""; report=null; end=null; }
+
+    private static String scopeHash(String material) throws Exception {
+        return android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256")
+                .digest((BASE+"\n"+material).getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);
+    }
+
+    private static void migrate(JSONObject target,JSONObject owner,String oldKey) {
+        if(owner==null || oldKey==null || oldKey.isEmpty()) return;
+        JSONObject src=owner.optJSONObject(oldKey);
+        if(src==null || src==target) return;
+        mergeBucket(target,src);
+        owner.remove(oldKey);
+    }
+
+    private static void mergeBucket(JSONObject target,JSONObject source) {
+        try {
+            JSONArray tChats=target.optJSONArray("chats");
+            if(tChats==null) { tChats=new JSONArray(); target.put("chats",tChats); }
+            JSONArray tDetails=target.optJSONArray("details");
+            if(tDetails==null) { tDetails=new JSONArray(); target.put("details",tDetails); }
+            while(tDetails.length()<tChats.length()) tDetails.put(new JSONObject());
+
+            Set<String> seenCids=new HashSet<>();
+            Set<String> seenSigs=new HashSet<>();
+            for(int i=0;i<tChats.length();i++) {
+                JSONObject d=tDetails.optJSONObject(i);
+                String cid=d==null?"":d.optString("cid","");
+                if(!cid.isEmpty()) seenCids.add(cid);
+                JSONArray m=tChats.optJSONArray(i);
+                if(m!=null && m.length()>0) seenSigs.add(m.toString());
+            }
+
+            JSONArray sChats=source.optJSONArray("chats");
+            JSONArray sDetails=source.optJSONArray("details");
+            if(sChats!=null) {
+                for(int i=0;i<sChats.length() && tChats.length()<ChatBook.LIMIT;i++) {
+                    JSONArray m=sChats.optJSONArray(i);
+                    if(m==null || m.length()==0) continue;
+                    JSONObject d=sDetails!=null && i<sDetails.length()?sDetails.optJSONObject(i):null;
+                    String cid=d==null?"":d.optString("cid","");
+                    String sig=m.toString();
+                    if((!cid.isEmpty() && seenCids.contains(cid)) || seenSigs.contains(sig)) continue;
+                    tChats.put(m);
+                    tDetails.put(d!=null?d:new JSONObject());
+                    if(!cid.isEmpty()) seenCids.add(cid);
+                    seenSigs.add(sig);
+                }
+            }
+
+            JSONArray sProjects=source.optJSONArray("projects");
+            if(sProjects!=null && sProjects.length()>0) {
+                JSONArray tProjects=target.optJSONArray("projects");
+                if(tProjects==null) { tProjects=new JSONArray(); target.put("projects",tProjects); }
+                Set<String> pids=new HashSet<>();
+                for(int i=0;i<tProjects.length();i++) {
+                    JSONObject p=tProjects.optJSONObject(i);
+                    if(p!=null && !p.optString("id","").isEmpty()) pids.add(p.optString("id"));
+                }
+                for(int i=0;i<sProjects.length();i++) {
+                    JSONObject p=sProjects.optJSONObject(i);
+                    if(p==null) continue;
+                    String pid=p.optString("id","");
+                    if(!pid.isEmpty() && pids.add(pid)) tProjects.put(p);
+                }
+            }
+
+            for(String field:new String[]{"memory","activityYear","profiles","prices","limits","reasoningEffort"}) {
+                if(!target.has(field) && source.has(field)) target.put(field,source.opt(field));
+            }
+            if(target.optString("compose","").isEmpty() && !source.optString("compose","").isEmpty()) {
+                target.put("compose",source.optString("compose"));
+            }
+        } catch(Exception ignored) { }
+    }
 
     static LocalDate today() { return LocalDate.now(ZoneId.of("Asia/Taipei")); }
     static String route(LocalDate end) {

@@ -245,17 +245,19 @@ fun DrawScope.drawPortaMark(
     }
 }
 
+private val SEAM_STROKE = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+private val CORE_STROKE = Stroke(width = 3.0f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
 private fun DrawScope.drawStaticFaces(p: MarkPalette, alpha: Float) {
-    val seamStroke = Stroke(width = 2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     PortaMarkGeometry.faces.forEachIndexed { idx, path ->
         drawPath(path, color = p.tints[idx].copy(alpha = alpha))
-        drawPath(path, color = p.seam.copy(alpha = alpha), style = seamStroke)
+        drawPath(path, color = p.seam.copy(alpha = alpha), style = SEAM_STROKE)
     }
     drawPath(PortaMarkGeometry.corePath, color = p.seam.copy(alpha = alpha))
     drawPath(
         PortaMarkGeometry.corePath,
         color = p.coreStroke.copy(alpha = alpha),
-        style = Stroke(width = 3.0f, cap = StrokeCap.Round, join = StrokeJoin.Round),
+        style = CORE_STROKE,
     )
     if (p.dark && alpha > 0.5f) {
         drawCircle(p.coreDot.copy(alpha = 0.16f * alpha), radius = 13.5f, center = Offset(128f, 128f))
@@ -301,31 +303,30 @@ private fun DrawScope.drawSheenSweep(p: MarkPalette, ms: Float, startMs: Float, 
 }
 
 private fun DrawScope.drawRepeatFrame(p: MarkPalette, ms: Float, alphaMul: Float) {
-    drawHexRipple(p, ms, 25f, 360f, 2.15f, alphaMul)
-    val lin = PortaMarkGeometry.unit((ms - 40f) / 370f)
-    val pop = PortaMarkGeometry.elasticBloom(lin)
-    val outerScale = PortaMarkGeometry.mix(0.58f, 1.0f, pop)
-    val outerRot = PortaMarkGeometry.mix(-20f, 0f, PortaMarkGeometry.expoOut(lin))
-    val outerAlpha = PortaMarkGeometry.ease(lin / 0.25f) * alphaMul
+    drawHexRipple(p, ms, 20f, 340f, 1.92f, alphaMul * 0.85f)
+    val lin = PortaMarkGeometry.unit((ms - 25f) / 355f)
+    val eased = PortaMarkGeometry.expoOut(lin)
+    val settle = 1f + sin(PI * PortaMarkGeometry.unit((lin - 0.35f) / 0.65f)).toFloat() * 0.025f
+    val outerScale = PortaMarkGeometry.mix(0.68f, 1.0f, eased) * settle
+    val outerRot = PortaMarkGeometry.mix(-14f, 0f, eased)
+    val outerAlpha = PortaMarkGeometry.ease(lin / 0.24f) * alphaMul
     if (outerAlpha > 0.01f) {
         withTransform({
             rotate(outerRot, Offset(128f, 128f))
             scale(outerScale, outerScale, Offset(128f, 128f))
         }) {
-            val seam = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
             PortaMarkGeometry.faces.forEachIndexed { idx, path ->
                 drawPath(path, p.tints[idx].copy(alpha = outerAlpha))
-                drawPath(path, p.seam.copy(alpha = outerAlpha), style = seam)
+                drawPath(path, p.seam.copy(alpha = outerAlpha), style = SEAM_STROKE)
             }
             drawPath(PortaMarkGeometry.corePath, p.seam.copy(alpha = outerAlpha))
-            drawPath(PortaMarkGeometry.corePath, p.coreStroke.copy(alpha = outerAlpha), style = Stroke(3.0f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(PortaMarkGeometry.corePath, p.coreStroke.copy(alpha = outerAlpha), style = CORE_STROKE)
         }
     }
-    val sparkP = PortaMarkGeometry.elasticBloom(PortaMarkGeometry.unit(ms / 240f))
-    val r = (PortaMarkGeometry.mix(0.5f, 7.2f, sparkP) + sin(PI * PortaMarkGeometry.unit(ms / 120f)).toFloat() * 2.5f).coerceAtLeast(0.5f)
-    if (p.dark) drawCircle(p.coreDot.copy(alpha = 0.20f * alphaMul), radius = r * 1.9f, center = Offset(128f, 128f))
+    val sparkP = PortaMarkGeometry.expoOut(PortaMarkGeometry.unit(ms / 220f))
+    val r = (PortaMarkGeometry.mix(1.2f, 7.2f, sparkP) + sin(PI * PortaMarkGeometry.unit(ms / 130f)).toFloat() * 1.8f).coerceAtLeast(1f)
+    if (p.dark) drawCircle(p.coreDot.copy(alpha = 0.18f * alphaMul), radius = r * 1.85f, center = Offset(128f, 128f))
     drawCircle(p.coreDot.copy(alpha = alphaMul), radius = r, center = Offset(128f, 128f))
-    drawSheenSweep(p, ms, 240f, 170f, alphaMul)
 }
 
 private fun DrawScope.drawFirstFrame(p: MarkPalette, cx: Float, cy: Float, markSize: Float, ms: Float, alphaMul: Float) {
@@ -355,7 +356,6 @@ private fun DrawScope.drawFirstFrame(p: MarkPalette, cx: Float, cy: Float, markS
         val bloomLin = PortaMarkGeometry.unit((ms - 1245f) / 520f)
         val toneP = PortaMarkGeometry.ease((ms - 1065f) / 665f)
         val seamA = PortaMarkGeometry.ease((extP - 0.12f) / 0.58f)
-        val seamStroke = Stroke(2.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         if (p.dark && ms >= 500f) {
             val auraA = PortaMarkGeometry.ease((ms - 500f) / 240f) * alphaMul
@@ -389,21 +389,21 @@ private fun DrawScope.drawFirstFrame(p: MarkPalette, cx: Float, cy: Float, markS
             val stA = PortaMarkGeometry.unit((ms - 500f) / 22f) * alphaMul
             val p0 = if (moveP >= 0.998f && extP >= 0.998f) PortaMarkGeometry.faces[0] else PortaMarkGeometry.leftChevronPath(moveP, extP)
             drawPath(p0, lerp(p.fg, p.tints[0], toneP).copy(alpha = stA))
-            if (seamA > 0.01f) drawPath(p0, p.seam.copy(alpha = seamA * stA), style = seamStroke)
+            if (seamA > 0.01f) drawPath(p0, p.seam.copy(alpha = seamA * stA), style = SEAM_STROKE)
         }
 
         if (ms >= 735f) {
             val stA = PortaMarkGeometry.unit((ms - 735f) / 22f) * alphaMul
             val p1 = if (moveP >= 0.998f && extP >= 0.998f) PortaMarkGeometry.faces[1] else PortaMarkGeometry.rightChevronPath(moveP, extP)
             drawPath(p1, lerp(p.fg, p.tints[1], toneP).copy(alpha = stA))
-            if (seamA > 0.01f) drawPath(p1, p.seam.copy(alpha = seamA * stA), style = seamStroke)
+            if (seamA > 0.01f) drawPath(p1, p.seam.copy(alpha = seamA * stA), style = SEAM_STROKE)
         }
 
         if (face2P > 0.004f) {
             val a2 = PortaMarkGeometry.ease(face2P * 3.2f) * alphaMul
             val p2 = PortaMarkGeometry.face2Path(face2P)
             drawPath(p2, lerp(p.fg, p.tints[2], (toneP * 1.15f).coerceAtMost(1f)).copy(alpha = a2))
-            if (seamA > 0.01f) drawPath(p2, p.seam.copy(alpha = seamA * a2), style = seamStroke)
+            if (seamA > 0.01f) drawPath(p2, p.seam.copy(alpha = seamA * a2), style = SEAM_STROKE)
         }
 
         if (ms >= 625f) {

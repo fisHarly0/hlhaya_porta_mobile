@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.FolderOpen
@@ -40,7 +41,8 @@ import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.portaPressScale
-import com.hlhaya.porta.ui.components.portaTouchLean
+import com.hlhaya.porta.ui.plaza.ModelCatalog
+import com.hlhaya.porta.ui.plaza.VendorMark
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
@@ -56,10 +58,11 @@ import dev.chrisbanes.haze.HazeState
 fun ChatFloatingTopBar(
     snapshot: PortaSnapshot,
     hasConversation: Boolean,
-    hazeState: HazeState,
+    hazeState: HazeState?,
     onAnchorBounds: (Rect) -> Unit,
     onOpenDrawer: () -> Unit,
     onTapModelPill: () -> Unit,
+    onOpenBranches: () -> Unit,
     onNewChat: () -> Unit,
     onOpenProject: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -111,7 +114,7 @@ fun ChatFloatingTopBar(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .padding(horizontal = 10.dp)
-                        .portaPressScale(pillSrc, 0.95f)
+                        .portaPressScale(pillSrc, 0.97f)
                         .portaGlassSurface(
                             shape = RoundedCornerShape(22.dp),
                             hazeState = hazeState,
@@ -132,25 +135,29 @@ fun ChatFloatingTopBar(
                                 .testTag(PortaTags.HOME)
                                 .onGloballyPositioned { onAnchorBounds(it.boundsInRoot()) },
                         )
+                    } else if (!snapshot.isTemporary && snapshot.model.isNotBlank()) {
+                        VendorMark(
+                            vendor = ModelCatalog.inferVendor(snapshot.model),
+                            size = 15.dp,
+                            badgeStyle = false,
+                        )
                     } else {
                         Box(
                             Modifier
                                 .size(7.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    when {
-                                        snapshot.isTemporary -> colors.copper
-                                        snapshot.model.isNotBlank() -> colors.accent
-                                        else -> colors.subText.copy(alpha = 0.45f)
-                                    }
+                                    if (snapshot.isTemporary) colors.copper else colors.subText.copy(alpha = 0.45f)
                                 )
                         )
                     }
+                    val cleanModel = ModelCatalog.shortName(snapshot.model)
                     Text(
                         text = when {
                             snapshot.isTemporary -> "临时对话 · 点此退出"
-                            snapshot.isOfficial -> snapshot.currentGroup?.let { "${it.name} · ${snapshot.model}" } ?: snapshot.model.ifBlank { "选择模型" }
-                            else -> snapshot.model.ifBlank { "Porta" }
+                            snapshot.isOfficial -> snapshot.currentGroup?.let { "${it.name} · ${cleanModel.ifBlank { snapshot.model }}" }
+                                ?: cleanModel.ifBlank { "选择模型" }
+                            else -> cleanModel.ifBlank { "Porta" }
                         },
                         color = if (snapshot.isTemporary) colors.copper else colors.text,
                         fontSize = 13.5.sp,
@@ -166,12 +173,27 @@ fun ChatFloatingTopBar(
                     )
                 }
 
-                FloatingTopCircle(
-                    icon = Icons.Rounded.AddComment,
-                    desc = "新建对话",
-                    hazeState = hazeState,
-                    onClick = onNewChat,
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (hasConversation && !snapshot.isTemporary) {
+                        val hasForks = snapshot.branches.size > 1 || snapshot.versions.values.any { it.count > 1 }
+                        FloatingTopCircle(
+                            icon = Icons.Rounded.AccountTree,
+                            desc = "打开分支图谱",
+                            hazeState = hazeState,
+                            accentDot = hasForks,
+                            onClick = onOpenBranches,
+                        )
+                    }
+                    FloatingTopCircle(
+                        icon = Icons.Rounded.AddComment,
+                        desc = "新建对话",
+                        hazeState = hazeState,
+                        onClick = onNewChat,
+                    )
+                }
             }
 
             snapshot.currentProject?.let { proj ->
@@ -181,7 +203,7 @@ fun ChatFloatingTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                     modifier = Modifier
-                        .portaPressScale(pSrc, 0.95f)
+                        .portaPressScale(pSrc, 0.97f)
                         .portaGlassSurface(RoundedCornerShape(14.dp), hazeState, alpha = 0.86f, elevation = 4.dp)
                         .clickable(interactionSource = pSrc, indication = PortaLiquidIndication(colors.isDark)) {
                             PortaHaptics.tick(view)
@@ -208,7 +230,8 @@ fun ChatFloatingTopBar(
 private fun FloatingTopCircle(
     icon: ImageVector,
     desc: String,
-    hazeState: HazeState,
+    hazeState: HazeState?,
+    accentDot: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
@@ -217,8 +240,7 @@ private fun FloatingTopCircle(
     Box(
         modifier = Modifier
             .size(42.dp)
-            .portaPressScale(src, 0.88f)
-            .portaTouchLean(src, 4.dp)
+            .portaPressScale(src, 0.93f)
             .portaGlassSurface(CircleShape, hazeState, alpha = 0.86f, elevation = 8.dp)
             .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
                 PortaHaptics.tick(view)
@@ -226,7 +248,17 @@ private fun FloatingTopCircle(
             },
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = desc, tint = colors.icon, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = desc, tint = if (accentDot) colors.accent else colors.icon, modifier = Modifier.size(20.dp))
+        if (accentDot) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 8.dp, end = 8.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(colors.copper),
+            )
+        }
     }
 }
 
@@ -236,7 +268,7 @@ private fun FloatingTopCircle(
 @Composable
 fun JumpToLatestPill(
     visible: Boolean,
-    hazeState: HazeState,
+    hazeState: HazeState?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -253,7 +285,7 @@ fun JumpToLatestPill(
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
-                .portaPressScale(src, 0.92f)
+                .portaPressScale(src, 0.95f)
                 .portaGlassSurface(RoundedCornerShape(20.dp), hazeState, alpha = 0.88f, elevation = 10.dp)
                 .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
                     PortaHaptics.tick(view)

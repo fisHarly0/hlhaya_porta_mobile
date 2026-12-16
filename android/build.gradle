@@ -21,6 +21,14 @@ android {
             enableV3Signing = true
         }
     }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.debug
+            minifyEnabled = true
+            shrinkResources = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
     flavorDimensions += 'distribution'
     productFlavors {
         standard { dimension = 'distribution' }
@@ -28,6 +36,7 @@ android {
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildFeatures { compose = true }
+    lint { checkReleaseBuilds = false }
     sourceSets {
         main {
             java.exclude(*file('legacy-views.txt').readLines().collect { '**/'+it+'.java' })

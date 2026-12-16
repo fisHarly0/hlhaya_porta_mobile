@@ -3,7 +3,6 @@ package com.hlhaya.porta.ui.theme
 import com.hlhaya.porta.PortaUiState
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.Locale
 
 data class AppearancePrefs(
     val theme: Int = 1,          // 0=跟随系统, 1=浅色, 2=深色
@@ -93,6 +92,11 @@ data class PlazaModel(
     val name: String,
     val rateMultiplier: Double?,
     val fixedSaleRate: Double?,
+    val displayName: String = "",
+    val provider: String = "",
+    val contextWindow: Long? = null,
+    val inputPrice: Double? = null,
+    val outputPrice: Double? = null,
 )
 
 data class PlazaGroup(
@@ -110,6 +114,114 @@ data class HistoryHit(
     val preview: String,
 )
 
+data class BranchNode(
+    val index: Int,
+    val id: String,
+    val parentId: String,
+    val forkTurn: Int,
+    val title: String,
+    val turns: Int,
+    val draft: String,
+    val updated: Long,
+    val isCurrent: Boolean,
+    val turnPreviews: List<String>,
+)
+
+data class AccountKeyItem(
+    val id: Long,
+    val name: String,
+    val masked: String,
+    val groupId: Long,
+    val groupName: String,
+    val rateMultiplier: Double,
+    val status: String,
+    val active: Boolean,
+)
+
+data class AvailableGroupItem(
+    val id: Long,
+    val name: String,
+    val platform: String,
+    val rateMultiplier: Double,
+)
+
+data class LoginAgreementDoc(
+    val id: String,
+    val title: String,
+    val content: String,
+)
+
+data class LoginAgreementState(
+    val loaded: Boolean = false,
+    val enabled: Boolean = false,
+    val revision: String = "",
+    val updatedAt: String = "",
+    val documents: List<LoginAgreementDoc> = emptyList(),
+    val registrationEnabled: Boolean = true,
+    val emailVerifyEnabled: Boolean = true,
+    val promoCodeEnabled: Boolean = true,
+)
+
+data class SiteTrendPoint(
+    val date: String,
+    val requests: Long,
+    val totalTokens: Long,
+    val inputTokens: Long,
+    val outputTokens: Long,
+    val cacheReadTokens: Long,
+    val actualCost: Double,
+)
+
+data class SiteModelUsage(
+    val model: String,
+    val requests: Long,
+    val totalTokens: Long,
+    val actualCost: Double,
+)
+
+data class SiteUsageReport(
+    val loaded: Boolean = false,
+    val days: Int = 30,
+    val todayRequests: Long = 0,
+    val todayTokens: Long = 0,
+    val todayActualCost: Double = 0.0,
+    val totalRequests: Long = 0,
+    val totalTokens: Long = 0,
+    val totalActualCost: Double = 0.0,
+    val activeApiKeys: Long = 0,
+    val averageDurationMs: Double = 0.0,
+    val rpm: Long = 0,
+    val tpm: Long = 0,
+    val trend: List<SiteTrendPoint> = emptyList(),
+    val models: List<SiteModelUsage> = emptyList(),
+)
+
+data class RedeemRecord(
+    val id: Long,
+    val code: String,
+    val type: String,
+    val value: Double,
+    val usedAt: String,
+)
+
+data class OfficialAccountState(
+    val signedIn: Boolean = false,
+    val requires2FA: Boolean = false,
+    val maskedEmail: String = "",
+    val email: String = "",
+    val username: String = "",
+    val balanceText: String = "",
+    val activeKeyId: Long = 0L,
+    val keys: List<AccountKeyItem> = emptyList(),
+    val availableGroups: List<AvailableGroupItem> = emptyList(),
+    val agreement: LoginAgreementState = LoginAgreementState(),
+    val siteUsage: SiteUsageReport = SiteUsageReport(),
+    val redeemHistory: List<RedeemRecord> = emptyList(),
+) {
+    val displayName: String get() = username.ifBlank { email.substringBefore("@") }
+    val activeKey: AccountKeyItem? get() = keys.firstOrNull { it.id == activeKeyId && activeKeyId > 0L }
+}
+
 data class PortaSnapshot(
     val ready: Boolean = false,
     val busy: Boolean = false,
@@ -125,6 +237,7 @@ data class PortaSnapshot(
     val hasPhoto: Boolean = false,
     val model: String = "",
     val models: List<String> = emptyList(),
+    val reasoningEffort: String = "",
     val extended: Boolean = false,
     val extract: Boolean = false,
     val pins: Map<Int, String> = emptyMap(),
@@ -141,6 +254,8 @@ data class PortaSnapshot(
     val groups: List<PlazaGroup> = emptyList(),
     val groupId: Long = 0L,
     val balance: String = "额度暂不可用",
+    val account: OfficialAccountState = OfficialAccountState(),
+    val branches: List<BranchNode> = emptyList(),
 ) {
     val isTemporary: Boolean get() = space == "TEMPORARY"
     val isOfficial: Boolean get() = space == "OFFICIAL"
@@ -276,11 +391,17 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
             val gModels = buildList {
                 for (j in 0 until mArr.length()) {
                     val m = mArr.optJSONObject(j) ?: continue
+                    val ctx = if (m.has("context_window") && !m.isNull("context_window")) m.optLong("context_window", 0L).takeIf { it > 0L } else null
                     add(
                         PlazaModel(
                             name = m.optString("name", ""),
                             rateMultiplier = optNullableDouble(m, "rate_multiplier"),
                             fixedSaleRate = optNullableDouble(m, "fixed_sale_rate"),
+                            displayName = m.optString("display_name", ""),
+                            provider = m.optString("provider", ""),
+                            contextWindow = ctx,
+                            inputPrice = optNullableDouble(m, "input_price"),
+                            outputPrice = optNullableDouble(m, "output_price"),
                         )
                     )
                 }
@@ -312,6 +433,7 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
         hasPhoto = root.optBoolean("hasPhoto", false),
         model = root.optString("model", ""),
         models = models,
+        reasoningEffort = root.optString("reasoningEffort", ""),
         extended = root.optBoolean("extended", false),
         extract = root.optBoolean("extract", false),
         pins = pins,
@@ -328,112 +450,7 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
         groups = groups,
         groupId = root.optLong("group", 0L),
         balance = root.optString("balance", "额度暂不可用"),
+        account = parseAccount(root.optJSONObject("account")),
+        branches = parseBranches(root.optJSONArray("branches")),
     )
-}
-
-fun parseHistoryHits(json: String): List<HistoryHit> {
-    val arr = runCatching { JSONArray(json) }.getOrElse { JSONArray() }
-    return buildList(arr.length()) {
-        for (i in 0 until arr.length()) {
-            val row = arr.optJSONObject(i) ?: continue
-            add(
-                HistoryHit(
-                    index = row.optInt("index", 0),
-                    line = row.optInt("line", -1),
-                    title = row.optString("title", "新对话"),
-                    preview = row.optString("preview", ""),
-                )
-            )
-        }
-    }
-}
-
-private fun parseMemories(arr: JSONArray?): List<MemoryItem> {
-    if (arr == null) return emptyList()
-    return buildList(arr.length()) {
-        for (i in 0 until arr.length()) {
-            val row = arr.optJSONObject(i) ?: continue
-            add(
-                MemoryItem(
-                    id = row.optString("id", ""),
-                    revision = row.optInt("revision", 0),
-                    category = row.optString("category", "PREFERENCE"),
-                    label = row.optString("label", ""),
-                    text = row.optString("text", ""),
-                    enabled = row.optBoolean("enabled", true),
-                )
-            )
-        }
-    }
-}
-
-private fun parseTotals(obj: JSONObject?): ActivityTotals {
-    if (obj == null) return ActivityTotals()
-    return ActivityTotals(
-        attempts = obj.optLong("attempts", 0),
-        completed = obj.optLong("completed", 0),
-        failed = obj.optLong("failed", 0),
-        interrupted = obj.optLong("interrupted", 0),
-        cancelled = obj.optLong("cancelled", 0),
-        possiblyBilled = obj.optLong("possiblyBilled", 0),
-        input = obj.optLong("input", 0),
-        output = obj.optLong("output", 0),
-        cache = obj.optLong("cache", 0),
-        withInput = obj.optLong("withInput", 0),
-        withOutput = obj.optLong("withOutput", 0),
-        withCache = obj.optLong("withCache", 0),
-        sent = obj.optLong("sent", 0),
-        firstCount = obj.optLong("firstCount", 0),
-        averageFirstMs = optNullableDouble(obj, "averageFirstMs"),
-        averageMs = optNullableDouble(obj, "averageMs"),
-        successRatio = optNullableDouble(obj, "successRatio"),
-        cacheRatio = optNullableDouble(obj, "cacheRatio"),
-        priced = obj.optLong("priced", 0),
-        estimatedUsd = optNullableDouble(obj, "estimatedUSD"),
-    )
-}
-
-private fun parseActivity(obj: JSONObject?): ActivityReport {
-    if (obj == null) return ActivityReport()
-    val daysArr = obj.optJSONArray("days") ?: JSONArray()
-    val days = buildList(daysArr.length()) {
-        for (i in 0 until daysArr.length()) {
-            val d = daysArr.optJSONObject(i) ?: continue
-            add(ActivityDay(d.optString("date", ""), parseTotals(d)))
-        }
-    }
-    val modelsObj = obj.optJSONObject("models")
-    val models = buildMap {
-        if (modelsObj != null) {
-            val keys = modelsObj.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                put(k, parseTotals(modelsObj.optJSONObject(k)))
-            }
-        }
-    }
-    return ActivityReport(
-        timezone = obj.optString("timezone", "Asia/Taipei"),
-        days = days,
-        models = models,
-        total = parseTotals(obj.optJSONObject("total")),
-    )
-}
-
-private fun optNullableDouble(obj: JSONObject, key: String): Double? {
-    if (!obj.has(key) || obj.isNull(key)) return null
-    val v = obj.optDouble(key, Double.NaN)
-    return if (v.isFinite()) v else null
-}
-
-fun formatTokensCompact(tokens: Long): String = when {
-    tokens >= 1_000_000L -> String.format(Locale.US, "%.2fM", tokens / 1_000_000.0)
-    tokens >= 10_000L -> String.format(Locale.US, "%.1fK", tokens / 1_000.0)
-    else -> String.format(Locale.US, "%,d", tokens)
-}
-
-fun formatUsd(amount: Double): String = when {
-    amount > 0.0 && amount < 0.0001 -> "< $0.0001"
-    amount != 0.0 && kotlin.math.abs(amount) < 1.0 -> String.format(Locale.US, "$%.4f", amount)
-    else -> String.format(Locale.US, "$%,.2f", amount)
 }

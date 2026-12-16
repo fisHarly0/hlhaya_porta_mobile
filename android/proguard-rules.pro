@@ -1,0 +1,3 @@
+-keep class com.hlhaya.porta.PortaController { *; }
+-keep class com.hlhaya.porta.PortaUiState { *; }
+-keep class com.hlhaya.porta.ui.MainActivity { *; }

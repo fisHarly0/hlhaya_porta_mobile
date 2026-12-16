@@ -2,6 +2,7 @@ package com.hlhaya.porta.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
@@ -23,7 +24,6 @@ import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -79,11 +80,11 @@ data class PortaLiquidIndication(private val isDark: Boolean) : IndicationNodeFa
                         is PressInteraction.Press -> {
                             touchPoint = event.pressPosition
                             animJob?.cancel()
-                            animJob = coroutineScope.launch { progress.animateTo(1f, tween(85)) }
+                            animJob = coroutineScope.launch { progress.animateTo(1f, tween(55, easing = FastOutSlowInEasing)) }
                         }
                         is PressInteraction.Release, is PressInteraction.Cancel -> {
                             animJob?.cancel()
-                            animJob = coroutineScope.launch { progress.animateTo(0f, tween(220)) }
+                            animJob = coroutineScope.launch { progress.animateTo(0f, tween(170, easing = FastOutSlowInEasing)) }
                         }
                     }
                 }
@@ -93,23 +94,27 @@ data class PortaLiquidIndication(private val isDark: Boolean) : IndicationNodeFa
         override fun ContentDrawScope.draw() {
             drawContent()
             val p = progress.value
-            if (p <= 0.01f || touchPoint == Offset.Unspecified || size.width <= 0f || size.height <= 0f) return
-            val maxDim = max(size.width, size.height)
-            val radius = min(132.dp.toPx(), maxDim * 0.72f).coerceAtLeast(36.dp.toPx())
-            val dimScale = if (maxDim > radius * 3f) 0.45f else 1f
+            if (p <= 0.01f || size.width <= 0f || size.height <= 0f) return
             val baseColor = if (isDark) Color.White else Color(0xFF1D1F1E)
-            val peak = (if (isDark) 0.16f else 0.09f) * dimScale
+            val veilAlpha = (if (isDark) 0.055f else 0.032f) * p
+            val maxDim = max(size.width, size.height)
+            val radius = min(140.dp.toPx(), maxDim * 0.78f).coerceAtLeast(38.dp.toPx())
+            val dimScale = if (maxDim > radius * 2.8f) 0.55f else 1f
+            val peak = (if (isDark) 0.085f else 0.045f) * dimScale
             clipRect(right = size.width, bottom = size.height) {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(baseColor.copy(alpha = peak), baseColor.copy(alpha = peak * 0.4f), Color.Transparent),
+                drawRect(color = baseColor.copy(alpha = veilAlpha))
+                if (touchPoint != Offset.Unspecified) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(baseColor.copy(alpha = peak), baseColor.copy(alpha = peak * 0.35f), Color.Transparent),
+                            center = touchPoint,
+                            radius = radius,
+                        ),
+                        alpha = p,
                         center = touchPoint,
                         radius = radius,
-                    ),
-                    alpha = p,
-                    center = touchPoint,
-                    radius = radius,
-                )
+                    )
+                }
             }
         }
     }
@@ -117,7 +122,7 @@ data class PortaLiquidIndication(private val isDark: Boolean) : IndicationNodeFa
 
 fun Modifier.portaPressScale(
     interaction: MutableInteractionSource,
-    pressedScale: Float = 0.96f,
+    pressedScale: Float = 0.975f,
 ): Modifier = composed {
     val motion = LocalPortaMotion.current
     val pressed by interaction.collectIsPressedAsState()
@@ -126,7 +131,10 @@ fun Modifier.portaPressScale(
         animationSpec = motion.snapBouncy(),
         label = "portaPressScale",
     )
-    scale(scale)
+    graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+    }
 }
 
 fun Modifier.portaPressGrow(
@@ -326,7 +334,7 @@ fun <T> PortaSlidingSegment(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .portaPressScale(src, 0.95f)
+                    .portaPressScale(src, 0.975f)
                     .clip(RoundedCornerShape(11.dp))
                     .onGloballyPositioned {
                         rects[idx] = Rect(it.positionInParent(), Size(it.size.width.toFloat(), it.size.height.toFloat()))

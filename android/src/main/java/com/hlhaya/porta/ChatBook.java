@@ -67,19 +67,102 @@ final class ChatBook {
         JSONObject m=messages(i).optJSONObject(j);
         return m==null ? "" : m.optString("content","");
     }
-    // 只复制所选问题之前的完整轮次。原聊天和未发草稿都保留。
+    String chatId(int i) {
+        if (i < 0 || i >= size()) return "";
+        JSONObject d = info(i);
+        String cid = d.optString("cid", "");
+        if (cid.isEmpty()) {
+            cid = UUID.randomUUID().toString().replace("-", "").substring(0, 10);
+            put(d, "cid", cid);
+        }
+        return cid;
+    }
+    // 只复制所选问题之前的完整轮次。原聊天和未发草稿都保留，并记录父分支与分叉轮次供分支可视化。
     int branch(int i,int before) {
         if (size()>=LIMIT || before<0 || before%2!=0 || before>=messages(i).length()) return -1;
+        String parentCid = chatId(i);
         JSONArray copy=new JSONArray();
         for (int j=0;j<before;j++) copy.put(messages(i).opt(j));
         chats.put(copy);
         details.put(new JSONObject());
         int dest=size()-1;
+        chatId(dest);
+        put(info(dest),"parentId",parentCid);
+        put(info(dest),"forkTurn",before/2);
         draft(dest,body(i,before));
         inheritProject(i,info(dest),before/2);
         rename(dest,"分支 · "+title(i));
         put(info(dest),"updated",System.currentTimeMillis());
         return dest;
+    }
+    JSONArray branchFamily(int current) {
+        JSONArray out = new JSONArray();
+        if (current < 0 || current >= size() || trash(current)) return out;
+        Map<String,Integer> byId = new HashMap<>();
+        for (int i = 0; i < size(); i++) {
+            if (trash(i)) continue;
+            String cid = info(i).optString("cid", "");
+            if (!cid.isEmpty()) byId.put(cid, i);
+        }
+        String curId = info(current).optString("cid", "");
+        int root = current;
+        Set<Integer> seen = new HashSet<>();
+        while (seen.add(root)) {
+            String pid = info(root).optString("parentId", "");
+            if (pid.isEmpty() || !byId.containsKey(pid)) break;
+            root = byId.get(pid);
+        }
+        String rootId = info(root).optString("cid", "");
+        String rootFirstQ = body(root, 0).trim();
+        Set<Integer> family = new LinkedHashSet<>();
+        family.add(root);
+        family.add(current);
+        boolean grew = true;
+        while (grew) {
+            grew = false;
+            Set<String> famIds = new HashSet<>();
+            for (int idx : family) {
+                String id = info(idx).optString("cid", "");
+                if (!id.isEmpty()) famIds.add(id);
+            }
+            for (int i = 0; i < size(); i++) {
+                if (trash(i) || family.contains(i)) continue;
+                String pid = info(i).optString("parentId", "");
+                boolean linked = !pid.isEmpty() && famIds.contains(pid);
+                if (!linked && !rootFirstQ.isEmpty() && messages(i).length() >= 2 && body(i, 0).trim().equals(rootFirstQ)) {
+                    linked = true;
+                }
+                if (linked) { family.add(i); grew = true; }
+            }
+        }
+        for (int idx : family) {
+            try {
+                JSONObject d = info(idx);
+                String cid = d.optString("cid", "");
+                if (cid.isEmpty()) cid = "chat-" + idx;
+                String pid = d.optString("parentId", "");
+                if (idx == root) pid = "";
+                else if (pid.isEmpty() && !rootId.isEmpty()) pid = rootId;
+                int forkTurn = idx == root ? -1 : d.optInt("forkTurn", 0);
+                JSONArray msgs = messages(idx);
+                JSONArray previews = new JSONArray();
+                for (int m = 0; m < msgs.length(); m += 2) {
+                    previews.put(snippet(body(idx, m), 0));
+                }
+                out.put(new JSONObject()
+                    .put("index", idx)
+                    .put("id", cid)
+                    .put("parentId", pid)
+                    .put("forkTurn", forkTurn)
+                    .put("title", title(idx))
+                    .put("turns", msgs.length() / 2)
+                    .put("draft", snippet(draft(idx), 0))
+                    .put("updated", time(idx))
+                    .put("current", idx == current)
+                    .put("turnPreviews", previews));
+            } catch (JSONException ignored) {}
+        }
+        return out;
     }
     void inheritProject(int i,JSONObject dest,int turns) {
         put(dest,"project",info(i).opt("project"));

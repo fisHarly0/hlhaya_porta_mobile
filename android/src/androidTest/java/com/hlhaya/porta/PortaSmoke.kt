@@ -5,6 +5,13 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import com.hlhaya.porta.ui.MainActivity
 import com.hlhaya.porta.ui.PortaTags
+import com.hlhaya.porta.ui.chat.HomeGreetings
+import java.io.ByteArrayInputStream
+import java.io.File
+import java.security.MessageDigest
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.util.concurrent.atomic.AtomicBoolean
 import org.junit.Rule
 import org.junit.Test
 
@@ -38,6 +45,255 @@ class PortaSmoke {
             controller.draft("temporary")
             controller.temporary(false)
             check(!controller.state().json.contains("temporary"))
+        }
+    }
+
+    @Test fun greetingsAll24Hours() {
+        val zone = ZoneId.of("Asia/Shanghai")
+        val lateNightTokens = listOf("夜深了", "凌晨了", "这么晚了", "还没睡吗", "深夜安静")
+        for (hour in 0..23) {
+            val now = ZonedDateTime.of(2026, 12, 16, hour, 30, 0, 0, zone)
+            val seen = mutableSetOf<String>()
+            var prev = ""
+            repeat(24) {
+                val g = HomeGreetings.next("今天想聊点什么？", displayName = "Harly", now = now)
+                check(g.isNotBlank()) { "blank greeting at hour=$hour" }
+                if (hour in 5..20) {
+                    check(lateNightTokens.none { g.contains(it) }) { "late-night greeting '$g' shown at hour=$hour" }
+                }
+                check(g != prev) { "consecutive duplicate greeting '$g' at hour=$hour" }
+                prev = g
+                seen.add(g)
+            }
+            check(seen.size >= 5) { "expected rich greeting variety at hour=$hour, got ${seen.size}" }
+        }
+    }
+
+    @Test fun officialAccountRedactsSecrets() {
+        val acc = OfficialAccount()
+        val entry = OfficialAccount.KeyEntry(7L, "Porta Mobile", "sk-super-secret-token-9876", 2L, "标准分组", 1.25, "active")
+        val keysField = OfficialAccount::class.java.getDeclaredField("keys").apply { isAccessible = true }
+        val tokenField = OfficialAccount::class.java.getDeclaredField("accessToken").apply { isAccessible = true }
+        val refreshField = OfficialAccount::class.java.getDeclaredField("refreshToken").apply { isAccessible = true }
+        val cookieField = OfficialAccount::class.java.getDeclaredField("agreementCookie").apply { isAccessible = true }
+        keysField.set(acc, listOf(entry))
+        tokenField.set(acc, "jwt-secret-access-token")
+        refreshField.set(acc, "jwt-secret-refresh-token")
+        cookieField.set(acc, "signed-agreement-proof-secret")
+        val json = acc.snapshot().toString()
+        check(!json.contains("sk-super-secret-token-9876")) { "raw API key leaked into snapshot" }
+        check(!json.contains("jwt-secret-access-token")) { "JWT access token leaked into snapshot" }
+        check(!json.contains("jwt-secret-refresh-token")) { "JWT refresh token leaked into snapshot" }
+        check(!json.contains("signed-agreement-proof-secret")) { "agreement cookie leaked into snapshot" }
+        check(json.contains("sk-s····9876")) { "masked preview missing" }
+        val parsed = OfficialHttp.extractAgreementCookie(
+            mapOf("Set-Cookie" to listOf("other=1; Path=/", "hlhaya_login_agreement=abc.def123; Path=/; HttpOnly; Secure"))
+        )
+        check(parsed == "abc.def123") { "unexpected extracted cookie=$parsed" }
+    }
+
+    @Test fun nativePortaAdoptRenewAndRevoke() {
+        val t1 = "PORTA-NATIVE-1111111111111111111111111111111"
+        val t2 = "PORTA-NATIVE-2222222222222222222222222222222"
+        val revoked = mutableListOf<String>()
+        val transport = Plaza.Transport { path, form, bearer ->
+            when {
+                path == "/api/v1/porta/model-plaza" && (bearer == t1 || bearer == t2) ->
+                    org.json.JSONObject()
+                        .put("sub", "47")
+                        .put("report", org.json.JSONObject().put("mode", "unrestricted").put("unit", "CNY").put("balance", 0.75))
+                        .put(
+                            "groups",
+                            org.json.JSONArray().put(
+                                org.json.JSONObject()
+                                    .put("id", 7)
+                                    .put("name", "官方默认组")
+                                    .put("rate_multiplier", 1.0)
+                                    .put("user_rate_multiplier", 0.7)
+                                    .put(
+                                        "models",
+                                        org.json.JSONArray().put(
+                                            org.json.JSONObject()
+                                                .put("name", "claude-sonnet-4-6")
+                                                .put("display_name", "claude-sonnet-4-6")
+                                                .put("provider", "Anthropic")
+                                                .put("context_window", 200000)
+                                                .put("input_price", 3e-6)
+                                                .put("output_price", 15e-6)
+                                                .put("fixed_sale_rate", 0.5)
+                                                .put("private_secret", "must-drop")
+                                        )
+                                    )
+                            )
+                        )
+                path == "/oauth/revoke" && form != null -> {
+                    revoked.add(form)
+                    org.json.JSONObject()
+                }
+                else -> throw AssertionError("unexpected $path bearer=$bearer")
+            }
+        }
+        val grant1 = org.json.JSONObject()
+            .put("access_token", t1)
+            .put("token_type", "Bearer")
+            .put("expires_in", 900)
+            .put("scope", Plaza.SCOPE)
+            .put("sub", "47")
+        val plaza = Plaza.adopt(transport, grant1, System.nanoTime())
+        check(plaza.token() == t1)
+        check(!plaza.needsRenew())
+        check(plaza.renewDelayMs() in 830_000L..840_000L) { "unexpected renewDelayMs=${plaza.renewDelayMs()}" }
+        check(Spaces.balance(plaza.report).contains("0.7500 CNY")) { "unexpected balance=${Spaces.balance(plaza.report)}" }
+
+        // Atomic renewal with matching sub succeeds
+        val grant2 = org.json.JSONObject(grant1.toString()).put("access_token", t2)
+        plaza.replaceGrant(grant2, System.nanoTime())
+        check(plaza.token() == t2)
+        plaza.refresh()
+        check(plaza.list().length() == 1)
+        val projected = plaza.list().getJSONObject(0).getJSONArray("models").getJSONObject(0)
+        check(projected.optString("provider") == "Anthropic" && projected.optLong("context_window") == 200000L)
+        check(!projected.has("private_secret"))
+
+        // Mismatched sub is strictly rejected without corrupting live token
+        val wrongSub = org.json.JSONObject(grant2.toString()).put("sub", "99")
+        check(runCatching { plaza.replaceGrant(wrongSub, System.nanoTime()) }.isFailure)
+        check(plaza.token() == t2)
+
+        // Revoke uses latest token and blocks any post-revoke resurrection
+        plaza.revoke()
+        check(plaza.token().isEmpty())
+        check(revoked.size == 1 && revoked[0].contains("client_id=porta-android") && revoked[0].contains(t2))
+        check(runCatching { plaza.replaceGrant(grant2, System.nanoTime()) }.isFailure)
+    }
+
+    @Test fun sessionVaultKeystoreRoundTrip() {
+        val vault = AccountSessionVault(ui.activity)
+        vault.clear()
+        check(vault.load() == null)
+        vault.save(AccountSessionVault.Saved("rt-secret-test-value", 11L, 7L, "claude-sonnet-4-6", "u@hlhaya.cn", "Harly"))
+        val restored = vault.load()
+        check(restored != null && restored.refreshToken == "rt-secret-test-value" && restored.activeKeyId == 11L && restored.groupId == 7L && restored.model == "claude-sonnet-4-6")
+        vault.clear()
+        check(vault.load() == null)
+    }
+
+    @Test fun appUpdateEngineAndIntegrity() {
+        // SemVer & build precedence
+        check(AppUpdateModel.compareSemVer("0.16.0", "0.15.0") > 0)
+        check(AppUpdateModel.compareSemVer("0.15.0", "0.15.0-dev.2") > 0)
+        check(AppUpdateModel.compareSemVer("0.15.0-dev.3", "0.15.0-dev.2") > 0)
+        check(AppUpdateModel.compareSemVer("android/v0.15.0-dev.2", "0.15.0-dev.2") == 0)
+
+        // Strict HTTPS allowlist
+        check(AppUpdateModel.isAllowedUpdateHost("https://api.hlhaya.cn/api/v1/porta/mobile/latest"))
+        check(AppUpdateModel.isAllowedUpdateHost("https://dl.hlhaya.cn/porta/Porta-standard-release.apk"))
+        check(AppUpdateModel.isAllowedUpdateHost("https://github.com/fisHarly0/hlhaya_porta_mobile/releases/download/v0.16.0/Porta-standard-release.apk"))
+        check(AppUpdateModel.isAllowedUpdateHost("https://release-assets.githubusercontent.com/github-production-release-asset/123"))
+        check(!AppUpdateModel.isAllowedUpdateHost("http://api.hlhaya.cn/a.apk"))
+        check(!AppUpdateModel.isAllowedUpdateHost("https://127.0.0.1/a.apk"))
+        check(!AppUpdateModel.isAllowedUpdateHost("https://api.hlhaya.cn.evil.com/a.apk"))
+        check(!AppUpdateModel.isAllowedUpdateHost("https://user@api.hlhaya.cn/a.apk"))
+        check(!AppUpdateModel.isAllowedUpdateHost("https://api.hlhaya.cn:8443/a.apk"))
+
+        // Official harly-api envelope parsing & mandatory sha256 enforcement
+        val goodSha = "270c5a2a8532b3d40128c9632ef099b3ed8b81da2038212eefbc511716528180"
+        val officialEnvelope = """{"code":0,"message":"success","data":{"version":"0.16.0","build":14,"min_supported_build":14,"force":false,"notes":"新增自动更新","apk_url":"https://api.hlhaya.cn/porta/android/Porta-14.apk","sha256":"$goodSha","size_bytes":1625000}}"""
+        val rel = AppUpdateModel.parseOfficialJson(officialEnvelope)
+        check(rel != null && rel.version == "0.16.0" && rel.build == 14L && rel.sha256 == goodSha && rel.source == "official")
+        check(AppUpdateModel.isNewer(rel, "0.15.0-dev.2", 13L))
+        check(!AppUpdateModel.isNewer(rel, "0.16.0", 14L))
+        check(AppUpdateModel.isMandatory(rel, 13L))
+        check(!AppUpdateModel.isMandatory(rel, 14L))
+        // Missing sha256 on official manifest must be rejected fail-closed
+        val missingSha = """{"version":"0.16.0","build":14,"apk_url":"https://api.hlhaya.cn/porta/Porta.apk"}"""
+        check(AppUpdateModel.parseOfficialJson(missingSha) == null)
+
+        // GitHub Releases fallback parsing: ignores selftest/debug, extracts native digest
+        val ghJson = """{"tag_name":"android/v0.16.1","body":"Build 15\n新增多模型上下文继承","html_url":"https://github.com/fisHarly0/hlhaya_porta_mobile/releases/tag/android%2Fv0.16.1","assets":[{"name":"Porta-selftest-debug.apk","browser_download_url":"https://github.com/fisHarly0/hlhaya_porta_mobile/releases/download/v0.16.1/Porta-selftest-debug.apk","size":19000000},{"name":"Porta-standard-release.apk","browser_download_url":"https://github.com/fisHarly0/hlhaya_porta_mobile/releases/download/v0.16.1/Porta-standard-release.apk","size":1650000,"digest":"sha256:$goodSha"}]}"""
+        val ghRel = AppUpdateModel.parseGitHubReleaseJson(ghJson)
+        check(ghRel != null && ghRel.version == "0.16.1" && ghRel.build == 15L && ghRel.sha256 == goodSha && ghRel.apkUrl.contains("standard-release"))
+
+        // Streaming hash & cancellation integrity
+        val payload = "porta-verified-apk-stream-payload-2026".toByteArray()
+        val expectedHash = MessageDigest.getInstance("SHA-256").digest(payload).joinToString("") { "%02x".format(it) }
+        val tmp = File(ui.activity.cacheDir, "updates/smoke-stream.part")
+        var lastBytes = 0L
+        val actualHash = AppUpdater.streamAndHash(
+            ByteArrayInputStream(payload),
+            tmp,
+            payload.size.toLong(),
+            AtomicBoolean(false),
+            object : AppUpdater.ProgressListener {
+                override fun onProgress(downloadedBytes: Long, totalBytes: Long) { lastBytes = downloadedBytes }
+                override fun onVerifying() {}
+            },
+        )
+        check(actualHash == expectedHash && lastBytes == payload.size.toLong() && tmp.exists())
+        tmp.delete()
+        val cancelled = runCatching {
+            AppUpdater.streamAndHash(ByteArrayInputStream(payload), tmp, payload.size.toLong(), AtomicBoolean(true), null)
+        }
+        check(cancelled.isFailure && !tmp.exists())
+    }
+
+    @Test fun crossModelAndChannelContextContinuity() {
+        val root = org.json.JSONObject()
+        val spaces = Spaces(root)
+        // Simulate legacy per-key chats created before account unification (DS on key1, GPT on key2)
+        spaces.connect("sk-ds-key-1", arrayOf("deepseek-r1"))
+        val dsBook = ChatBook(spaces.active)
+        dsBook.complete(0, "用 DeepSeek 解释快速排序", "快速排序采用分治思想选择基准分区。")
+        spaces.connect("sk-gpt-key-2", arrayOf("gpt-5.4"))
+        val gptBook = ChatBook(spaces.active)
+        gptBook.complete(0, "用 GPT 写一段单元测试", "以下是基于 JUnit 的测试示例。")
+
+        // Connecting with unified hlhaya account merges both legacy key buckets and preserves chats across switches
+        val hints = listOf("sk-ds-key-1", "sk-gpt-key-2")
+        spaces.connect("sk-ds-key-1", arrayOf("deepseek-r1", "deepseek-chat"), "uid:47", hints)
+        val unifiedSpace = spaces.active
+        val mergedBook = ChatBook(unifiedSpace)
+        check(mergedBook.size() == 2) { "expected both DS and GPT legacy chats merged, got ${mergedBook.size()}" }
+
+        // Mid-conversation switch from DS channel to GPT channel keeps exact same space, messages, and context
+        spaces.connect("sk-gpt-key-2", arrayOf("gpt-5.4", "gpt-4o-mini"), "uid:47", hints)
+        check(spaces.active === unifiedSpace) { "channel switch within same account must keep unified space" }
+        check(spaces.key() == "sk-gpt-key-2" && spaces.active.optString("model") == "gpt-5.4")
+        check(ChatBook(spaces.active).size() == 2)
+
+        // Switching to a different hlhaya account strictly isolates workspace
+        spaces.connect("sk-other-user-key", arrayOf("gpt-5.4"), "uid:99", listOf("sk-other-user-key"))
+        check(spaces.active !== unifiedSpace && ChatBook(spaces.active).size() == 0) { "different account leaked history" }
+    }
+
+    @Test fun coldStartFreshChatAndReasoningEffort() {
+        val field = MainActivity::class.java.getDeclaredField("controller").apply { isAccessible = true }
+        val controller = field.get(ui.activity) as PortaController
+        val spacesF = PortaController::class.java.getDeclaredField("spaces").apply { isAccessible = true }
+        val restoreM = PortaController::class.java.getDeclaredMethod("restore").apply { isAccessible = true }
+        ui.waitUntil(15000) { ui.runOnIdle { controller.state().ready } }
+        ui.runOnIdle {
+            val spaces = spacesF.get(controller) as Spaces
+            val b = ChatBook(spaces.active)
+            b.complete(0, "旧对话问题", "旧对话回复")
+            ChatBook.put(spaces.active, "active", 0)
+            // Cold-start restore must land on an empty new chat while retaining history in ChatBook
+            restoreM.invoke(controller)
+            val snap = org.json.JSONObject(controller.state().json)
+            check(snap.getJSONArray("messages").length() == 0) { "cold start must open empty new chat" }
+            check(ChatBook(spaces.active).size() >= 1) { "history must remain intact in drawer" }
+
+            // Reasoning effort allowlist & state publication
+            controller.reasoningEffort("high")
+            check(org.json.JSONObject(controller.state().json).getString("reasoningEffort") == "high")
+            controller.reasoningEffort("xhigh")
+            check(org.json.JSONObject(controller.state().json).getString("reasoningEffort") == "xhigh")
+            controller.reasoningEffort("invalid-value")
+            check(org.json.JSONObject(controller.state().json).getString("reasoningEffort").isEmpty())
+            controller.reasoningEffort("none")
+            check(org.json.JSONObject(controller.state().json).getString("reasoningEffort") == "none")
+            controller.reasoningEffort("")
+            check(org.json.JSONObject(controller.state().json).getString("reasoningEffort").isEmpty())
         }
     }
 }

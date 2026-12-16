@@ -62,6 +62,7 @@ fun WorkspaceDrawer(
     snapshot: PortaSnapshot,
     controller: PortaController,
     onDismiss: () -> Unit,
+    onOpenPlaza: () -> Unit,
     onOpenPersonal: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenProject: (String) -> Unit,
@@ -295,7 +296,7 @@ fun WorkspaceDrawer(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .portaPressScale(src, 0.97f)
+                                        .portaPressScale(src, 0.985f)
                                         .clip(RoundedCornerShape(16.dp))
                                         .background(if (active) colors.accentSoft else colors.panel)
                                         .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
@@ -337,6 +338,13 @@ fun WorkspaceDrawer(
 
                 Spacer(Modifier.height(10.dp))
 
+                DrawerAccountBar(
+                    snapshot = snapshot,
+                    onClick = { onDismiss(); onOpenPlaza() },
+                )
+
+                Spacer(Modifier.height(8.dp))
+
                 // Fixed bottom dock (Personal & Settings)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -344,15 +352,15 @@ fun WorkspaceDrawer(
                 ) {
                     DrawerDockButton(
                         icon = Icons.Rounded.Insights,
-                        title = "个人记录",
-                        subtitle = if (snapshot.isOfficial) "官方广场" else "365 天看板",
+                        title = "个人中心",
+                        subtitle = if (snapshot.isOfficial || snapshot.account.signedIn) "用量与兑换" else "365 天看板",
                         modifier = Modifier.weight(1f),
                         onClick = { onDismiss(); onOpenPersonal() },
                     )
                     DrawerDockButton(
                         icon = Icons.Rounded.Tune,
-                        title = "设置与外观",
-                        subtitle = if (colors.isDark) "深色" else "浅色",
+                        title = "设置",
+                        subtitle = if (colors.isDark) "深色 · 关于" else "浅色 · 关于",
                         modifier = Modifier.weight(1f),
                         onClick = { onDismiss(); onOpenSettings() },
                     )
@@ -454,7 +462,7 @@ private fun DrawerDockButton(
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
-            .portaPressScale(src, 0.95f)
+            .portaPressScale(src, 0.975f)
             .clip(RoundedCornerShape(16.dp))
             .background(colors.panel)
             .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {

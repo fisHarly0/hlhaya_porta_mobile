@@ -1,5 +1,12 @@
 package com.hlhaya.porta.ui.settings
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,28 +24,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
-import com.hlhaya.porta.ui.components.LinkedCard
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.LinkedNavRow
-import com.hlhaya.porta.ui.components.LinkedSegmentRow
-import com.hlhaya.porta.ui.components.LinkedSwitchRow
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioSectionTitle
 import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.ContrastLevel
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.MotionSpeed
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.glassHardwareSupported
+import com.hlhaya.porta.ui.update.UpdateUiState
+
+private enum class SettingsSubPage { HUB, APPEARANCE, SERVICE, ABOUT }
 
 /**
- * Borderless linked-card Settings screen covering Appearance (theme, terminal night,
- * contrast, spring speed, Haze glass blur), Memories, Service & Multi-Protocol Models, and Data.
+ * Distilled 2-level Settings hub with calm drill-down sub-pages for Appearance,
+ * Model & Service configuration, and About / GitHub Open-Source details.
  */
 @Composable
 fun SettingsScreen(
     snapshot: PortaSnapshot,
     controller: PortaController,
+    updateState: UpdateUiState,
+    onCheckUpdate: () -> Unit,
+    onToggleAutoUpdate: (Boolean) -> Unit,
     onBack: () -> Unit,
     onReplayOpening: () -> Unit,
     onOpenMemories: () -> Unit,
@@ -48,23 +59,16 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPortaColors.current
-    val prefs = snapshot.appearance
+    val motion = LocalPortaMotion.current
+    var page by remember { mutableStateOf(SettingsSubPage.HUB) }
     var showServiceDialog by remember { mutableStateOf(false) }
     var showProtocolDialog by remember { mutableStateOf(false) }
 
-    fun savePrefs(
-        theme: Int = prefs.theme,
-        contrast: Double = prefs.contrast,
-        speed: Double = prefs.speed,
-        glass: Boolean = prefs.glass,
-        terminalDark: Boolean = prefs.terminalDark,
-        intro: Boolean = prefs.intro,
-        seen: Boolean = prefs.introSeen,
-    ) {
-        controller.appearance(theme, contrast, speed, glass, terminalDark, intro, seen)
+    BackHandler(enabled = page != SettingsSubPage.HUB) {
+        page = SettingsSubPage.HUB
     }
 
-    Column(
+    Box(
         modifier = modifier
             .fillMaxSize()
             .testTag(PortaTags.SETTINGS)
@@ -72,17 +76,114 @@ fun SettingsScreen(
             .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
-        // Clean borderless page header
+        AnimatedContent(
+            targetState = page,
+            transitionSpec = {
+                if (!motion.enabled) {
+                    fadeIn() togetherWith fadeOut()
+                } else {
+                    val forward = targetState != SettingsSubPage.HUB
+                    val dir = if (forward) 1 else -1
+                    (fadeIn(motion.enterSpring()) + slideInHorizontally(motion.enterSpring()) { (it * 0.10f * dir).toInt() }) togetherWith
+                        (fadeOut(motion.exitTween(140)) + slideOutHorizontally(motion.exitTween(140)) { (-it * 0.06f * dir).toInt() })
+                }
+            },
+            label = "settings_subpage",
+        ) { current ->
+            when (current) {
+                SettingsSubPage.HUB -> SettingsHubView(
+                    snapshot = snapshot,
+                    updateState = updateState,
+                    onBack = onBack,
+                    onNavigate = { page = it },
+                    onOpenMemories = onOpenMemories,
+                    onOpenPersonal = onOpenPersonal,
+                    onOpenPlaza = onOpenPlaza,
+                    onImportProject = onImportProject,
+                )
+                SettingsSubPage.APPEARANCE -> AppearanceSubPage(
+                    prefs = snapshot.appearance,
+                    controller = controller,
+                    onBack = { page = SettingsSubPage.HUB },
+                )
+                SettingsSubPage.SERVICE -> ServiceSubPage(
+                    snapshot = snapshot,
+                    onBack = { page = SettingsSubPage.HUB },
+                    onOpenService = { showServiceDialog = true },
+                    onOpenProtocol = { showProtocolDialog = true },
+                    onOpenPlaza = onOpenPlaza,
+                )
+                SettingsSubPage.ABOUT -> AboutSubPage(
+                    updateState = updateState,
+                    onCheckUpdate = onCheckUpdate,
+                    onToggleAutoUpdate = onToggleAutoUpdate,
+                    onBack = { page = SettingsSubPage.HUB },
+                    onReplayOpening = onReplayOpening,
+                    onToast = { controller.toast(it) },
+                )
+            }
+        }
+    }
+
+    if (showServiceDialog) {
+        ServiceConfigDialog(snapshot = snapshot, controller = controller, onDismiss = { showServiceDialog = false })
+    }
+    if (showProtocolDialog) {
+        ModelProtocolDialog(snapshot = snapshot, controller = controller, onDismiss = { showProtocolDialog = false })
+    }
+}
+
+@Composable
+private fun SettingsHubView(
+    snapshot: PortaSnapshot,
+    updateState: UpdateUiState,
+    onBack: () -> Unit,
+    onNavigate: (SettingsSubPage) -> Unit,
+    onOpenMemories: () -> Unit,
+    onOpenPersonal: () -> Unit,
+    onOpenPlaza: () -> Unit,
+    onImportProject: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val prefs = snapshot.appearance
+    val themeSummary = buildString {
+        append(
+            when {
+                prefs.theme == 1 -> "浅色"
+                prefs.theme == 2 && prefs.terminalDark -> "终端黑夜"
+                prefs.theme == 2 -> "深石墨"
+                else -> "跟随系统"
+            }
+        )
+        append(" · ")
+        append(ContrastLevel.from(prefs.contrast).label)
+        append("对比")
+        if (prefs.glass && glassHardwareSupported) append(" · 毛玻璃")
+        val speed = MotionSpeed.from(prefs.speed)
+        if (speed != MotionSpeed.NORMAL) append(" · ${speed.label}动效")
+    }
+    val serviceSummary = buildString {
+        append(snapshot.model.ifBlank { "未配置默认模型" })
+        if (snapshot.profiles.isNotEmpty()) append(" · ${snapshot.profiles.size} 个协议配置")
+    }
+    val memTotal = snapshot.globalMemory.size + snapshot.projectMemory.size + snapshot.sessionMemory.size
+
+    Column(modifier = Modifier.fillMaxSize()) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            StudioIconButton(Icons.AutoMirrored.Rounded.ArrowBack, "返回对话", onBack, containerColor = colors.panel, size = 38.dp)
+            StudioIconButton(
+                icon = Icons.AutoMirrored.Rounded.ArrowBack,
+                contentDescription = "返回对话",
+                onClick = onBack,
+                containerColor = colors.panel,
+                size = 38.dp,
+            )
             Spacer(Modifier.width(12.dp))
-            Column {
-                Text("设置与外观", color = colors.text, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-                Text("无框工作室 · 液态物理与连接配置", color = colors.subText, fontSize = 12.sp)
-            }
+            Text("设置", color = colors.text, fontSize = 23.sp, fontWeight = FontWeight.Bold)
         }
 
         Column(
@@ -95,134 +196,87 @@ fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
-                StudioSectionTitle("外观与质感")
-                LinkedCardGroup {
-                    LinkedSegmentRow(
-                        title = "色彩模式",
-                        summary = "默认温润浅色，深色采用深石墨工作室色阶",
-                        icon = Icons.Rounded.Brightness6,
-                        options = listOf(1 to "浅色", 2 to "深色", 0 to "跟随系统"),
-                        selected = prefs.theme,
-                        shape = linkedCardShape(0, 6),
-                        onSelect = { savePrefs(theme = it) },
-                    )
-                    LinkedSwitchRow(
-                        title = "终端黑夜模式",
-                        summary = "深色下切为纯黑与磷光绿终端质感",
-                        icon = Icons.Rounded.Terminal,
-                        checked = prefs.terminalDark,
-                        shape = linkedCardShape(1, 6),
-                        onCheckedChange = { savePrefs(terminalDark = it) },
-                    )
-                    LinkedSegmentRow(
-                        title = "界面对比度",
-                        summary = "调节卡片明度层次与正文深浅",
-                        icon = Icons.Rounded.Contrast,
-                        options = ContrastLevel.entries.map { it to it.label },
-                        selected = ContrastLevel.from(prefs.contrast),
-                        shape = linkedCardShape(2, 6),
-                        onSelect = { savePrefs(contrast = it.encoded) },
-                    )
-                    LinkedSegmentRow(
-                        title = "液态弹簧动效",
-                        summary = "调节按压回弹与滑行指示器速度，并遵循系统减弱动效",
-                        icon = Icons.Rounded.Speed,
-                        options = MotionSpeed.entries.map { it to it.label },
-                        selected = MotionSpeed.from(prefs.speed),
-                        shape = linkedCardShape(3, 6),
-                        onSelect = { savePrefs(speed = it.encoded) },
-                    )
-                    LinkedSwitchRow(
-                        title = "实时毛玻璃浮岛",
-                        summary = if (glassHardwareSupported) "Android 12+ RenderEffect 实时背景模糊" else "当前系统版本自动采用半透明质感降级",
-                        icon = Icons.Rounded.BlurOn,
-                        checked = prefs.glass && glassHardwareSupported,
-                        enabled = glassHardwareSupported,
-                        shape = linkedCardShape(4, 6),
-                        onCheckedChange = { savePrefs(glass = it) },
-                    )
-                    LinkedNavRow(
-                        title = "重播开场动画",
-                        summary = "预览完整版 <H> → PORTA 彭罗斯仪式",
-                        icon = Icons.Rounded.PlayCircleOutline,
-                        badge = "V8.1",
-                        shape = linkedCardShape(5, 6),
-                        onClick = onReplayOpening,
-                    )
-                }
-
-                StudioSectionTitle("模型与服务连接")
+                StudioSectionTitle("体验与连接")
                 LinkedCardGroup {
                     LinkedNavRow(
-                        title = "自定义 HTTPS 服务",
-                        summary = if (snapshot.model.isNotBlank()) "当前模型：${snapshot.model}" else "配置服务地址、个人 API Key 与默认模型",
-                        icon = Icons.Rounded.CloudQueue,
-                        badge = if (snapshot.isOfficial) "官方空间" else "本机空间",
+                        title = "外观与动效",
+                        summary = themeSummary,
+                        icon = Icons.Rounded.Palette,
                         shape = linkedCardShape(0, 3),
-                        onClick = { showServiceDialog = true },
+                        onClick = { onNavigate(SettingsSubPage.APPEARANCE) },
                     )
                     LinkedNavRow(
-                        title = "多协议方言与单价",
-                        summary = "支持 Chat / DeepSeek / Responses / Anthropic / Gemini 与 USD/M 估值",
-                        icon = Icons.Rounded.Api,
-                        badge = "${snapshot.profiles.size} 已配",
+                        title = "模型与服务",
+                        summary = serviceSummary,
+                        icon = Icons.Rounded.CloudQueue,
+                        badge = if (snapshot.isOfficial) "官方" else "本机",
                         shape = linkedCardShape(1, 3),
-                        onClick = { showProtocolDialog = true },
+                        onClick = { onNavigate(SettingsSubPage.SERVICE) },
                     )
                     LinkedNavRow(
-                        title = "hlhaya 官方模型广场",
-                        summary = if (snapshot.isOfficial) snapshot.balance else "免建密钥分组直连入口与余额查看",
+                        title = "官方模型广场",
+                        summary = when {
+                            snapshot.isOfficial -> snapshot.balance
+                            snapshot.groups.isNotEmpty() -> "${snapshot.groups.size} 个官方分组 · ${snapshot.balance}"
+                            snapshot.account.signedIn -> "${snapshot.account.displayName} · 待选择密钥"
+                            else -> "应用内原生登录 · 免密钥模型广场"
+                        },
                         icon = Icons.Rounded.Public,
-                        badge = if (snapshot.isOfficial) "已连接" else "广场",
+                        badge = when {
+                            snapshot.isOfficial -> "已连接"
+                            snapshot.groups.isNotEmpty() -> "免密钥"
+                            snapshot.account.signedIn -> "已登录"
+                            else -> null
+                        },
                         badgeTint = colors.copper,
                         shape = linkedCardShape(2, 3),
                         onClick = onOpenPlaza,
                     )
                 }
 
-                StudioSectionTitle("对话、记忆与记录")
+                StudioSectionTitle("记忆与数据")
                 LinkedCardGroup {
                     LinkedNavRow(
-                        title = "显式记忆库",
+                        title = "显式记忆",
                         summary = "全局 ${snapshot.globalMemory.size} · 项目 ${snapshot.projectMemory.size} · 会话 ${snapshot.sessionMemory.size}",
                         icon = Icons.Rounded.AutoStories,
+                        badge = if (memTotal > 0) "$memTotal 条" else null,
                         shape = linkedCardShape(0, 3),
                         onClick = onOpenMemories,
                     )
                     LinkedNavRow(
-                        title = "个人记录与 365 天预算",
-                        summary = "热力图、真实覆盖率统计与日/月美元上限",
+                        title = "个人记录与预算",
+                        summary = "个人中心 · 站点用量、兑换码与预算",
                         icon = Icons.Rounded.Insights,
                         shape = linkedCardShape(1, 3),
                         onClick = onOpenPersonal,
                     )
                     LinkedNavRow(
-                        title = "导入加密项目快照",
-                        summary = "使用恢复码安全导入 PORTA3 项目与对话",
+                        title = "导入加密快照",
+                        summary = "用恢复码导入 PORTA3 项目与对话",
                         icon = Icons.Rounded.EnhancedEncryption,
                         shape = linkedCardShape(2, 3),
                         onClick = onImportProject,
                     )
                 }
 
-                StudioSectionTitle("关于 Porta")
+                StudioSectionTitle("开源与关于")
                 LinkedCardGroup {
-                    LinkedCard(shape = linkedCardShape(0, 1)) {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("Porta Mobile · Studio Compose", color = colors.text, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Android 0.15.0-dev.2 (Build 13) · MIT License", color = colors.subText, fontSize = 12.sp)
-                            Text("Jetpack Compose & Haze (Apache-2.0) · 本机零明文密钥存储", color = colors.subText, fontSize = 11.5.sp)
-                        }
-                    }
+                    LinkedNavRow(
+                        title = "关于 Porta",
+                        summary = if (updateState.hasUpdate && updateState.release != null) {
+                            "发现新版本 v${updateState.release.version} · 点击更新"
+                        } else {
+                            "检查更新 · MIT 开源 · GitHub 仓库"
+                        },
+                        icon = Icons.Rounded.Info,
+                        badge = if (updateState.hasUpdate) "新版本" else "v${updateState.currentVersion.substringBefore('-')}",
+                        badgeTint = if (updateState.hasUpdate) colors.copper else colors.accent,
+                        shape = linkedCardShape(0, 1),
+                        onClick = { onNavigate(SettingsSubPage.ABOUT) },
+                    )
                 }
             }
         }
-    }
-
-    if (showServiceDialog) {
-        ServiceConfigDialog(snapshot = snapshot, controller = controller, onDismiss = { showServiceDialog = false })
-    }
-    if (showProtocolDialog) {
-        ModelProtocolDialog(snapshot = snapshot, controller = controller, onDismiss = { showProtocolDialog = false })
     }
 }
