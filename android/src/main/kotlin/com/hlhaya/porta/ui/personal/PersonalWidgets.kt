@@ -108,12 +108,24 @@ fun KpiCard(label: String, value: String, sub: String, modifier: Modifier) {
     }
 }
 
-private fun heatmapCellColor(colors: PortaColors, attempts: Long, ratio: Float): Color = when {
-    attempts <= 0L -> colors.panelHi
-    ratio < 0.25f -> colors.accent.copy(alpha = 0.28f)
-    ratio < 0.50f -> colors.accent.copy(alpha = 0.52f)
-    ratio < 0.78f -> colors.accent.copy(alpha = 0.78f)
-    else -> colors.accent
+// Usage is a numeric/billing signal, so the ramp uses copper (spec 1.1); accent stays for selection only.
+private fun heatmapRamp(colors: PortaColors): List<Color> = listOf(
+    colors.panelHi,
+    colors.copper.copy(alpha = 0.24f),
+    colors.copper.copy(alpha = 0.46f),
+    colors.copper.copy(alpha = 0.70f),
+    colors.copper,
+)
+
+private fun heatmapCellColor(colors: PortaColors, attempts: Long, ratio: Float): Color {
+    val ramp = heatmapRamp(colors)
+    return when {
+        attempts <= 0L -> ramp[0]
+        ratio < 0.25f -> ramp[1]
+        ratio < 0.50f -> ramp[2]
+        ratio < 0.78f -> ramp[3]
+        else -> ramp[4]
+    }
 }
 
 @Composable
@@ -190,7 +202,7 @@ fun HeatmapStrip(
         ) {
             Text("少", color = colors.subText, style = PortaType.micro, fontWeight = FontWeight.Normal)
             Spacer(Modifier.width(5.dp))
-            listOf(colors.panelHi, colors.accent.copy(0.28f), colors.accent.copy(0.52f), colors.accent.copy(0.78f), colors.accent).forEach { c ->
+            heatmapRamp(colors).forEach { c ->
                 Box(Modifier.padding(horizontal = 1.5.dp).size(10.dp).clip(RoundedCornerShape(2.5.dp)).background(c))
             }
             Spacer(Modifier.width(5.dp))

@@ -26,6 +26,7 @@ import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
+import com.hlhaya.porta.ui.theme.tnum
 import kotlinx.coroutines.delay
 
 @Composable
@@ -69,9 +70,9 @@ fun RichMessageBody(
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = block.prefix,
-                            color = colors.accent,
-                            style = PortaType.body,
-                            fontWeight = FontWeight.SemiBold,
+                            color = colors.subText,
+                            style = PortaType.body.tnum(),
+                            fontWeight = FontWeight.Medium,
                         )
                         Text(
                             text = buildInlineStyled(block.text, colors),
@@ -94,7 +95,7 @@ fun RichMessageBody(
                                 .width(3.dp)
                                 .heightIn(min = 20.dp)
                                 .clip(RoundedCornerShape(2.dp))
-                                .background(colors.accent.copy(alpha = 0.7f)),
+                                .background(colors.subText.copy(alpha = 0.35f)),
                         )
                         Spacer(Modifier.width(10.dp))
                         Text(

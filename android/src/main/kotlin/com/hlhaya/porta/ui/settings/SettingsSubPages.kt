@@ -120,7 +120,7 @@ internal fun AppearanceSubPage(
                     GroupDivider()
                     GroupSwitchRow(
                         title = "终端黑夜模式",
-                        summary = "深色下切为纯黑与磷光绿终端质感",
+                        summary = "深色下启用纯黑磷光终端",
                         icon = Icons.Rounded.Terminal,
                         checked = prefs.terminalDark,
                         onCheckedChange = { save(terminalDark = it) },

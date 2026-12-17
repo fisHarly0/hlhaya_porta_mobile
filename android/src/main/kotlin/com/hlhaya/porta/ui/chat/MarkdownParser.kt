@@ -181,8 +181,8 @@ private fun AnnotatedString.Builder.appendInlineStyled(text: String, colors: Por
                         SpanStyle(
                             fontFamily = FontFamily.Monospace,
                             fontSize = PortaType.mono.fontSize,
-                            color = colors.accent,
-                            background = colors.panelHi,
+                            color = colors.textMono,
+                            background = colors.surfaceSunken,
                         )
                     ) {
                         append(" ${text.substring(i + 1, end)} ")
