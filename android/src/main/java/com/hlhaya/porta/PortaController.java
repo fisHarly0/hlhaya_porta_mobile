@@ -93,8 +93,9 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
                     JSONArray others=row.optJSONArray("otherAnswers");
                     versions.put(new JSONObject().put("line",i).put("count",1+(others==null?0:others.length())).put("selected",row.optInt("answerIndex")));
                 }
-                String bal=Spaces.balance(spaces.report!=null?spaces.report:official.plazaReport());
-                if("额度暂不可用".equals(bal) && account.signedIn() && !account.balanceDisplay().isEmpty()) bal=account.balanceDisplay();
+                JSONObject rep=spaces.report!=null?spaces.report:official.plazaReport();
+                String bal=Spaces.balance(rep);
+                if(account.signedIn() && !account.balanceDisplay().isEmpty() && (rep==null || Spaces.isWalletReport(rep) || "额度暂不可用".equals(bal))) bal=account.balanceDisplay();
                 out.put("versions",versions).put("appearance",preferences()).put("index",index).put("draft",book.draft(index))
                    .put("messages",book.messages(index)).put("stream",stream).put("thought",thought)
                    .put("hasPhoto",photo!=null).put("model",s.optString("model"))
@@ -363,6 +364,12 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public boolean isBusy(){ return !idle(); }
     public boolean isTemporary(){ return normal!=null; }
     public void setBusy(boolean busy){ accountBusy=busy; }
+    public void onAccountBalanceUpdated(){
+        if(spaces!=null && Spaces.isWalletReport(spaces.report)) spaces.report=null;
+        publish();
+        if(spaces!=null && spaces.linked() && spaces.plaza==null && !spaces.key().isEmpty() && request==null) fetchOfficialReport(spaces.key());
+    }
+    public void syncBalanceOnResume(){ if(!closed && book!=null && normal==null && idle()) accountFlow.syncSilentIfDue(15000L); }
     public void clearAccountAndLogout(){ logout(); }
     public long currentGroupId(){ return spaces==null?0L:spaces.group; }
     public String currentModel(){ return spaces==null?"":spaces.active.optString("model",""); }

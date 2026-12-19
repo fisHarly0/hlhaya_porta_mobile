@@ -153,6 +153,7 @@ final class OfficialHttp {
             c.setRequestMethod(method);
             c.setRequestProperty("User-Agent", USER_AGENT);
             c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("Accept-Language", "zh-CN");
             if (bearer != null && !bearer.isEmpty()) c.setRequestProperty("Authorization", "Bearer " + bearer);
             if (idempotencyKey != null && !idempotencyKey.isEmpty()) c.setRequestProperty("Idempotency-Key", idempotencyKey);
             if (cookie != null && !cookie.isEmpty()) c.setRequestProperty("Cookie", AGREEMENT_COOKIE + "=" + cookie);
@@ -219,6 +220,22 @@ final class OfficialHttp {
         }
         if (lower.contains("invalid") && (lower.contains("email") || lower.contains("password") || lower.contains("credential"))) {
             return new Relay.Problem("邮箱或密码不正确，请核对后重试。");
+        }
+        String upperCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        if ("REDEEM_CODE_NOT_FOUND".equals(upperCode) || lower.contains("redeem code not found")) {
+            return new Relay.Problem("兑换码不存在，请核对是否输入有误。");
+        }
+        if ("REDEEM_CODE_USED".equals(upperCode) || lower.contains("redeem code already used")) {
+            return new Relay.Problem("该兑换码已被使用，请勿重复兑换。");
+        }
+        if ("REDEEM_CODE_EXPIRED".equals(upperCode) || lower.contains("redeem code expired")) {
+            return new Relay.Problem("该兑换码已过期，请联系发卡方确认。");
+        }
+        if ("REDEEM_CODE_LOCKED".equals(upperCode) || lower.contains("being processed")) {
+            return new Relay.Problem("该兑换码正在处理中，请稍候刷新余额确认。");
+        }
+        if ("REDEEM_RATE_LIMITED".equals(upperCode)) {
+            return new Relay.Problem("兑换尝试过于频繁，请稍后再试。");
         }
         if (status == 401) return new Relay.Denied();
         if (status == 403) return new Relay.Problem("当前账号无权登录或已被限制，请联系站点管理员。");

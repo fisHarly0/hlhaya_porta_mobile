@@ -243,7 +243,9 @@ final class OfficialAccount {
     private boolean refreshJwtLocked(String expiredJwt) {
         String rt;
         synchronized (this) {
-            if (!expiredJwt.equals(accessToken) || refreshToken.isEmpty()) return false;
+            if (accessToken.isEmpty()) return false;
+            if (!expiredJwt.equals(accessToken)) return true;
+            if (refreshToken.isEmpty()) return false;
             rt = refreshToken;
         }
         try {
@@ -332,16 +334,44 @@ final class OfficialAccount {
         try { refreshSiteUsage(days); } catch (Exception ignored) { }
     }
 
-    String redeemCode(String code) throws Exception {
-        String msg = withFreshJwt(jwt -> OfficialAccountOps.redeem(jwt, code));
+    boolean refreshProfileSilent() {
+        if (!signedIn()) return false;
         try {
             JSONObject profile = withFreshJwt(jwt -> OfficialHttp.requestObject("GET", "/api/v1/user/profile", null, jwt, null));
-            JSONArray hist = OfficialAccountOps.fetchRedeemHistory(accessToken);
             synchronized (this) {
-                if (!accessToken.isEmpty()) { applyUserFieldsLocked(profile); redeemHistory = hist; }
+                if (accessToken.isEmpty()) return false;
+                applyUserFieldsLocked(profile);
+            }
+            return true;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    String redeemCode(String code) throws Exception {
+        OfficialAccountOps.RedeemResult res = withFreshJwt(jwt -> OfficialAccountOps.redeem(jwt, code));
+        synchronized (this) {
+            if (!accessToken.isEmpty()) {
+                if (Double.isFinite(res.newBalance)) {
+                    balance = res.newBalance;
+                } else if ("balance".equalsIgnoreCase(res.type) && Double.isFinite(balance) && res.value > 0) {
+                    balance += res.value;
+                }
+            }
+        }
+        try {
+            JSONObject profile = withFreshJwt(jwt -> OfficialHttp.requestObject("GET", "/api/v1/user/profile", null, jwt, null));
+            synchronized (this) {
+                if (!accessToken.isEmpty()) applyUserFieldsLocked(profile);
             }
         } catch (Exception ignored) { }
-        return msg;
+        try {
+            JSONArray hist = withFreshJwt(OfficialAccountOps::fetchRedeemHistory);
+            synchronized (this) {
+                if (!accessToken.isEmpty()) redeemHistory = hist;
+            }
+        } catch (Exception ignored) { }
+        return res.message;
     }
 
     KeyEntry createKey(String rawName, long groupId) throws Exception {

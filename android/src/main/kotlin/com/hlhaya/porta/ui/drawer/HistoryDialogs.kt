@@ -46,11 +46,7 @@ internal fun DrawerAccountBar(
     val src = remember { MutableInteractionSource() }
     val signed = snapshot.isOfficial || snapshot.account.signedIn || snapshot.groups.isNotEmpty()
     val displayName = snapshot.account.displayName.ifBlank { if (snapshot.isOfficial) "hlhaya 官方空间" else "登录 hlhaya 账号" }
-    val balRaw = when {
-        snapshot.balance != "额度暂不可用" -> snapshot.balance
-        snapshot.account.balanceText.isNotBlank() -> snapshot.account.balanceText
-        else -> ""
-    }
+    val balRaw = ModelCatalog.resolveBalanceHeadline(snapshot)
     val parsed = remember(balRaw) { ModelCatalog.parseBalance(balRaw) }
     val sub = when {
         signed && parsed.available -> "${parsed.amount} ${parsed.unit}".trim()

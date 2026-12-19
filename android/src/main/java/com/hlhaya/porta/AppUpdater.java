@@ -73,7 +73,7 @@ public final class AppUpdater {
                 return info.versionName.trim();
             }
         } catch (Exception ignored) {}
-        return "0.15.0-dev.2";
+        return "0.15.0-dev.3";
     }
 
     public static long readCurrentBuild(Context context) {
@@ -81,7 +81,7 @@ public final class AppUpdater {
             PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), 0);
             return PackageInfoCompat.getLongVersionCode(info);
         } catch (Exception ignored) {
-            return 13L;
+            return 14L;
         }
     }
 

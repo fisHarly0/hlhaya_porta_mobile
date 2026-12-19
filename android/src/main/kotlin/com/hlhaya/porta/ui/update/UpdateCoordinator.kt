@@ -33,8 +33,8 @@ enum class UpdateStatus {
 
 data class UpdateUiState(
     val status: UpdateStatus = UpdateStatus.IDLE,
-    val currentVersion: String = "0.15.0-dev.2",
-    val currentBuild: Long = 13L,
+    val currentVersion: String = "0.15.0-dev.3",
+    val currentBuild: Long = 14L,
     val release: AppUpdateModel.Release? = null,
     val mandatory: Boolean = false,
     val downloadedBytes: Long = 0L,

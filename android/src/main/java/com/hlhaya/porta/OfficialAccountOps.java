@@ -43,7 +43,18 @@ final class OfficialAccountOps {
         return OfficialHttp.requestObject("POST", "/api/v1/auth/register", body, null, null, cookie);
     }
 
-    static String redeem(String accessToken, String rawCode) throws Exception {
+    static final class RedeemResult {
+        final String message, type;
+        final double value, newBalance;
+        RedeemResult(String message, String type, double value, double newBalance) {
+            this.message = message;
+            this.type = type;
+            this.value = value;
+            this.newBalance = newBalance;
+        }
+    }
+
+    static RedeemResult redeem(String accessToken, String rawCode) throws Exception {
         String code = rawCode == null ? "" : rawCode.trim();
         if (code.isEmpty()) throw new Relay.Problem("请输入兑换码。");
         JSONObject data = OfficialHttp.requestObject(
@@ -52,17 +63,20 @@ final class OfficialAccountOps {
         );
         String type = data.optString("type", "balance");
         double val = data.optDouble("value", 0.0);
+        double newBalance = data.has("new_balance") && !data.isNull("new_balance")
+            ? data.optDouble("new_balance", Double.NaN) : Double.NaN;
+        String msg;
         if ("balance".equalsIgnoreCase(type) && Double.isFinite(val) && val > 0) {
-            return String.format(Locale.US, "兑换成功，已到账 ¥%,.2f", val);
-        }
-        if ("subscription".equalsIgnoreCase(type)) {
+            msg = String.format(Locale.US, "兑换成功，已到账 ¥%,.2f", val);
+        } else if ("subscription".equalsIgnoreCase(type)) {
             int days = data.optInt("validity_days", 0);
-            return days > 0 ? "兑换成功，已开通 " + days + " 天订阅套餐" : "兑换成功，订阅套餐已生效";
+            msg = days > 0 ? "兑换成功，已开通 " + days + " 天订阅套餐" : "兑换成功，订阅套餐已生效";
+        } else if ("concurrency".equalsIgnoreCase(type) && val > 0) {
+            msg = String.format(Locale.US, "兑换成功，并发额度 +%.0f", val);
+        } else {
+            msg = "兑换码已成功使用";
         }
-        if ("concurrency".equalsIgnoreCase(type) && val > 0) {
-            return String.format(Locale.US, "兑换成功，并发额度 +%.0f", val);
-        }
-        return "兑换码已成功使用";
+        return new RedeemResult(msg, type, Double.isFinite(val) ? val : 0.0, newBalance);
     }
 
     static JSONArray fetchRedeemHistory(String accessToken) throws Exception {

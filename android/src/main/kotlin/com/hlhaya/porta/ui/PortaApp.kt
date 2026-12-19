@@ -91,6 +91,7 @@ fun PortaApp(controller: PortaController) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 updater.onHostResumed()
+                controller.syncBalanceOnResume()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)

@@ -53,11 +53,7 @@ fun PlazaSheet(
     val view = LocalView.current
     val account = snapshot.account
     val hasSession = snapshot.isOfficial || account.signedIn || snapshot.groups.isNotEmpty()
-    val balanceHeadline = when {
-        snapshot.balance != "额度暂不可用" -> snapshot.balance
-        account.balanceText.isNotBlank() -> account.balanceText
-        else -> ""
-    }
+    val balanceHeadline = ModelCatalog.resolveBalanceHeadline(snapshot)
     val parsedBalance = remember(balanceHeadline) { ModelCatalog.parseBalance(balanceHeadline) }
 
     var connectedTab by remember(snapshot.isOfficial, account.signedIn, snapshot.groups.isNotEmpty()) { mutableIntStateOf(0) }
@@ -75,6 +71,8 @@ fun PlazaSheet(
     LaunchedEffect(hasSession) {
         if (!hasSession && !account.agreement.loaded) {
             controller.loadLoginAgreement()
+        } else if (account.signedIn) {
+            controller.syncBalanceOnResume()
         }
     }
 

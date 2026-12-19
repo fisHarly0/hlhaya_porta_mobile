@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -157,41 +159,60 @@ internal fun CreateChannelKeyDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
-    val view = LocalView.current
     var newKeyName by remember { mutableStateOf("Porta Mobile") }
-    var selectedGroupId by remember(groups) { mutableLongStateOf(groups.firstOrNull()?.id ?: 0L) }
+    val choices = remember(groups) {
+        groups.map { g ->
+            GroupChoiceItem(
+                id = g.id,
+                name = g.name,
+                platform = g.platform,
+                rateText = String.format(Locale.US, "%.2fx", g.rateMultiplier),
+                rateSort = g.rateMultiplier,
+                family = ApiGroupCatalog.classify(g.name, g.platform),
+            )
+        }
+    }
+    var selectedGroupId by remember(groups) {
+        mutableLongStateOf(if (groups.size == 1) groups[0].id else 0L)
+    }
+    val selectedChoice = remember(choices, selectedGroupId) {
+        choices.firstOrNull { it.id == selectedGroupId }
+    }
 
     StudioDialog(onDismiss = onDismiss) {
         Text("新建 Porta 专用通道", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text("将在你的 hlhaya 账号下创建一个绑定该分组的专用 API Key 并立即连接。", color = colors.subText, style = PortaType.caption)
         Spacer(Modifier.height(14.dp))
-        Text("绑定分组", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(8.dp))
         Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            groups.forEach { g ->
-                val picked = g.id == selectedGroupId
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .portaSheen(picked)
-                        .background(if (picked) colors.accent else colors.panelHi)
-                        .clickable { PortaHaptics.tick(view); selectedGroupId = g.id }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) {
-                    Text(g.name, color = if (picked) colors.onAccent else colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        String.format(Locale.US, "%.2fx", g.rateMultiplier),
-                        color = if (picked) colors.onAccent.copy(alpha = 0.86f) else colors.copperText,
-                        style = PortaType.mono,
-                    )
-                }
-            }
+            Text("绑定分组", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
+            Text(
+                text = selectedChoice?.let { "已选：${it.name} (${it.rateText})" } ?: "点分类展开选择",
+                color = if (selectedChoice != null) colors.accent else colors.subText,
+                style = PortaType.micro,
+                textAlign = TextAlign.End,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 300.dp)
+                .verticalScroll(rememberScrollState()),
+        ) {
+            ExpandableGroupFamilyPicker(
+                items = choices,
+                selectedGroupId = selectedGroupId,
+                onSelect = { selectedGroupId = it },
+                startCollapsedWhenMultiple = true,
+            )
         }
         Spacer(Modifier.height(12.dp))
         Text("通道备注名", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)

@@ -69,8 +69,9 @@ fun PersonalScreen(
     var showRedeemDialog by remember(snapshot.space) { mutableStateOf(false) }
 
     LaunchedEffect(snapshot.account.signedIn) {
-        if (snapshot.account.signedIn && !snapshot.account.siteUsage.loaded) {
-            controller.loadSiteUsage(30)
+        if (snapshot.account.signedIn) {
+            if (!snapshot.account.siteUsage.loaded) controller.loadSiteUsage(30)
+            controller.syncBalanceOnResume()
         }
     }
 
@@ -118,11 +119,7 @@ fun PersonalScreen(
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
                 // Unified Editorial Account & Wallet Card
                 val signed = snapshot.isOfficial || snapshot.account.signedIn || snapshot.groups.isNotEmpty()
-                val balLine = when {
-                    snapshot.balance != "额度暂不可用" -> snapshot.balance
-                    snapshot.account.balanceText.isNotBlank() -> snapshot.account.balanceText
-                    else -> ""
-                }
+                val balLine = ModelCatalog.resolveBalanceHeadline(snapshot)
                 AccountWalletCard(
                     snapshot = snapshot,
                     balanceHeadline = balLine,

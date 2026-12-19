@@ -1,32 +1,19 @@
 package com.hlhaya.porta.ui.plaza
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Text
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
-import com.hlhaya.porta.ui.components.portaSheen
-import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PlazaGroup
 import com.hlhaya.porta.ui.theme.PlazaModel
-import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
-import com.hlhaya.porta.ui.theme.PortaType
 import java.util.Locale
 
 @Composable
@@ -34,13 +21,24 @@ internal fun PlazaGroupsPickerBody(
     snapshot: PortaSnapshot,
     onPickModel: (PlazaGroup, PlazaModel) -> Unit,
 ) {
-    val colors = LocalPortaColors.current
-    val view = LocalView.current
     var mode by remember { mutableIntStateOf(0) } // 0=按分组浏览, 1=跨组倍率对比
     var pickedGroupId by remember(snapshot.groups, snapshot.groupId) {
         mutableLongStateOf(snapshot.groupId.takeIf { id -> snapshot.groups.any { it.id == id } } ?: snapshot.groups.firstOrNull()?.id ?: 0L)
     }
     var query by remember { mutableStateOf("") }
+    val groupChoices = remember(snapshot.groups) {
+        snapshot.groups.map { g ->
+            val effectiveRate = g.userRateMultiplier ?: g.rateMultiplier
+            GroupChoiceItem(
+                id = g.id,
+                name = g.name,
+                platform = "",
+                rateText = formatGroupRateShort(g),
+                rateSort = effectiveRate,
+                family = ApiGroupCatalog.classify(g.name, modelIds = g.models.map { it.name }),
+            )
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
@@ -57,34 +55,20 @@ internal fun PlazaGroupsPickerBody(
         }
 
         if (mode == 0) {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState())
+                    .heightIn(max = 260.dp)
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                snapshot.groups.forEach { g ->
-                    val active = g.id == pickedGroupId
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(14.dp))
-                            .portaSheen(active)
-                            .background(if (active) colors.accent else colors.panel)
-                            .border(1.dp, if (active) colors.accent else colors.border, RoundedCornerShape(14.dp))
-                            .clickable { PortaHaptics.tick(view); pickedGroupId = g.id }
-                            .padding(horizontal = 13.dp, vertical = 8.dp),
-                    ) {
-                        Text(g.name, color = if (active) colors.onAccent else colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            formatGroupRateShort(g),
-                            color = if (active) colors.onAccent.copy(alpha = 0.88f) else colors.copperText,
-                            style = PortaType.mono,
-                        )
-                    }
-                }
+                ExpandableGroupFamilyPicker(
+                    items = groupChoices,
+                    selectedGroupId = pickedGroupId,
+                    onSelect = { pickedGroupId = it },
+                    startCollapsedWhenMultiple = true,
+                    collapseAfterSelect = true,
+                )
             }
             Spacer(Modifier.height(8.dp))
             val activeGroup = snapshot.groups.firstOrNull { it.id == pickedGroupId }

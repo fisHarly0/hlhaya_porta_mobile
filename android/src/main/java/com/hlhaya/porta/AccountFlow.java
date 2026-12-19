@@ -17,6 +17,7 @@ final class AccountFlow {
         void setBusy(boolean busy);
         void toast(String text);
         void publish();
+        void onAccountBalanceUpdated();
         void clearAccountAndLogout();
         void connectOfficialKey(String rawKey, long keyId, boolean silent);
         void adoptNativePlaza(Plaza plaza, long savedGroupId, String savedModel, boolean silent);
@@ -30,6 +31,7 @@ final class AccountFlow {
     private final ExecutorService io;
     private final Handler main;
     private int seq;
+    private volatile long lastSilentSyncMs;
 
     AccountFlow(Context context, Host host, OfficialAccount account, ExecutorService io, Handler main) {
         this.host = host;
@@ -187,15 +189,42 @@ final class AccountFlow {
         io.execute(() -> {
             try {
                 String msg = account.redeemCode(code);
+                lastSilentSyncMs = System.currentTimeMillis();
                 persistSession();
                 main.post(() -> {
                     if (host.isClosed() || ticket != seq) return;
                     host.setBusy(false);
+                    host.onAccountBalanceUpdated();
                     host.toast(msg);
                 });
             } catch (Exception error) {
-                handleAuthedOpError(ticket, error, "兑换失败，请核对兑换码是否正确或已过期。");
+                if (error instanceof java.io.IOException) {
+                    boolean refreshed = account.refreshProfileSilent();
+                    if (refreshed) persistSession();
+                    main.post(() -> {
+                        if (host.isClosed() || ticket != seq) return;
+                        host.setBusy(false);
+                        if (refreshed) host.onAccountBalanceUpdated();
+                        host.toast("网络连接超时或中断，请确认余额是否已到账后重试。");
+                    });
+                    return;
+                }
+                handleAuthedOpError(ticket, error, "兑换未成功，请核对兑换码或稍后重试。");
             }
+        });
+    }
+
+    void syncSilentIfDue(long minIntervalMs) {
+        if (!account.signedIn() || host.isClosed() || host.isTemporary()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastSilentSyncMs < minIntervalMs) return;
+        lastSilentSyncMs = now;
+        io.execute(() -> {
+            if (!account.refreshProfileSilent()) return;
+            persistSession();
+            main.post(() -> {
+                if (!host.isClosed() && !host.isTemporary()) host.onAccountBalanceUpdated();
+            });
         });
     }
 
@@ -220,6 +249,7 @@ final class AccountFlow {
             try {
                 account.refreshAccountData();
                 account.refreshSiteUsageSilent(30);
+                lastSilentSyncMs = System.currentTimeMillis();
                 persistSession();
                 main.post(() -> {
                     if (host.isClosed() || ticket != seq) return;
@@ -235,6 +265,7 @@ final class AccountFlow {
 
     private void completeSignIn(int ticket, String fallbackToast) throws Exception {
         Plaza plaza = account.tryStartPortaSession();
+        lastSilentSyncMs = System.currentTimeMillis();
         persistSession();
         main.post(() -> {
             if (host.isClosed() || ticket != seq) {

@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.PortaSnapshot
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -182,6 +183,18 @@ object ModelCatalog {
             i++
         }
         return out.joinToString(" ")
+    }
+
+    fun resolveBalanceHeadline(snapshot: PortaSnapshot): String {
+        val raw = snapshot.balance.trim()
+        val acct = snapshot.account.balanceText.trim()
+        return when {
+            snapshot.account.signedIn && acct.isNotEmpty() &&
+                (raw.isEmpty() || raw == "额度暂不可用" || raw.startsWith("钱包余额")) -> acct
+            raw.isNotEmpty() && raw != "额度暂不可用" -> raw
+            acct.isNotEmpty() -> acct
+            else -> ""
+        }
     }
 
     fun parseBalance(raw: String): ParsedBalance {

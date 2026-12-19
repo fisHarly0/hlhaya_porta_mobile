@@ -163,6 +163,9 @@ final class Spaces {
     static boolean denied(JSONObject data) {
         return !data.optBoolean("isValid",true) || !"active".equals(data.optString("status","active"));
     }
+    static boolean isWalletReport(JSONObject data) {
+        return data!=null && "unrestricted".equals(data.optString("mode")) && data.has("balance");
+    }
     static String balance(JSONObject data) {
         if(data==null) return "额度暂不可用";
         boolean limited="quota_limited".equals(data.optString("mode"));

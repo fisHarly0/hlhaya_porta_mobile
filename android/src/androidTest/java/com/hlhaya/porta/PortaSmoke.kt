@@ -6,6 +6,12 @@ import androidx.compose.ui.test.onNodeWithTag
 import com.hlhaya.porta.ui.MainActivity
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.chat.HomeGreetings
+import com.hlhaya.porta.ui.plaza.ApiGroupCatalog
+import com.hlhaya.porta.ui.plaza.ApiGroupFamily
+import com.hlhaya.porta.ui.plaza.GroupChoiceItem
+import com.hlhaya.porta.ui.plaza.ModelCatalog
+import com.hlhaya.porta.ui.theme.OfficialAccountState
+import com.hlhaya.porta.ui.theme.PortaSnapshot
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.security.MessageDigest
@@ -295,5 +301,79 @@ class PortaSmoke {
             controller.reasoningEffort("")
             check(org.json.JSONObject(controller.state().json).getString("reasoningEffort").isEmpty())
         }
+    }
+
+    @Test fun balanceRefreshPrecedenceAndConcurrentJwtGuard() {
+        // Stale wallet report must yield to newer signed-in account wallet balance, while quota_limited stays intact.
+        val walletSnap = PortaSnapshot(
+            balance = "钱包余额  10.41 CNY",
+            account = OfficialAccountState(signedIn = true, balanceText = "钱包余额  ¥110.41 CNY"),
+        )
+        check(ModelCatalog.resolveBalanceHeadline(walletSnap) == "钱包余额  ¥110.41 CNY") {
+            "expected fresh account wallet balance to override stale wallet report"
+        }
+        val quotaSnap = PortaSnapshot(
+            balance = "密钥剩余额度  5.00 USD",
+            account = OfficialAccountState(signedIn = true, balanceText = "钱包余额  ¥110.41 CNY"),
+        )
+        check(ModelCatalog.resolveBalanceHeadline(quotaSnap) == "密钥剩余额度  5.00 USD") {
+            "quota_limited key remaining balance must be preserved"
+        }
+
+        // Concurrent 401 refresh: if another thread already rotated accessToken, refreshJwtLocked returns true instead of forcing logout.
+        val acc = OfficialAccount()
+        OfficialAccount::class.java.getDeclaredField("accessToken").apply { isAccessible = true }.set(acc, "jwt-fresh-new")
+        OfficialAccount::class.java.getDeclaredField("refreshToken").apply { isAccessible = true }.set(acc, "rt-valid")
+        val refreshM = OfficialAccount::class.java.getDeclaredMethod("refreshJwtLocked", String::class.java).apply { isAccessible = true }
+        check(refreshM.invoke(acc, "jwt-stale-old") == true) { "already-rotated JWT should allow retry" }
+        OfficialAccount::class.java.getDeclaredField("accessToken").apply { isAccessible = true }.set(acc, "")
+        check(refreshM.invoke(acc, "jwt-stale-old") == false) { "signed-out account must not retry" }
+
+        // Redeem error mapping yields clear Chinese diagnostics instead of misleading generic expiry.
+        val mapErr = OfficialHttp::class.java.getDeclaredMethod(
+            "mapError", Int::class.javaPrimitiveType, String::class.java, String::class.java, String::class.java
+        ).apply { isAccessible = true }
+        val used = mapErr.invoke(null, 409, "REDEEM_CODE_USED", "redeem code already used", "") as Relay.Problem
+        val expired = mapErr.invoke(null, 409, "REDEEM_CODE_EXPIRED", "redeem code expired", "") as Relay.Problem
+        val missing = mapErr.invoke(null, 404, "REDEEM_CODE_NOT_FOUND", "redeem code not found", "") as Relay.Problem
+        check(used.message?.contains("已被使用") == true)
+        check(expired.message?.contains("已过期") == true)
+        check(missing.message?.contains("不存在") == true)
+    }
+
+    @Test fun apiGroupFamilyClassificationAndBucketing() {
+        check(ApiGroupCatalog.classify("GPT·经济反代", "openai") == ApiGroupFamily.GPT)
+        check(ApiGroupCatalog.classify("GPT·标准B", "openai") == ApiGroupFamily.GPT)
+        check(ApiGroupCatalog.classify("DeepSeek·满血", "deepseek") == ApiGroupFamily.CN)
+        check(ApiGroupCatalog.classify("Kimi K2 长文", "kimi") == ApiGroupFamily.CN)
+        check(ApiGroupCatalog.classify("智谱 GLM", "zhipu") == ApiGroupFamily.CN)
+        check(ApiGroupCatalog.classify("国模聚合", "composite") == ApiGroupFamily.CN)
+        check(ApiGroupCatalog.classify("Claude·CCMax20纯血", "anthropic") == ApiGroupFamily.CLAUDE)
+        check(ApiGroupCatalog.classify("CC-标准池", "") == ApiGroupFamily.CLAUDE)
+        check(ApiGroupCatalog.classify("官方主力分组", "anthropic") == ApiGroupFamily.CLAUDE)
+        check(ApiGroupFamily.CLAUDE.label == "Claude")
+        check(ApiGroupCatalog.classify("Gemini·2.5 Pro", "gemini") == ApiGroupFamily.GEMINI)
+        check(ApiGroupCatalog.classify("Grok·Ultra", "openai") == ApiGroupFamily.GEMINI)
+        check(ApiGroupCatalog.classify("Grok·反代", "openai") == ApiGroupFamily.GEMINI)
+        check(ApiGroupCatalog.classify("xAI 极速", "grok") == ApiGroupFamily.GEMINI)
+        check(ApiGroupFamily.GEMINI.label == "Gemini / Grok")
+        // Word-boundary guard: "Access" contains "cc" substring but must NOT be classified as Claude.
+        check(ApiGroupCatalog.classify("Access Pool", "composite") == ApiGroupFamily.OTHER)
+        // Majority model fallback for unlabeled groups.
+        check(ApiGroupCatalog.classify("混编通道", "", listOf("claude-sonnet-4-6", "claude-opus-4-1")) == ApiGroupFamily.CLAUDE)
+
+        val items = listOf(
+            GroupChoiceItem(4L, "Gemini·Flash", "gemini", "0.30x", 0.30, ApiGroupFamily.GEMINI),
+            GroupChoiceItem(3L, "Claude·CCMax20纯血", "anthropic", "2.00x", 2.00, ApiGroupFamily.CLAUDE),
+            GroupChoiceItem(1L, "GPT·经济反代", "openai", "0.16x", 0.16, ApiGroupFamily.GPT),
+            GroupChoiceItem(2L, "GPT·标准B", "openai", "0.23x", 0.23, ApiGroupFamily.GPT),
+            GroupChoiceItem(5L, "DeepSeek·R1", "deepseek", "0.50x", 0.50, ApiGroupFamily.CN),
+        )
+        val buckets = ApiGroupCatalog.bucketize(items)
+        check(buckets.map { it.first } == listOf(ApiGroupFamily.GPT, ApiGroupFamily.CN, ApiGroupFamily.CLAUDE, ApiGroupFamily.GEMINI)) {
+            "unexpected bucket order: ${buckets.map { it.first }}"
+        }
+        check(ApiGroupCatalog.rateSummary(buckets[0].second) == "0.16x 起")
+        check(ApiGroupCatalog.rateSummary(buckets[2].second) == "2.00x")
     }
 }
