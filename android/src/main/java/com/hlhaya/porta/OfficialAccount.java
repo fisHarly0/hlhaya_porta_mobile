@@ -102,6 +102,8 @@ final class OfficialAccount {
         return info;
     }
 
+    OfficialHttp.AgreementInfo currentAgreement() { return agreement; }
+
     synchronized KeyEntry singleActiveKey() {
         List<KeyEntry> active = new ArrayList<>();
         for (KeyEntry k : keys) if ("active".equalsIgnoreCase(k.status) && !k.rawKey.isEmpty()) active.add(k);
@@ -150,12 +152,12 @@ final class OfficialAccount {
     }
 
     Outcome login(String rawEmail, String password, String acceptedRevision) throws Exception {
-        String cleanedEmail = rawEmail == null ? "" : rawEmail.trim();
+        String cleanedEmail = OfficialHttp.sanitizeInput(rawEmail);
         if (cleanedEmail.isEmpty() || !cleanedEmail.contains("@") || password == null || password.isEmpty()) {
             throw new Relay.Problem("请输入有效的邮箱和密码。");
         }
         String cookie = "";
-        String rev = acceptedRevision == null ? "" : acceptedRevision.trim();
+        String rev = OfficialHttp.sanitizeInput(acceptedRevision);
         if (!rev.isEmpty()) cookie = OfficialHttp.acceptAgreement(rev);
         JSONObject body = new JSONObject().put("email", cleanedEmail).put("password", password);
         JSONObject data = OfficialHttp.requestObject("POST", "/api/v1/auth/login", body, null, null, cookie);
@@ -283,33 +285,32 @@ final class OfficialAccount {
         try {
             PortaGrant grant = exchangePortaSession();
             Plaza plaza = Plaza.adopt(Plaza.HTTPS, grant.json, grant.startNanos);
-            refreshProfileAndExtrasSilent();
+            refreshProfileSilent();
             return plaza;
         } catch (PortaUnavailable unavailable) {
             refreshAccountData();
-            refreshSiteUsageSilent(siteUsageDays);
             return null;
         }
     }
 
-    void refreshProfileAndExtrasSilent() {
-        try {
-            JSONObject profile = withFreshJwt(jwt -> OfficialHttp.requestObject("GET", "/api/v1/user/profile", null, jwt, null));
-            synchronized (this) { if (!accessToken.isEmpty()) applyUserFieldsLocked(profile); }
-        } catch (Exception ignored) { }
-        refreshSiteUsageSilent(siteUsageDays);
-    }
-
     void refreshAccountData() throws Exception {
         withFreshJwt(token -> {
-            JSONObject profile = OfficialHttp.requestObject("GET", "/api/v1/user/profile", null, token, null);
+            JSONObject profile = null;
+            try {
+                profile = OfficialHttp.requestObject("GET", "/api/v1/user/profile", null, token, null);
+            } catch (Relay.Denied denied) {
+                throw denied;
+            } catch (Exception ignored) {
+                // Login response already supplied user identity/balance; do not fail sign-in on a transient profile hiccup.
+            }
             List<GroupEntry> nextGroups = OfficialAccountOps.fetchAvailableGroups(token);
             Map<Long, GroupEntry> groupById = new HashMap<>();
             for (GroupEntry g : nextGroups) groupById.put(g.id, g);
             List<KeyEntry> nextKeys = OfficialAccountOps.fetchKeys(token, groupById);
+            JSONObject resolvedProfile = profile;
             synchronized (this) {
                 if (!token.equals(accessToken)) return null;
-                applyUserFieldsLocked(profile);
+                if (resolvedProfile != null) applyUserFieldsLocked(resolvedProfile);
                 groups = nextGroups;
                 keys = nextKeys;
                 if (activeKeyId != 0L && findKey(activeKeyId) == null) activeKeyId = 0L;

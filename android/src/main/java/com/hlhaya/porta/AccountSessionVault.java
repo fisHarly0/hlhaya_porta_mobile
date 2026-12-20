@@ -61,6 +61,22 @@ final class AccountSessionVault {
         return gen.generateKey();
     }
 
+    private void deleteKeyQuietly() {
+        try {
+            KeyStore ks = KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (ks.containsAlias(ALIAS)) ks.deleteEntry(ALIAS);
+        } catch (Exception ignored) { }
+    }
+
+    private String encryptRecord(byte[] plain) throws Exception {
+        Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
+        cipher.init(Cipher.ENCRYPT_MODE, secretKey(true));
+        byte[] encrypted = cipher.doFinal(plain);
+        return Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP)
+            + "." + Base64.encodeToString(encrypted, Base64.NO_WRAP);
+    }
+
     synchronized void save(Saved saved) {
         if (saved == null || saved.refreshToken.isEmpty()) {
             clear();
@@ -74,11 +90,14 @@ final class AccountSessionVault {
                 .put("model", saved.model)
                 .put("email", saved.email)
                 .put("username", saved.username);
-            Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey(true));
-            byte[] encrypted = cipher.doFinal(obj.toString().getBytes(StandardCharsets.UTF_8));
-            String record = Base64.encodeToString(cipher.getIV(), Base64.NO_WRAP)
-                + "." + Base64.encodeToString(encrypted, Base64.NO_WRAP);
+            byte[] plain = obj.toString().getBytes(StandardCharsets.UTF_8);
+            String record;
+            try {
+                record = encryptRecord(plain);
+            } catch (Exception staleKey) {
+                deleteKeyQuietly();
+                record = encryptRecord(plain);
+            }
             prefs.edit().putString(KEY_BLOB, record).commit();
         } catch (Exception ignored) { }
     }

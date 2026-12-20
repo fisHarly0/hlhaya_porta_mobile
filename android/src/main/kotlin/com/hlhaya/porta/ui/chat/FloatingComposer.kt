@@ -58,7 +58,7 @@ fun FloatingComposer(
     draft: String,
     onDraftChange: (String) -> Unit,
     hint: String,
-    busy: Boolean,
+    generating: Boolean,
     hasPhoto: Boolean,
     reasoningEffort: String,
     extended: Boolean,
@@ -78,7 +78,7 @@ fun FloatingComposer(
     val view = LocalView.current
     var lineCount by remember { mutableIntStateOf(1) }
     val showExpand = lineCount >= 2 || draft.contains('\n') || draft.length >= 36
-    val canSend = draft.isNotBlank() && !busy
+    val canSend = draft.isNotBlank() && !generating
     val islandShape = RoundedCornerShape(26.dp)
 
     val bottomScrim = remember(colors.bg) {
@@ -164,7 +164,7 @@ fun FloatingComposer(
                     if (draft.isEmpty()) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(hint, color = colors.subText, style = PortaType.body)
-                            if (!busy) {
+                            if (!generating) {
                                 Spacer(Modifier.width(2.dp))
                                 CursorMark(color = colors.accent.copy(alpha = 0.8f))
                             }
@@ -173,7 +173,7 @@ fun FloatingComposer(
                     BasicTextField(
                         value = draft,
                         onValueChange = onDraftChange,
-                        enabled = !busy,
+                        enabled = !generating,
                         minLines = 1,
                         maxLines = 5,
                         cursorBrush = SolidColor(colors.accent),
@@ -186,7 +186,7 @@ fun FloatingComposer(
                 }
 
                 AnimatedVisibility(
-                    visible = showExpand && !busy,
+                    visible = showExpand && !generating,
                     enter = fadeIn(motion.enterSpring()) + scaleIn(initialScale = 0.8f, animationSpec = motion.enterSpring()),
                     exit = fadeOut(motion.exitTween()) + scaleOut(targetScale = 0.8f, animationSpec = motion.exitTween()),
                 ) {
@@ -284,7 +284,7 @@ fun FloatingComposer(
                         modifier = Modifier
                             .heightIn(min = PortaSpacing.touchTarget)
                             .clickable(
-                                enabled = !busy,
+                                enabled = !generating,
                                 interactionSource = thinkSrc,
                                 indication = null,
                                 role = Role.Button,
@@ -318,7 +318,7 @@ fun FloatingComposer(
                     }
 
                     AnimatedVisibility(
-                        visible = showExpand && !busy,
+                        visible = showExpand && !generating,
                         enter = fadeIn(motion.enterSpring()),
                         exit = fadeOut(motion.exitTween()),
                     ) {
@@ -346,11 +346,11 @@ fun FloatingComposer(
                     }
                 }
 
-                // Primary Send / Stop button
+                // Primary Send / Stop button — red Stop is shown strictly during active chat generation
                 val sendSrc = remember { MutableInteractionSource() }
                 val sendBg by animateColorAsState(
                     targetValue = when {
-                        busy -> colors.error
+                        generating -> colors.error
                         canSend -> colors.accent
                         else -> colors.panelHi
                     },
@@ -358,7 +358,7 @@ fun FloatingComposer(
                     label = "sendBg",
                 )
                 val sendFg = when {
-                    busy -> Color.White
+                    generating -> Color.White
                     canSend -> colors.onAccent
                     else -> colors.subText.copy(alpha = 0.6f)
                 }
@@ -367,28 +367,28 @@ fun FloatingComposer(
                         .size(PortaSpacing.touchTarget)
                         .testTag(PortaTags.SEND)
                         .clickable(
-                            enabled = canSend || busy,
+                            enabled = canSend || generating,
                             interactionSource = sendSrc,
                             indication = null,
                             role = Role.Button,
                         ) {
                             PortaHaptics.tap(view)
-                            if (busy) onStop() else onSend()
+                            if (generating) onStop() else onSend()
                         },
                     contentAlignment = Alignment.Center,
                 ) {
                     Box(
                         modifier = Modifier
                             .size(38.dp)
-                            .then(if (canSend || busy) Modifier.portaPressScale(sendSrc, 0.93f) else Modifier)
+                            .then(if (canSend || generating) Modifier.portaPressScale(sendSrc, 0.93f) else Modifier)
                             .clip(CircleShape)
                             .background(sendBg)
                             .indication(sendSrc, PortaLiquidIndication(isDark = true)),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (busy) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
-                            contentDescription = if (busy) "停止回复" else "发送消息",
+                            imageVector = if (generating) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                            contentDescription = if (generating) "停止回复" else "发送消息",
                             tint = sendFg,
                             modifier = Modifier.size(20.dp),
                         )

@@ -1,46 +1,28 @@
 package com.hlhaya.porta.ui
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.InlineTextContent
-import androidx.compose.foundation.text.appendInlineContent
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.Placeholder
-import androidx.compose.ui.text.PlaceholderVerticalAlign
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hlhaya.porta.PortaController
-import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.chat.BranchGraphSheet
 import com.hlhaya.porta.ui.chat.ChatFloatingTopBar
 import com.hlhaya.porta.ui.chat.ChatToolsDialog
 import com.hlhaya.porta.ui.chat.CodeViewerOverlay
 import com.hlhaya.porta.ui.chat.ContextControlDialog
 import com.hlhaya.porta.ui.chat.DocumentPreviewDialog
+import com.hlhaya.porta.ui.chat.EmptyHomeStage
 import com.hlhaya.porta.ui.chat.FloatingComposer
 import com.hlhaya.porta.ui.chat.FreeSelectOverlay
 import com.hlhaya.porta.ui.chat.FullScreenComposerSheet
-import com.hlhaya.porta.ui.chat.HomeGreetings
 import com.hlhaya.porta.ui.chat.JumpToLatestPill
 import com.hlhaya.porta.ui.chat.QuickModelDialog
 import com.hlhaya.porta.ui.chat.TempExitConfirmDialog
@@ -48,8 +30,6 @@ import com.hlhaya.porta.ui.chat.ThinkingEffortDialog
 import com.hlhaya.porta.ui.chat.TranscriptList
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
-import com.hlhaya.porta.ui.theme.PortaSpacing
-import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -82,12 +62,14 @@ fun ChatScreen(
     val hazeState = remember { HazeState() }
     val listState = rememberLazyListState()
 
-    // Local draft synchronized cleanly by (space, index) to avoid IME composition stutter
+    // Local draft synchronized cleanly by (space, index) to avoid IME composition stutter.
+    // While a new turn is in-flight (pendingPrompt non-empty), the composer visually clears immediately
+    // like DeepSeek / ChatGPT while PortaController preserves the underlying draft for safe failure recovery.
     var localDraft by remember(snapshot.space, snapshot.index) { mutableStateOf(snapshot.draft) }
-    LaunchedEffect(snapshot.draft, snapshot.space, snapshot.index) {
-        if (snapshot.draft != localDraft && snapshot.draft.isEmpty()) {
+    LaunchedEffect(snapshot.draft, snapshot.pendingPrompt, snapshot.space, snapshot.index) {
+        if (snapshot.draft.isEmpty() && localDraft.isNotEmpty()) {
             localDraft = ""
-        } else if (snapshot.draft.isNotEmpty() && localDraft.isEmpty()) {
+        } else if (snapshot.pendingPrompt.isEmpty() && snapshot.draft.isNotEmpty() && localDraft.isEmpty()) {
             localDraft = snapshot.draft
         }
     }
@@ -95,6 +77,7 @@ fun ChatScreen(
         localDraft = next
         controller.draft(next)
     }
+    val composerDraft = if (snapshot.pendingPrompt.isNotEmpty()) "" else localDraft
 
     var showTools by remember(snapshot.space) { mutableStateOf(false) }
     var showFullComposer by remember(snapshot.space) { mutableStateOf(false) }
@@ -119,7 +102,11 @@ fun ChatScreen(
     var selectTextContent by remember(snapshot.space) { mutableStateOf<String?>(null) }
     var previewDismissed by remember(snapshot.space, snapshot.previewPages) { mutableStateOf(false) }
 
-    val hasConversation = snapshot.messages.isNotEmpty() || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty()
+    val hasConversation = snapshot.messages.isNotEmpty() ||
+        snapshot.pendingPrompt.isNotBlank() ||
+        snapshot.generating ||
+        snapshot.stream.isNotEmpty() ||
+        snapshot.thought.isNotEmpty()
     val showJumpLatest by remember {
         derivedStateOf {
             val layout = listState.layoutInfo
@@ -135,6 +122,7 @@ fun ChatScreen(
         Box(modifier = Modifier.fillMaxSize().then(if (activeHaze != null) Modifier.hazeSource(activeHaze) else Modifier)) {
             if (!hasConversation) {
                 EmptyHomeStage(
+                    defaultGreeting = DEFAULT_HOME_GREETING,
                     markAlpha = markAlpha,
                     greetingKey = "${snapshot.space}_${snapshot.index}_${snapshot.account.displayName}_$greetingSeed",
                     projectName = snapshot.currentProject?.name.orEmpty(),
@@ -208,11 +196,11 @@ fun ChatScreen(
 
         // Floating frosted 2-tier composer
         FloatingComposer(
-            draft = localDraft,
+            draft = composerDraft,
             onDraftChange = ::updateDraft,
             hint = "给 Porta 发消息",
-            busy = snapshot.busy,
-            hasPhoto = snapshot.hasPhoto,
+            generating = snapshot.generating,
+            hasPhoto = snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty(),
             reasoningEffort = snapshot.reasoningEffort,
             extended = snapshot.extended,
             extract = snapshot.extract,
@@ -348,94 +336,5 @@ fun ChatScreen(
             onSaveMemory = { onOpenMemories(it) },
             onDismiss = { selectTextContent = null },
         )
-    }
-}
-
-@Composable
-private fun EmptyHomeStage(
-    markAlpha: Float,
-    greetingKey: String,
-    projectName: String,
-    displayName: String,
-    onAnchorBounds: (Rect) -> Unit,
-) {
-    val colors = LocalPortaColors.current
-    val greeting = remember(greetingKey, projectName, displayName) {
-        HomeGreetings.next(
-            defaultGreeting = DEFAULT_HOME_GREETING,
-            projectName = projectName,
-            displayName = displayName,
-        )
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .imePadding(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = maxHeight)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = PortaSpacing.space4)
-                .padding(top = 72.dp, bottom = 148.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            PortaMarkStatic(
-                alpha = markAlpha,
-                modifier = Modifier
-                    .size(62.dp)
-                    .testTag(PortaTags.HOME)
-                    .onGloballyPositioned { onAnchorBounds(it.boundsInRoot()) },
-            )
-            Spacer(Modifier.height(22.dp))
-            AnimatedContent(
-                targetState = greeting,
-                transitionSpec = { fadeIn(tween(240)) togetherWith fadeOut(tween(150)) },
-                label = "homeGreeting",
-            ) { text ->
-                val greetingAnnotated = remember(text) {
-                    buildAnnotatedString {
-                        append(text)
-                        append("\u2060")
-                        appendInlineContent("porta_cursor", "_")
-                    }
-                }
-                val inlineCursor = remember(colors.accent) {
-                    mapOf(
-                        "porta_cursor" to InlineTextContent(
-                            Placeholder(
-                                width = PortaType.title.fontSize * 0.56f,
-                                height = PortaType.title.fontSize,
-                                placeholderVerticalAlign = PlaceholderVerticalAlign.TextBottom,
-                            )
-                        ) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-                                CursorMark(color = colors.accent)
-                            }
-                        }
-                    )
-                }
-                Text(
-                    text = greetingAnnotated,
-                    inlineContent = inlineCursor,
-                    color = colors.text,
-                    style = PortaType.title,
-                    textAlign = TextAlign.Center,
-                )
-            }
-            if (projectName.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    text = "项目空间 · $projectName",
-                    color = colors.subText,
-                    style = PortaType.caption,
-                )
-            }
-        }
     }
 }

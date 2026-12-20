@@ -1,7 +1,12 @@
 package com.hlhaya.porta.ui.chat
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +14,7 @@ import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ExpandMore
@@ -28,25 +34,93 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
-import com.hlhaya.porta.ui.components.TerminalStatusLine
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
+
+/**
+ * DeepSeek / ChatGPT-style initial reasoning pill displayed immediately after the user bubble
+ * pops into the transcript while awaiting the first thought or answer token.
+ */
+@Composable
+internal fun ThinkingStatusPill(
+    elapsedSeconds: Int,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPortaColors.current
+    val motion = LocalPortaMotion.current
+    val dotAlpha = if (motion.enabled) {
+        val inf = rememberInfiniteTransition(label = "thinking_pill_pulse")
+        inf.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(780), RepeatMode.Reverse),
+            label = "thinking_dot_alpha",
+        ).value
+    } else 1f
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+        modifier = modifier
+            .clip(PortaSpacing.shapeL)
+            .background(colors.panel)
+            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .graphicsLayer { alpha = dotAlpha }
+                .clip(CircleShape)
+                .background(colors.copper),
+        )
+        Text(
+            text = if (elapsedSeconds > 0) "正在思考 · ${elapsedSeconds}s" else "思考中…",
+            color = colors.copperText,
+            style = PortaType.caption.tnum(),
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
 
 @Composable
-internal fun ThoughtCard(label: String, text: String, streaming: Boolean) {
+internal fun ThoughtCard(
+    label: String,
+    text: String,
+    streaming: Boolean,
+    autoCollapseOnFinish: Boolean = false,
+) {
     val colors = LocalPortaColors.current
     val motion = LocalPortaMotion.current
     val view = LocalView.current
-    var expanded by remember(streaming) { mutableStateOf(streaming) }
+    var userToggled by remember { mutableStateOf(false) }
+    var expanded by remember { mutableStateOf(streaming) }
+    LaunchedEffect(streaming, autoCollapseOnFinish) {
+        if (streaming && !userToggled) {
+            expanded = true
+        } else if (!streaming && autoCollapseOnFinish && !userToggled) {
+            expanded = false
+        }
+    }
     val chevronRot by animateFloatAsState(if (expanded) 180f else 0f, motion.springSnap(), label = "thought_rot")
     val preview = remember(text, streaming) {
         if (streaming) text.lines().lastOrNull { it.isNotBlank() }?.trim().orEmpty()
         else text.replace('\n', ' ').trim()
     }
+    val dotAlpha = if (streaming && motion.enabled) {
+        val inf = rememberInfiniteTransition(label = "thought_stream_dot")
+        inf.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(760), RepeatMode.Reverse),
+            label = "thought_dot",
+        ).value
+    } else 1f
 
     Column(
         modifier = Modifier
@@ -56,7 +130,11 @@ internal fun ThoughtCard(label: String, text: String, streaming: Boolean) {
             .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
             .animateContentSize(animationSpec = motion.enterSpring())
             .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
-            .clickable(role = Role.Button) { PortaHaptics.tick(view); expanded = !expanded }
+            .clickable(role = Role.Button) {
+                PortaHaptics.tick(view)
+                userToggled = true
+                expanded = !expanded
+            }
             .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
     ) {
         Row(
@@ -70,15 +148,38 @@ internal fun ThoughtCard(label: String, text: String, streaming: Boolean) {
                 modifier = Modifier.weight(1f),
             ) {
                 if (streaming) {
-                    TerminalStatusLine(
-                        label = label,
-                        preview = if (!expanded) preview else "",
-                        color = colors.copperText,
-                        modifier = Modifier.weight(1f, fill = false),
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .graphicsLayer { alpha = dotAlpha }
+                            .clip(CircleShape)
+                            .background(colors.copper),
                     )
+                    Text(
+                        text = label,
+                        color = colors.copperText,
+                        style = PortaType.caption.tnum(),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
+                    if (!expanded && preview.isNotBlank()) {
+                        Text(
+                            text = preview,
+                            color = colors.subText.copy(alpha = 0.78f),
+                            style = PortaType.caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 } else {
                     Icon(Icons.Rounded.AutoAwesome, null, tint = colors.copper, modifier = Modifier.size(15.dp))
-                    Text(label, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = label,
+                        color = colors.text,
+                        style = PortaType.caption.tnum(),
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                    )
                     if (!expanded && preview.isNotBlank()) {
                         Text(
                             text = preview,
@@ -99,7 +200,24 @@ internal fun ThoughtCard(label: String, text: String, streaming: Boolean) {
         }
         if (expanded) {
             Spacer(Modifier.height(PortaSpacing.space2))
-            Text(text = text, color = colors.subText, style = PortaType.caption)
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(2.dp)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(if (streaming) colors.copper.copy(alpha = 0.65f) else colors.hairline),
+                )
+                Text(
+                    text = text,
+                    color = colors.subText,
+                    style = PortaType.caption,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }

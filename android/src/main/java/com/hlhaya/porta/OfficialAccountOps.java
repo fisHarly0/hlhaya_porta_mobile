@@ -11,7 +11,7 @@ import org.json.*;
  */
 final class OfficialAccountOps {
     static int sendVerifyCode(String rawEmail) throws Exception {
-        String email = rawEmail == null ? "" : rawEmail.trim();
+        String email = OfficialHttp.sanitizeInput(rawEmail);
         if (email.isEmpty() || !email.contains("@")) {
             throw new Relay.Problem("请输入有效的邮箱地址。");
         }
@@ -26,11 +26,11 @@ final class OfficialAccountOps {
     static JSONObject register(
         String rawEmail, String password, String verifyCode, String promoCode, String acceptedRevision
     ) throws Exception {
-        String email = rawEmail == null ? "" : rawEmail.trim();
+        String email = OfficialHttp.sanitizeInput(rawEmail);
         if (email.isEmpty() || !email.contains("@")) throw new Relay.Problem("请输入有效的邮箱地址。");
         if (password == null || password.length() < 6) throw new Relay.Problem("请设置至少 6 位登录密码。");
-        String code = verifyCode == null ? "" : verifyCode.trim();
-        String promo = promoCode == null ? "" : promoCode.trim();
+        String code = OfficialHttp.sanitizeInput(verifyCode);
+        String promo = OfficialHttp.sanitizeInput(promoCode);
         String cookie = "";
         String rev = acceptedRevision == null ? "" : acceptedRevision.trim();
         if (!rev.isEmpty()) cookie = OfficialHttp.acceptAgreement(rev);

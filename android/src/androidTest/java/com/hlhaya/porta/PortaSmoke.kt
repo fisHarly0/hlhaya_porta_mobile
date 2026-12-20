@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import com.hlhaya.porta.ui.MainActivity
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.chat.HomeGreetings
+import com.hlhaya.porta.ui.components.SwipeGuardRules
 import com.hlhaya.porta.ui.plaza.ApiGroupCatalog
 import com.hlhaya.porta.ui.plaza.ApiGroupFamily
 import com.hlhaya.porta.ui.plaza.GroupChoiceItem
@@ -375,5 +376,84 @@ class PortaSmoke {
         }
         check(ApiGroupCatalog.rateSummary(buckets[0].second) == "0.16x 起")
         check(ApiGroupCatalog.rateSummary(buckets[2].second) == "2.00x")
+    }
+
+    @Test fun resumeStateDecouplingAndLoginErrorHardening() {
+        val field = MainActivity::class.java.getDeclaredField("controller").apply { isAccessible = true }
+        val controller = field.get(ui.activity) as PortaController
+        val accountBusyF = PortaController::class.java.getDeclaredField("accountBusy").apply { isAccessible = true }
+        val reportReqF = PortaController::class.java.getDeclaredField("reportRequest").apply { isAccessible = true }
+        val pendingF = PortaController::class.java.getDeclaredField("pendingPrompt").apply { isAccessible = true }
+        ui.waitUntil(15000) { ui.runOnIdle { controller.state().ready } }
+        ui.runOnIdle {
+            // Background report fetch must NEVER flip busy or generating (prevents false red Stop button on resume)
+            reportReqF.set(controller, Relay())
+            controller.publish()
+            val withReport = com.hlhaya.porta.ui.theme.parseSnapshot(controller.state())
+            check(!withReport.busy) { "background reportRequest must not mark snapshot busy" }
+            check(!withReport.generating) { "background reportRequest must not mark chat generating" }
+            reportReqF.set(controller, null)
+
+            // Account operations set accountBusy/busy, NOT generating (so chat Stop button stays hidden)
+            accountBusyF.set(controller, true)
+            controller.publish()
+            val withAccountBusy = com.hlhaya.porta.ui.theme.parseSnapshot(controller.state())
+            check(withAccountBusy.accountBusy && withAccountBusy.busy) { "accountBusy must be reflected in snapshot" }
+            check(!withAccountBusy.generating) { "accountBusy must not flip chat generating / red stop button" }
+            accountBusyF.set(controller, false)
+
+            // Pending user prompt is published immediately and cleared cleanly by stop() without false billing toast
+            pendingF.set(controller, "请先弹出这条消息气泡")
+            controller.publish()
+            val withPending = com.hlhaya.porta.ui.theme.parseSnapshot(controller.state())
+            check(withPending.pendingPrompt == "请先弹出这条消息气泡") { "pendingPrompt missing from snapshot" }
+            controller.stop()
+            val afterStop = com.hlhaya.porta.ui.theme.parseSnapshot(controller.state())
+            check(afterStop.pendingPrompt.isEmpty()) { "stop() must clear pendingPrompt" }
+            check(!afterStop.event.contains("计费")) { "stop() with no active chat must not show billing toast" }
+        }
+
+        // Login input sanitization & error mapping (code + reason + Chinese localized text + network errors)
+        check(OfficialHttp.sanitizeInput(" \u200Buser@hlhaya.cn\u00A0 ") == "user@hlhaya.cn")
+        val mapErr = OfficialHttp::class.java.getDeclaredMethod(
+            "mapError", Int::class.javaPrimitiveType, String::class.java, String::class.java, String::class.java
+        ).apply { isAccessible = true }
+        val agByReason = mapErr.invoke(null, 403, "403", "terms required", "LOGIN_AGREEMENT_REQUIRED")
+        check(agByReason is OfficialHttp.AgreementRequired) { "agreement reason must map to AgreementRequired" }
+        val agChanged = mapErr.invoke(null, 409, "LOGIN_AGREEMENT_CHANGED", "changed", "")
+        check(agChanged is OfficialHttp.AgreementRequired && agChanged.message?.contains("已更新") == true)
+        val zhBadCred = mapErr.invoke(null, 401, "401", "邮箱或密码错误", "") as Relay.Problem
+        check(zhBadCred.message?.contains("邮箱或密码不正确") == true)
+        check(OfficialHttp.describeNetworkError(java.net.SocketTimeoutException("timeout"), "fallback").contains("超时"))
+        check(OfficialHttp.describeNetworkError(java.net.UnknownHostException("dns"), "fallback").contains("DNS"))
+    }
+
+    @Test fun swipeGestureAntiMisfireRules() {
+        // System edge-back zones (left & right 20dp) are strictly excluded
+        check(SwipeGuardRules.isInSystemEdgeZone(10f, 1080f, 60f))
+        check(SwipeGuardRules.isInSystemEdgeZone(1050f, 1080f, 60f))
+        check(!SwipeGuardRules.isInSystemEdgeZone(240f, 1080f, 60f))
+
+        // Vertical and diagonal scrolling must NOT lock horizontal swipe
+        val slop = 24f
+        check(!SwipeGuardRules.shouldLockHorizontal(dx = 40f, dy = 35f, slopPx = slop))
+        check(SwipeGuardRules.shouldCancelToVertical(dx = 18f, dy = 30f, slopPx = slop))
+        // Deliberate horizontal swipe locks only after 1.25x slop and before long-press timeout
+        check(SwipeGuardRules.shouldLockHorizontal(dx = 48f, dy = 10f, slopPx = slop, elapsedMs = 80L))
+        check(!SwipeGuardRules.shouldLockHorizontal(dx = 48f, dy = 10f, slopPx = slop, elapsedMs = 450L))
+        check(!SwipeGuardRules.shouldLockHorizontal(dx = 26f, dy = 0f, slopPx = slop, elapsedMs = 50L))
+
+        // Drawer open/close fraction & fling velocity commit rules
+        check(SwipeGuardRules.shouldCommitDrawer(opening = true, progress = 0.30f, velocityXDpPerSec = 0f))
+        check(!SwipeGuardRules.shouldCommitDrawer(opening = true, progress = 0.15f, velocityXDpPerSec = 100f))
+        check(SwipeGuardRules.shouldCommitDrawer(opening = true, progress = 0.12f, velocityXDpPerSec = 700f))
+        check(!SwipeGuardRules.shouldCommitDrawer(opening = false, progress = 0.65f, velocityXDpPerSec = 0f))
+        check(SwipeGuardRules.shouldCommitDrawer(opening = false, progress = 0.85f, velocityXDpPerSec = -50f))
+
+        // Rubber-band pull is monotonic and strictly bounded below maxOffsetPx
+        val r1 = SwipeGuardRules.rubberBandPull(40f, 160f)
+        val r2 = SwipeGuardRules.rubberBandPull(200f, 160f)
+        val r3 = SwipeGuardRules.rubberBandPull(2000f, 160f)
+        check(r1 > 0f && r2 > r1 && r3 >= r2 && r3 <= 160f)
     }
 }

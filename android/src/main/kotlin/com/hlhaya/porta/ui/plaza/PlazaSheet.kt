@@ -149,7 +149,10 @@ fun PlazaSheet(
                     snapshot.event.contains("无法") || snapshot.event.contains("失效") ||
                     snapshot.event.contains("过期") || snapshot.event.contains("限制") ||
                     snapshot.event.contains("未完成") || snapshot.event.contains("条款") ||
-                    snapshot.event.contains("频繁") || snapshot.event.contains("有效")
+                    snapshot.event.contains("频繁") || snapshot.event.contains("有效") ||
+                    snapshot.event.contains("超时") || snapshot.event.contains("中断") ||
+                    snapshot.event.contains("异常") || snapshot.event.contains("未通过") ||
+                    snapshot.event.contains("不存在")
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

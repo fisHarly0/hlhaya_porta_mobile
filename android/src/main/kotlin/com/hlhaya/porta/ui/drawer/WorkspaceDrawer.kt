@@ -1,16 +1,9 @@
 package com.hlhaya.porta.ui.drawer
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -26,12 +19,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaMarkStatic
@@ -42,10 +35,10 @@ import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextField
+import com.hlhaya.porta.ui.components.portaDrawerCloseGesture
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.HistoryHit
 import com.hlhaya.porta.ui.theme.LocalPortaColors
-import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaSpacing
@@ -55,12 +48,16 @@ import com.hlhaya.porta.ui.theme.parseHistoryHits
 /**
  * Rounded studio side drawer combining searchable conversation history, archive/trash filters,
  * project workspaces, and fixed bottom entries for Personal Dashboard and Settings.
+ * Supports continuous finger-following progress (0f..1f) driven by tap or guarded swipe gestures.
  */
 @Composable
 fun WorkspaceDrawer(
-    visible: Boolean,
+    progress: Float,
+    drawerWidth: Dp,
     snapshot: PortaSnapshot,
     controller: PortaController,
+    onDragProgress: (Float) -> Unit,
+    onDragEnd: (keepOpen: Boolean) -> Unit,
     onDismiss: () -> Unit,
     onOpenPlaza: () -> Unit,
     onOpenPersonal: () -> Unit,
@@ -70,8 +67,12 @@ fun WorkspaceDrawer(
     onImportProject: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
-    val motion = LocalPortaMotion.current
     val view = LocalView.current
+    val density = LocalDensity.current
+    val visible = progress > 0.002f
+    val clampedProgress = progress.coerceIn(0f, 1f)
+    val drawerWidthPx = with(density) { drawerWidth.toPx() }.coerceAtLeast(1f)
+    val latestProgress by rememberUpdatedState(clampedProgress)
 
     var drawerTab by remember(snapshot.space) { mutableIntStateOf(0) } // 0=对话, 1=项目
     var query by remember(snapshot.space) { mutableStateOf("") }
@@ -88,16 +89,23 @@ fun WorkspaceDrawer(
         }.getOrDefault(emptyList())
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        // Scrim backdrop
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(motion.enterSpring()),
-            exit = fadeOut(motion.exitTween()),
+    if (visible) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .portaDrawerCloseGesture(
+                    enabled = true,
+                    drawerWidthPx = drawerWidthPx,
+                    currentProgress = { latestProgress },
+                    onDragProgress = onDragProgress,
+                    onDragEnd = onDragEnd,
+                ),
         ) {
+            // Continuous scrim backdrop following finger progress 1:1
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .graphicsLayer { alpha = clampedProgress }
                     .background(colors.scrim)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -105,36 +113,13 @@ fun WorkspaceDrawer(
                         onClick = onDismiss,
                     ),
             )
-        }
 
-        // Rounded side sheet with natural swipe-left-to-dismiss gesture
-        AnimatedVisibility(
-            visible = visible,
-            enter = slideInHorizontally(motion.enterSpring()) { -it },
-            exit = slideOutHorizontally(motion.exitTween()) { -it },
-        ) {
-            val density = LocalDensity.current
-            var dragX by remember(visible) { mutableFloatStateOf(0f) }
-            val animatedDragX by animateFloatAsState(dragX, motion.springSnap(), label = "drawer_drag")
-            val dismissThresholdPx = with(density) { 72.dp.toPx() }
+            // Rounded side sheet following finger progress continuously
             Column(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .fillMaxWidth(0.84f)
-                    .widthIn(max = 340.dp)
-                    .graphicsLayer { translationX = animatedDragX.coerceAtMost(0f) }
-                    .pointerInput(visible) {
-                        detectHorizontalDragGestures(
-                            onDragEnd = {
-                                if (dragX < -dismissThresholdPx) onDismiss()
-                                dragX = 0f
-                            },
-                            onDragCancel = { dragX = 0f },
-                            onHorizontalDrag = { _, dragAmount ->
-                                dragX = (dragX + dragAmount).coerceIn(-360f, 0f)
-                            },
-                        )
-                    }
+                    .width(drawerWidth)
+                    .graphicsLayer { translationX = -(1f - clampedProgress) * drawerWidthPx }
                     .testTag(PortaTags.DRAWER)
                     .clip(RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp))
                     .background(colors.bg)

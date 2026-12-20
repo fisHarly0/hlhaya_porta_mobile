@@ -1,5 +1,20 @@
 ﻿# 移动端验收记录
 
+## 2026-12-20 · 真机反馈收口：重登录加固、切回后台假红停止键修复、DS/ChatGPT 对话流与防误触滑动交互（`feat/android-compose-ui`）
+
+基线为 `feat/android-compose-ui@83543d4`。针对真实用户反馈的四项问题完成洁净室原创改造（新增 `EmptyHomeStage.kt`、`PortaGestures.kt`、`SwipeToQuote.kt`，更新 `AccountSessionVault.java`、`OfficialHttp.java`、`OfficialAccountOps.java`、`OfficialAccount.java`、`AccountFlow.java`、`PortaController.java`、`PortaSnapshot.kt`、`PortaApp.kt`、`ChatScreen.kt`、`FloatingComposer.kt`、`TranscriptList.kt`、`TranscriptWidgets.kt`、`WorkspaceDrawer.kt`、`PlazaAccountViews.kt`、`PlazaSheet.kt` 及 `PortaSmoke.kt`，全部修改/新增文件严格 `<= 500` 行）。
+
+| 入口与操作 | 预期 | 实测 |
+| --- | --- | --- |
+| 切屏/后台返回前台恢复（`PortaController` / `FloatingComposer` / `TranscriptList`） | `ON_RESUME` 静默余额同步与 `/v1/usage` 报告拉取走独立 `reportRequest`，绝不占用对话生成槽 `request` 或触发 `generating`，右下角不误现红色停止按钮，聊天流不误现假思考态 | `PortaController` 已拆分 `request`（仅对话生成）、`connectRequest`（通道拉取）与 `reportRequest`（完全静默后台拉取），并将 `io` 升级为 4 线程有界池避免队头阻塞；`FloatingComposer` 停止红键仅绑定 `snapshot.generating`；`PortaSmoke#resumeStateDecouplingAndLoginErrorHardening` 已编入自测测试包 |
+| 更新后重新登录与条款/会话恢复（`AccountFlow` / `OfficialAccount` / `OfficialHttp` / `AccountSessionVault` / `PlazaAccountViews`） | 自动恢复刷新令牌成功后立即落盘防止轮换丢失；登录不再阻塞于 3 个慢用量接口，单把失效 Key 仅解绑通道不注销整个账号；Unicode 不可见空白清洗、条款变更 409 自动续弹、`code/reason`/中文报错精准映射、瞬态断连单次重试及 Keystore 损坏自愈 | 实时探针核验线上 `api.hlhaya.cn` 的 `/api/v1/settings/public`、`/api/v1/auth/login-agreement/accept`（Cookie 下发）与 `/api/v1/auth/login`（带/不带 Cookie 响应）；宿主 JDK 21 直接执行编译产物校验 `OfficialHttp.sanitizeInput` / `mapError` / `describeNetworkError` 全部断言通过 |
+| 对话气泡先弹出 → 思考过程 → 流式作答（`PortaController` / `ChatScreen` / `TranscriptList` / `TranscriptWidgets`） | 点击发送立即以 `pendingPrompt` 弹出用户气泡并视觉清空输入栏（同时底层安全保留草稿以便失败/取消回填），下方立即展示计时「思考中…」胶囊 → 实时展开左轨思考卡 → 正文开始后自动平滑折叠为「已深度思考（用时 Xs）」并流式输出正文 | `ChatScreen` / `TranscriptList` / `TranscriptWidgets` / `PortaSnapshot` 全链路接线并编入双变体 APK；`check-mobile.mjs` 12/12（含临时对话写守卫与思考字段隔离）全过 |
+| 防误触手指滑动交互（`PortaGestures` / `SwipeToQuote` / `PortaApp` / `WorkspaceDrawer` / `EmptyHomeStage`） | 聊天页右滑 1:1 跟手拉出 `WorkspaceDrawer`（含背景视差缩放、左缘胶囊与阈值触感），已开抽屉左滑跟手收回；消息左滑橡皮筋拉出引用徽标并回填输入框；空首页微幅被动磁吸倾斜；严守 20dp 系统返回边缘、1.65x/1.85x 横向锁定锥角、长按超时与多指取消、且让位于横向滚动代码块/表格/公式与 TalkBack | 宿主 JDK 21 直接执行编译后的 `SwipeGuardRules` 全量断言通过（边缘区排除、对角竖滑拒锁、长按超时、速度/位移提交、橡皮筋有界单调）；`PortaSmoke#swipeGestureAntiMisfireRules` 已编入测试包 |
+| 离线门禁、双变体与测试包构建、v2/v3 验签与 DEX 纯净隔离 | 全套跨端契约、文件行限、编译零报错、同证书 v2/v3 签名及交付包零测试标记 | `check-mobile.mjs` 12/12、`acceptance.test.mjs` 4/4、`acceptance.mjs` 全过；Gradle `assembleStandardDebug` + `assembleSelftestDebug` + `assembleSelftestDebugAndroidTest` 全部成功；`apksigner` v2/v3 通过且同证书 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4`；13 DEX 隔离通过（`Porta-standard-debug.apk` `20,296,430` 字节，`Porta-selftest-debug.apk` `20,329,445` 字节，位于 `<mobile-build-root>/`） |
+
+- 未验证项：本机当前未连接真机且 SDK 未安装本地模拟器二进制，故新增 `PortaSmoke` 端内用例及真实 Android 120Hz 手势手感、真实线上账号密码/2FA 覆盖升级重登录与后台切屏恢复尚待真机联调复核；暂未递增版本号/构建号或发布至线上更新接口。
+- 回退方式：改动严格收敛于 `feat/android-compose-ui` 单一业务提交，未改变 `Vault` 本地数据格式，可随时按提交无损回退。
+
 ## 2026-12-16 · Android Compose Studio v2 八大页面全量落地、三轮视觉精修与压测（`feat/android-compose-ui`）
 
 基线为 `feat/android-compose-ui@f67520e`（Gradle 9.5.0、AGP 9.3.1、Kotlin Compose 2.4.10、Compose BOM 2026.05.00、Haze 1.5.3，纯 MIT / Apache-2.0 洁净室原创实现；Java 8 归档线保留在 `main@24501fe`）。完成全部 8 个正式页面、Haze 24dp 实时毛玻璃浮岛、V8.1 `<H> → PORTA` Compose 开场仪式、液态弹簧触控反馈、三套视觉主题（暖纸浅色 `#F5F2E9` / 深石墨暗色 `#131416` / 可选终端暗夜 `#000000`）与 `PortaController` 全功能接线（26 个 Kotlin 文件，全部 `<= 500` 行，Kotlin 编译器 **0 报错 0 警告**）。

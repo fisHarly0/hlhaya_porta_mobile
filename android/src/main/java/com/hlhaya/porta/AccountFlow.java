@@ -30,7 +30,7 @@ final class AccountFlow {
     private final AccountSessionVault sessionVault;
     private final ExecutorService io;
     private final Handler main;
-    private int seq;
+    private volatile int seq;
     private volatile long lastSilentSyncMs;
 
     AccountFlow(Context context, Host host, OfficialAccount account, ExecutorService io, Handler main) {
@@ -61,29 +61,49 @@ final class AccountFlow {
         int ticket = ++seq;
         io.execute(() -> {
             AccountSessionVault.Saved saved = sessionVault.load();
-            if (saved == null || saved.refreshToken.isEmpty()) return;
+            if (saved == null || saved.refreshToken.isEmpty() || ticket != seq) return;
             try {
-                if (!account.restoreFromSaved(saved)) { sessionVault.clear(); return; }
-                Plaza plaza = account.tryStartPortaSession();
+                if (!account.restoreFromSaved(saved)) {
+                    if (ticket == seq) sessionVault.clear();
+                    return;
+                }
+                // Persist rotated refresh token immediately before network calls that might transiently fail.
                 AccountSessionVault.Saved rotated = account.savedSession(saved.groupId, saved.model);
-                if (rotated != null) sessionVault.save(rotated);
+                if (rotated != null && ticket == seq) sessionVault.save(rotated);
+                if (ticket != seq) return;
+                Plaza plaza = null;
+                try {
+                    plaza = account.tryStartPortaSession();
+                } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
+                    throw revoked;
+                } catch (Exception ignored) {
+                    // Keep restored account session even if channel list temporarily times out.
+                }
+                AccountSessionVault.Saved finalSaved = account.savedSession(saved.groupId, saved.model);
+                if (finalSaved != null && ticket == seq) sessionVault.save(finalSaved);
+                Plaza readyPlaza = plaza;
                 main.post(() -> {
                     if (host.isClosed() || ticket != seq || host.isTemporary()) {
-                        if (plaza != null) new Thread(plaza::revoke).start();
+                        if (readyPlaza != null) new Thread(readyPlaza::revoke).start();
                         return;
                     }
-                    if (plaza != null) {
-                        host.adoptNativePlaza(plaza, saved.groupId, saved.model, true);
+                    if (readyPlaza != null) {
+                        host.adoptNativePlaza(readyPlaza, saved.groupId, saved.model, true);
+                        loadSiteUsage(30);
                         return;
                     }
                     OfficialAccount.KeyEntry chosen = saved.activeKeyId > 0L ? account.findKey(saved.activeKeyId) : null;
                     if (chosen == null) chosen = account.singleActiveKey();
                     if (chosen != null) host.connectOfficialKey(chosen.rawKey, chosen.id, true);
                     else host.publish();
+                    loadSiteUsage(30);
                 });
             } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
-                sessionVault.clear();
-                account.logout(null);
+                if (ticket == seq) {
+                    sessionVault.clear();
+                    account.logout(null);
+                    main.post(() -> { if (!host.isClosed() && ticket == seq) host.publish(); });
+                }
             } catch (Exception offline) {
                 // Keep saved refresh token when offline so the next launch can restore cleanly.
             }
@@ -96,7 +116,17 @@ final class AccountFlow {
         host.toast("正在登录 hlhaya 账号…");
         io.execute(() -> {
             try {
-                if (account.login(email, password, acceptedRevision) == OfficialAccount.Outcome.NEED_2FA) {
+                String rev = OfficialHttp.sanitizeInput(acceptedRevision);
+                if (rev.isEmpty()) {
+                    OfficialHttp.AgreementInfo ag = account.currentAgreement();
+                    if (!ag.loaded) {
+                        try { ag = account.loadAgreement(); } catch (Exception ignored) { }
+                    }
+                    if (ag.enabled && !ag.docs.isEmpty()) {
+                        throw new OfficialHttp.AgreementRequired("请先阅读并同意 hlhaya 服务条款与免责声明后再登录。");
+                    }
+                }
+                if (account.login(email, password, rev) == OfficialAccount.Outcome.NEED_2FA) {
                     main.post(() -> {
                         if (!host.isClosed() && ticket == seq) {
                             host.setBusy(false);
@@ -248,7 +278,6 @@ final class AccountFlow {
         io.execute(() -> {
             try {
                 account.refreshAccountData();
-                account.refreshSiteUsageSilent(30);
                 lastSilentSyncMs = System.currentTimeMillis();
                 persistSession();
                 main.post(() -> {
@@ -256,6 +285,7 @@ final class AccountFlow {
                     host.setBusy(false);
                     if (afterRefresh != null) afterRefresh.run();
                     else host.publish();
+                    loadSiteUsage(30);
                 });
             } catch (Exception error) {
                 handleAuthedOpError(ticket, error, "刷新账号信息失败，请稍后重试。");
@@ -263,23 +293,56 @@ final class AccountFlow {
         });
     }
 
-    private void completeSignIn(int ticket, String fallbackToast) throws Exception {
-        Plaza plaza = account.tryStartPortaSession();
+    private void completeSignIn(int ticket, String fallbackToast) {
         lastSilentSyncMs = System.currentTimeMillis();
         persistSession();
+        Plaza plaza = null;
+        boolean channelLoadFailed = false;
+        try {
+            plaza = account.tryStartPortaSession();
+        } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
+            if (ticket == seq) {
+                sessionVault.clear();
+                account.logout(null);
+            }
+            main.post(() -> {
+                if (host.isClosed() || ticket != seq) return;
+                host.setBusy(false);
+                host.toast(revoked instanceof OfficialAccount.SessionExpired
+                    ? revoked.getMessage()
+                    : "登录会话校验未通过，请重新登录。");
+            });
+            return;
+        } catch (Exception firstErr) {
+            try {
+                plaza = account.tryStartPortaSession();
+            } catch (Exception secondErr) {
+                channelLoadFailed = true;
+            }
+        }
+        persistSession();
+        Plaza readyPlaza = plaza;
+        boolean partial = channelLoadFailed;
         main.post(() -> {
             if (host.isClosed() || ticket != seq) {
-                if (plaza != null) new Thread(plaza::revoke).start();
+                if (readyPlaza != null) new Thread(readyPlaza::revoke).start();
                 return;
             }
             host.setBusy(false);
-            if (plaza != null) {
-                host.adoptNativePlaza(plaza, 0L, "", false);
+            if (readyPlaza != null) {
+                host.adoptNativePlaza(readyPlaza, 0L, "", false);
+                loadSiteUsage(30);
+                return;
+            }
+            if (partial) {
+                host.toast(fallbackToast + "，通道列表暂未加载完成，请稍候点击刷新。");
+                loadSiteUsage(30);
                 return;
             }
             OfficialAccount.KeyEntry single = account.singleActiveKey();
             if (single != null) host.connectOfficialKey(single.rawKey, single.id, false);
             else host.toast(fallbackToast + "，请选择或创建一个通道进入对话");
+            loadSiteUsage(30);
         });
     }
 
@@ -292,7 +355,7 @@ final class AccountFlow {
             host.setBusy(false);
             String msg = error instanceof Relay.Denied
                 ? (isLogin ? "邮箱或密码不正确，请核对后重试。" : "验证信息无效，请核对后重试。")
-                : error instanceof Relay.Problem ? error.getMessage() : "无法连接 api.hlhaya.cn，请检查网络后重试。";
+                : OfficialHttp.describeNetworkError(error, "无法连接 api.hlhaya.cn，请检查网络后重试。");
             host.toast(msg);
         });
     }

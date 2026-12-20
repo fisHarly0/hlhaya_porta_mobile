@@ -15,6 +15,34 @@ final class OfficialHttp {
     static final String AGREEMENT_COOKIE = "hlhaya_login_agreement";
     private static final int MAX_BYTES = 2 * 1024 * 1024;
 
+    static String sanitizeInput(String raw) {
+        if (raw == null) return "";
+        return raw.replaceAll("[\\u00A0\\u200B-\\u200D\\uFEFF]", "").trim();
+    }
+
+    static String describeNetworkError(Exception error, String fallback) {
+        if (error instanceof Relay.Problem) return error.getMessage();
+        if (error instanceof java.net.SocketTimeoutException) {
+            return "连接 api.hlhaya.cn 超时，请检查网络后重试。";
+        }
+        if (error instanceof java.net.UnknownHostException) {
+            return "无法解析 api.hlhaya.cn，请检查网络或 DNS 设置。";
+        }
+        if (error instanceof javax.net.ssl.SSLException) {
+            return "HTTPS 安全连接失败，请检查系统时间或网络代理后重试。";
+        }
+        if (error instanceof IOException) {
+            return "网络连接中断，请稍后重试。";
+        }
+        return fallback;
+    }
+
+    private static boolean isTransientSocketError(Exception e) {
+        return e instanceof EOFException
+            || e instanceof java.net.SocketException
+            || e instanceof javax.net.ssl.SSLHandshakeException;
+    }
+
     static final class RawResponse {
         final int status;
         final JSONObject json;
@@ -54,7 +82,13 @@ final class OfficialHttp {
     }
 
     static AgreementInfo fetchAgreement() throws Exception {
-        JSONObject data = requestObject("GET", "/api/v1/settings/public", null, null, null, null);
+        JSONObject data;
+        try {
+            data = requestObject("GET", "/api/v1/settings/public", null, null, null, null);
+        } catch (Exception first) {
+            if (!isTransientSocketError(first)) throw first;
+            data = requestObject("GET", "/api/v1/settings/public", null, null, null, null);
+        }
         boolean enabled = data.optBoolean("login_agreement_enabled", false);
         String revision = data.optString("login_agreement_revision", "").trim();
         String updatedAt = data.optString("login_agreement_updated_at", "").trim();
@@ -82,12 +116,19 @@ final class OfficialHttp {
 
     static String acceptAgreement(String revision) throws Exception {
         JSONObject body = new JSONObject().put("revision", revision).put("accepted", true);
-        RawResponse res = sendHttp("POST", "/api/v1/auth/login-agreement/accept", body, null, null, null);
+        RawResponse res;
+        try {
+            res = sendHttp("POST", "/api/v1/auth/login-agreement/accept", body, null, null, null);
+        } catch (Exception first) {
+            if (!isTransientSocketError(first)) throw first;
+            res = sendHttp("POST", "/api/v1/auth/login-agreement/accept", body, null, null, null);
+        }
         if (res.status == 409) throw new AgreementRequired("站点服务条款已更新，请重新阅读并同意。");
         if (res.status < 200 || res.status >= 300) {
             String code = res.json != null ? res.json.optString("code", "") : "";
             String msg = res.json != null ? res.json.optString("message", "") : "";
-            throw mapError(res.status, code, msg, "");
+            String reason = res.json != null ? res.json.optString("reason", "") : "";
+            throw mapError(res.status, code, msg, reason);
         }
         JSONObject data = res.json != null ? res.json.optJSONObject("data") : null;
         if (data != null && !data.optBoolean("required", true)) return "";
@@ -205,9 +246,14 @@ final class OfficialHttp {
     }
 
     private static Relay.Problem mapError(int status, String code, String message, String reason) {
-        if (code != null && code.startsWith("LOGIN_AGREEMENT_")) {
-            if ("LOGIN_AGREEMENT_UNAVAILABLE".equals(code)) {
+        String upperCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
+        String upperReason = reason == null ? "" : reason.trim().toUpperCase(Locale.ROOT);
+        if (upperCode.startsWith("LOGIN_AGREEMENT_") || upperReason.startsWith("LOGIN_AGREEMENT_")) {
+            if ("LOGIN_AGREEMENT_UNAVAILABLE".equals(upperCode) || "LOGIN_AGREEMENT_UNAVAILABLE".equals(upperReason)) {
                 return new Relay.Problem("站点暂时无法校验服务条款，请稍后重试。");
+            }
+            if ("LOGIN_AGREEMENT_CHANGED".equals(upperCode) || "LOGIN_AGREEMENT_CHANGED".equals(upperReason)) {
+                return new AgreementRequired("站点服务条款已更新，请重新阅读并同意。");
             }
             return new AgreementRequired("请先阅读并同意 hlhaya 服务条款与免责声明后再登录。");
         }
@@ -218,10 +264,11 @@ final class OfficialHttp {
         if (lower.contains("2fa") || lower.contains("totp")) {
             return new Relay.Problem("动态验证码无效或已过期，请核对后重试。");
         }
-        if (lower.contains("invalid") && (lower.contains("email") || lower.contains("password") || lower.contains("credential"))) {
+        if ("INVALID_CREDENTIALS".equals(upperReason) || "INVALID_CREDENTIALS".equals(upperCode)
+            || (lower.contains("invalid") && (lower.contains("email") || lower.contains("password") || lower.contains("credential")))
+            || (message != null && (message.contains("密码错误") || message.contains("邮箱或密码")))) {
             return new Relay.Problem("邮箱或密码不正确，请核对后重试。");
         }
-        String upperCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         if ("REDEEM_CODE_NOT_FOUND".equals(upperCode) || lower.contains("redeem code not found")) {
             return new Relay.Problem("兑换码不存在，请核对是否输入有误。");
         }

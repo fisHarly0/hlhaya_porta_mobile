@@ -63,13 +63,19 @@ internal fun NativeLoginSection(
     var awaitingAgreementPrompt by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) { onDispose { password = "" } }
+    LaunchedEffect(Unit) {
+        if (!account.agreement.loaded) controller.loadLoginAgreement()
+    }
     LaunchedEffect(snapshot.isOfficial, account.signedIn, snapshot.groups.isNotEmpty()) {
         if (snapshot.isOfficial || account.signedIn || snapshot.groups.isNotEmpty()) password = ""
     }
     LaunchedEffect(account.agreement.enabled, account.agreement.revision, snapshot.event) {
         if (awaitingAgreementPrompt && account.agreement.enabled && account.agreement.documents.isNotEmpty() && snapshot.event.contains("条款")) {
             awaitingAgreementPrompt = false
-            agreementAction = { rev -> controller.loginAccount(email.trim(), password, rev) }
+            agreementAction = { rev ->
+                awaitingAgreementPrompt = true
+                controller.loginAccount(email.trim(), password, rev)
+            }
             showAgreementModal = true
         }
     }
@@ -210,7 +216,10 @@ internal fun NativeLoginSection(
                     if (!em.contains("@")) {
                         controller.toast("请输入有效的邮箱地址。")
                     } else if (account.agreement.enabled && account.agreement.documents.isNotEmpty()) {
-                        agreementAction = { rev -> controller.loginAccount(em, password, rev) }
+                        agreementAction = { rev ->
+                            awaitingAgreementPrompt = true
+                            controller.loginAccount(em, password, rev)
+                        }
                         showAgreementModal = true
                     } else {
                         awaitingAgreementPrompt = true
@@ -301,7 +310,10 @@ internal fun NativeLoginSection(
                 showAgreementModal = false
                 agreementAction?.invoke(account.agreement.revision)
             },
-            onDismiss = { showAgreementModal = false },
+            onDismiss = {
+                awaitingAgreementPrompt = false
+                showAgreementModal = false
+            },
         )
     }
 }

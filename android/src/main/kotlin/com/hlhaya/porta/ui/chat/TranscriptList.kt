@@ -1,5 +1,6 @@
 package com.hlhaya.porta.ui.chat
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -26,12 +27,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.components.StudioBadge
-import com.hlhaya.porta.ui.components.TerminalStatusLine
+import com.hlhaya.porta.ui.components.SwipeToQuoteContainer
 import com.hlhaya.porta.ui.theme.ChatMsg
 import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -42,9 +44,8 @@ import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.VersionMeta
 import com.hlhaya.porta.ui.theme.copyPlainText
-import com.hlhaya.porta.ui.theme.portaGlassSurface
 import com.hlhaya.porta.ui.theme.tnum
-import dev.chrisbanes.haze.HazeState
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -82,10 +83,22 @@ fun TranscriptList(
         }
     }
 
+    val showPendingUser = snapshot.pendingPrompt.isNotBlank()
+    val showLiveAssistant = snapshot.generating || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty() || showPendingUser
+
+    // Immediately bring newly sent user bubble + thinking block into view (DeepSeek / ChatGPT pattern)
+    LaunchedEffect(snapshot.pendingPrompt) {
+        if (snapshot.pendingPrompt.isNotBlank()) {
+            val total = snapshot.messages.size + 2
+            runCatching { listState.animateScrollToItem((total - 1).coerceAtLeast(0)) }
+        }
+    }
+
     // Smooth auto-follow only when user has not scrolled away to read history
-    LaunchedEffect(snapshot.messages.size, snapshot.stream.length, snapshot.thought.length) {
+    LaunchedEffect(snapshot.messages.size, snapshot.stream.length, snapshot.thought.length, showLiveAssistant) {
         if (nearBottom && !listState.isScrollInProgress) {
-            val target = (snapshot.messages.size + if (snapshot.busy || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty()) 1 else 0).coerceAtLeast(1) - 1
+            val extra = (if (showPendingUser) 1 else 0) + (if (showLiveAssistant) 1 else 0)
+            val target = (snapshot.messages.size + extra).coerceAtLeast(1) - 1
             if (target >= 0) runCatching { listState.scrollToItem(target) }
         }
     }
@@ -100,35 +113,57 @@ fun TranscriptList(
             val turnIndex = msg.line / 2
             val turnMark = snapshot.pins[turnIndex] ?: "NORMAL"
             if (msg.role == "user") {
-                UserTurnBubble(
-                    msg = msg,
-                    turnMark = turnMark,
-                    onLongPress = {
-                        PortaHaptics.hold(view)
-                        userMenuMsg = msg
+                SwipeToQuoteContainer(
+                    enabled = !snapshot.generating,
+                    onQuote = {
+                        onQuote(msg.content)
+                        onCopyFeedback("已引用到输入框")
                     },
-                )
+                ) {
+                    UserTurnBubble(
+                        msg = msg,
+                        turnMark = turnMark,
+                        onLongPress = {
+                            PortaHaptics.hold(view)
+                            userMenuMsg = msg
+                        },
+                    )
+                }
             } else {
-                AssistantTurnBlock(
-                    msg = msg,
-                    modelName = ModelCatalog.shortName(snapshot.model),
-                    version = snapshot.versions[msg.line],
-                    busy = snapshot.busy,
-                    onOpenCodeViewer = onOpenCodeViewer,
-                    onSelectText = { onSelectText(msg.content) },
-                    onSaveMemory = { onSaveMemory(msg.content) },
-                    onQuote = { onQuote(msg.content) },
-                    onShare = { onShare(msg.content) },
-                    onRegenerate = { onRegenerate(msg.line) },
-                    onSelectVersion = { v -> onSelectVersion(msg.line, v) },
-                    onBranch = { onBranchTurn(msg.line - 1) },
-                    onCopyFeedback = onCopyFeedback,
-                )
+                SwipeToQuoteContainer(
+                    enabled = !snapshot.generating,
+                    onQuote = {
+                        onQuote(msg.content)
+                        onCopyFeedback("已引用到输入框")
+                    },
+                ) {
+                    AssistantTurnBlock(
+                        msg = msg,
+                        modelName = ModelCatalog.shortName(snapshot.model),
+                        version = snapshot.versions[msg.line],
+                        busy = snapshot.generating,
+                        onOpenCodeViewer = onOpenCodeViewer,
+                        onSelectText = { onSelectText(msg.content) },
+                        onSaveMemory = { onSaveMemory(msg.content) },
+                        onQuote = { onQuote(msg.content) },
+                        onShare = { onShare(msg.content) },
+                        onRegenerate = { onRegenerate(msg.line) },
+                        onSelectVersion = { v -> onSelectVersion(msg.line, v) },
+                        onBranch = { onBranchTurn(msg.line - 1) },
+                        onCopyFeedback = onCopyFeedback,
+                    )
+                }
             }
         }
 
-        if (snapshot.busy || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty()) {
-            item(key = "live_stream") {
+        if (showPendingUser) {
+            item(key = "pending_user_${snapshot.index}") {
+                PendingUserTurnBubble(content = snapshot.pendingPrompt)
+            }
+        }
+
+        if (showLiveAssistant) {
+            item(key = "live_stream_${snapshot.index}") {
                 LiveAssistantBlock(
                     modelName = ModelCatalog.shortName(snapshot.model),
                     thought = snapshot.thought,
@@ -333,6 +368,58 @@ private fun AssistantTurnBlock(
 }
 
 @Composable
+private fun PendingUserTurnBubble(content: String) {
+    val colors = LocalPortaColors.current
+    val motion = LocalPortaMotion.current
+    val density = LocalDensity.current
+    val progress = remember { Animatable(if (motion.enabled) 0f else 1f) }
+    LaunchedEffect(content) {
+        if (motion.enabled) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, motion.enterSpring())
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    val liftPx = with(density) { 14.dp.toPx() }
+    val bubbleShape = RoundedCornerShape(
+        topStart = PortaSpacing.radiusL,
+        topEnd = PortaSpacing.radiusL,
+        bottomStart = PortaSpacing.radiusL,
+        bottomEnd = PortaSpacing.space1,
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PortaSpacing.space4)
+            .graphicsLayer {
+                val p = progress.value
+                alpha = p.coerceIn(0f, 1f)
+                translationY = (1f - p) * liftPx
+                val s = 0.96f + 0.04f * p
+                scaleX = s
+                scaleY = s
+            },
+        horizontalAlignment = Alignment.End,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = 310.dp)
+                .clip(bubbleShape)
+                .background(colors.panelHi)
+                .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+        ) {
+            Text(
+                text = content,
+                color = colors.text,
+                style = PortaType.body,
+            )
+        }
+    }
+}
+
+@Composable
 private fun LiveAssistantBlock(
     modelName: String,
     thought: String,
@@ -342,6 +429,14 @@ private fun LiveAssistantBlock(
 ) {
     val colors = LocalPortaColors.current
     val motion = LocalPortaMotion.current
+    val stillThinking = stream.isEmpty()
+    var elapsedSeconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(stillThinking) {
+        while (stillThinking) {
+            delay(1000L)
+            elapsedSeconds++
+        }
+    }
     val pulse = if (motion.enabled) {
         val inf = rememberInfiniteTransition(label = "stream_pulse")
         inf.animateFloat(
@@ -365,28 +460,41 @@ private fun LiveAssistantBlock(
                     scaleX = s; scaleY = s
                 },
             )
-            if (stream.isEmpty() && thought.isEmpty()) {
-                TerminalStatusLine(label = "thinking", color = colors.accent)
-            } else {
-                Text(text = "PORTA", color = colors.subText, style = PortaType.monoMicro)
-                if (modelName.isNotBlank()) {
-                    Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
-                }
+            Text(text = "PORTA", color = colors.subText, style = PortaType.monoMicro)
+            if (modelName.isNotBlank()) {
+                Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
             }
         }
-        if (thought.isNotBlank()) {
-            ThoughtCard(label = "thinking", text = thought, streaming = true)
-            Spacer(Modifier.height(PortaSpacing.space3))
-        }
-        if (stream.isNotBlank()) {
-            RichMessageBody(
-                markdown = stream,
-                streaming = true,
-                onOpenCodeViewer = onOpenCodeViewer,
-                onCopyFeedback = onCopyFeedback,
-            )
-            Spacer(Modifier.height(PortaSpacing.space1))
-            CursorMark(color = colors.accent)
+        if (thought.isEmpty() && stream.isEmpty()) {
+            ThinkingStatusPill(elapsedSeconds = elapsedSeconds)
+        } else {
+            if (thought.isNotBlank()) {
+                val thoughtLabel = when {
+                    stillThinking && elapsedSeconds > 0 -> "正在思考 · ${elapsedSeconds}s"
+                    stillThinking -> "正在思考…"
+                    elapsedSeconds > 0 -> "已深度思考（用时 ${elapsedSeconds}s）"
+                    else -> "已完成思考"
+                }
+                ThoughtCard(
+                    label = thoughtLabel,
+                    text = thought,
+                    streaming = stillThinking,
+                    autoCollapseOnFinish = true,
+                )
+                if (stream.isNotBlank()) {
+                    Spacer(Modifier.height(PortaSpacing.space3))
+                }
+            }
+            if (stream.isNotBlank()) {
+                RichMessageBody(
+                    markdown = stream,
+                    streaming = true,
+                    onOpenCodeViewer = onOpenCodeViewer,
+                    onCopyFeedback = onCopyFeedback,
+                )
+                Spacer(Modifier.height(PortaSpacing.space1))
+                CursorMark(color = colors.accent)
+            }
         }
     }
 }
