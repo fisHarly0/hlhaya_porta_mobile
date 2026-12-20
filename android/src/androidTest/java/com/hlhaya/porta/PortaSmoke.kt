@@ -331,12 +331,9 @@ class PortaSmoke {
         check(refreshM.invoke(acc, "jwt-stale-old") == false) { "signed-out account must not retry" }
 
         // Redeem error mapping yields clear Chinese diagnostics instead of misleading generic expiry.
-        val mapErr = OfficialHttp::class.java.getDeclaredMethod(
-            "mapError", Int::class.javaPrimitiveType, String::class.java, String::class.java, String::class.java
-        ).apply { isAccessible = true }
-        val used = mapErr.invoke(null, 409, "REDEEM_CODE_USED", "redeem code already used", "") as Relay.Problem
-        val expired = mapErr.invoke(null, 409, "REDEEM_CODE_EXPIRED", "redeem code expired", "") as Relay.Problem
-        val missing = mapErr.invoke(null, 404, "REDEEM_CODE_NOT_FOUND", "redeem code not found", "") as Relay.Problem
+        val used = OfficialHttp.mapError(409, "REDEEM_CODE_USED", "redeem code already used", "", "/api/v1/redeem")
+        val expired = OfficialHttp.mapError(409, "REDEEM_CODE_EXPIRED", "redeem code expired", "", "/api/v1/redeem")
+        val missing = OfficialHttp.mapError(404, "REDEEM_CODE_NOT_FOUND", "redeem code not found", "", "/api/v1/redeem")
         check(used.message?.contains("已被使用") == true)
         check(expired.message?.contains("已过期") == true)
         check(missing.message?.contains("不存在") == true)
