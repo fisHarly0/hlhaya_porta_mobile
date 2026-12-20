@@ -34,4 +34,4 @@
 
 用 `PortaTags` 的 `HOME`、`OPENING`、`INPUT`、`SEND`、`DRAWER`、`SETTINGS`、`PERSONAL`、`PLAZA`。目前只有 HOME 挂在实际控件上。`ChatScreen.kt`、`OpeningOverlay.kt`、`PortaMarkCanvas.kt` 到位后跨端脚本会自动增加对应检查。旧 Java 契约仍在，不能用它替代新页面实测。
 
-根目录运行 `pwsh -NoProfile -File android/build.ps1`。构建产物位于 `F:\dev\build\hlhaya_porta_mobile`。设置 `$env:ANDROID_SERIAL` 为专用模拟器后加 `-Connected`，只装 selftest 和 androidTest。测试会写入模拟数据。`-Offline` 仅用现有缓存。测试入口在 `android/src/androidTest/java/com/hlhaya/porta/PortaSmoke.kt`。
+根目录运行 `pwsh -NoProfile -File android/build.ps1`。构建产物默认位于 `build/android`（可通过 `HLHAYA_PORTA_MOBILE_BUILD_ROOT` 或 `-BuildRoot` 指定到任意目录）。设置 `$env:ANDROID_SERIAL` 为专用模拟器后加 `-Connected`，只装 selftest 和 androidTest。测试会写入模拟数据。`-Offline` 仅用现有缓存。测试入口在 `android/src/androidTest/java/com/hlhaya/porta/PortaSmoke.kt`。

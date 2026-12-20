@@ -1,12 +1,23 @@
-#requires -Version 7.0
+﻿#requires -Version 7.0
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9.:_-]+$')][string]$Serial,
-    [string]$SdkRoot = ($env:ANDROID_HOME ?? 'E:\dev\android-sdk'),
-    [string]$OutputRoot = 'F:\dev\build\hlhaya_porta_mobile\measure'
+    [string]$SdkRoot,
+    [string]$OutputRoot
 )
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
+$repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+if (!$SdkRoot) {
+    $SdkRoot = if ($env:ANDROID_HOME) { $env:ANDROID_HOME }
+               elseif ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT }
+               elseif ($env:LOCALAPPDATA) { Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+               else { throw 'Android SDK not found. Set ANDROID_HOME / ANDROID_SDK_ROOT or pass -SdkRoot.' }
+}
+if (!$OutputRoot) {
+    $base = if ($env:HLHAYA_PORTA_MOBILE_BUILD_ROOT) { $env:HLHAYA_PORTA_MOBILE_BUILD_ROOT } else { Join-Path $repo 'build\android' }
+    $OutputRoot = Join-Path $base 'measure'
+}
 $adb=Join-Path $SdkRoot 'platform-tools\adb.exe'
 $id='com.hlhaya.porta.selftest'
 $runner="$id/com.hlhaya.porta.SmokeTest"

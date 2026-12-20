@@ -1,22 +1,56 @@
 #requires -Version 7.0
-param([switch]$SelfTest,[switch]$Connected,[switch]$Offline)
+param(
+    [switch]$SelfTest,
+    [switch]$Connected,
+    [switch]$Offline,
+    [string]$BuildRoot,
+    [string]$SdkRoot,
+    [string]$GradleUserHome,
+    [string]$JavaHome,
+    [string]$DebugKeystore
+)
 $ErrorActionPreference='Stop'
 $PSNativeCommandUseErrorActionPreference=$true
-$root='F:\dev\build\hlhaya_porta_mobile'
-$env:GRADLE_USER_HOME='F:\dev\gradle-home'
-$env:ANDROID_HOME='F:\dev\cache\porta-sdk'
-$env:ANDROID_USER_HOME='F:\dev\cache\porta-android-user'
-$env:JAVA_HOME='E:\dev\jdk21\jdk-21.0.13.1+2'
+$repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$root = if ($BuildRoot) { $BuildRoot } elseif ($env:HLHAYA_PORTA_MOBILE_BUILD_ROOT) { $env:HLHAYA_PORTA_MOBILE_BUILD_ROOT } else { Join-Path $repo 'build\android' }
+$root=[IO.Path]::GetFullPath($root)
+if ($GradleUserHome) { $env:GRADLE_USER_HOME = $GradleUserHome }
+if ($SdkRoot) { $env:ANDROID_HOME = $SdkRoot }
+elseif (!$env:ANDROID_HOME -and $env:ANDROID_SDK_ROOT) { $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT }
+elseif (!$env:ANDROID_HOME -and $env:LOCALAPPDATA) { $env:ANDROID_HOME = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
+if ($JavaHome) { $env:JAVA_HOME = $JavaHome }
+if (!$env:ANDROID_HOME -or !(Test-Path -LiteralPath $env:ANDROID_HOME)) {
+    throw 'Android SDK not found. Set ANDROID_HOME / ANDROID_SDK_ROOT or pass -SdkRoot.'
+}
 $env:TEMP=$env:TMP="$root\tmp"
-foreach($dir in 'tmp','manifest','checks','project-cache'){[void][IO.Directory]::CreateDirectory("$root\$dir")}
-$gradle=(Get-Item "$env:GRADLE_USER_HOME\wrapper\dists\gradle-9.5.0-all\*\gradle-9.5.0\bin\gradle.bat" | Select-Object -First 1).FullName
+foreach($dir in 'tmp','manifest','checks','project-cache','kotlin'){[void][IO.Directory]::CreateDirectory("$root\$dir")}
+$gradle=$null
+if ($env:GRADLE_USER_HOME) {
+    $gradle=(Get-Item "$env:GRADLE_USER_HOME\wrapper\dists\gradle-9.5.0-all\*\gradle-9.5.0\bin\gradle.bat" -ErrorAction SilentlyContinue | Select-Object -First 1).FullName
+}
+if (!$gradle) {
+    $cmd = Get-Command gradle.bat,gradle -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($cmd) { $gradle = $cmd.Source }
+}
+if (!$gradle) { throw 'Gradle 9.5+ not found. Set GRADLE_USER_HOME / -GradleUserHome or add gradle to PATH.' }
 foreach($check in 'Core','Archive','Workspace','Protocol','Plaza','History') {
     Copy-Item "$PSScriptRoot\src\test\${check}Checks.java" "$root\checks"
 }
 $tasks=@('assembleStandardDebug','assembleSelftestDebug','assembleSelftestDebugAndroidTest')
 if($Offline){$tasks+='--offline'}
-& $gradle -p $PSScriptRoot --project-cache-dir "$root\project-cache" --max-workers=4 --console=plain @tasks
-$tools="$env:ANDROID_HOME\build-tools\36.0.0"
+$gradleProps=@(
+    "-PportaBuildRoot=$root",
+    "-PportaSelftestSrcDir=$root\checks",
+    "-Pkotlin.project.persistent.dir=$root\kotlin"
+)
+$keystore = if ($DebugKeystore) { $DebugKeystore } elseif ($env:PORTA_DEBUG_KEYSTORE) { $env:PORTA_DEBUG_KEYSTORE } else { $null }
+if ($keystore) { $gradleProps += "-PportaDebugKeystore=$keystore" }
+& $gradle -p $PSScriptRoot --project-cache-dir "$root\project-cache" --max-workers=4 --console=plain @gradleProps @tasks
+$tools=Join-Path $env:ANDROID_HOME 'build-tools\36.0.0'
+if (!(Test-Path -LiteralPath $tools)) {
+    $latestTools = Get-ChildItem (Join-Path $env:ANDROID_HOME 'build-tools') -Directory -ErrorAction SilentlyContinue | Sort-Object Name -Descending | Select-Object -First 1
+    if ($latestTools) { $tools = $latestTools.FullName }
+}
 $cert=$null
 foreach($variant in 'standard','selftest'){
     $dir="$root\gradle\outputs\apk\$variant\debug"

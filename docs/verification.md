@@ -1,4 +1,4 @@
-# 移动端验收记录
+﻿# 移动端验收记录
 
 ## 2026-12-16 · Android Compose Studio v2 八大页面全量落地、三轮视觉精修与压测（`feat/android-compose-ui`）
 
@@ -8,11 +8,11 @@
 
 | 入口与操作 | 预期 | 实测 |
 | --- | --- | --- |
-| 三轮全场景 Compose 视觉审计与 8 大固定 `PortaTags`（`PortaUiAudit`） | 覆盖 `OPENING / HOME / INPUT / SEND / DRAWER / SETTINGS / PERSONAL / PLAZA` 全链路：暖纸浅色首页、软键盘弹起 `2×2` 不压扁、多行输入胶囊与 QQ 式全屏写作台、富文本（嵌套加粗内嵌代码、平衡花括号 LaTeX 公式 `ζ = c / (2√(m · k)) ≈ 0.82`、4 列自适应无裁切表格、语法高亮代码与像素对齐行号查看器、思考摘要预览）、毛玻璃滚屏与顶/底防撞渐隐、抽屉对话/项目与左滑关闭、联体卡片设置、5 协议全称与单价、三层显式记忆、90/365/7 天热力图、广场门禁、深石墨暗色与终端暗夜 | 隔离 Android 14 模拟器 `net_api34`（1080×2400，420 dpi）三轮构建、实拍与逐张目检闭环；终版锁包全套端内测试 `PortaSmoke`（8 项）+ `PortaUiAudit`（24 帧全流程）**9/9 全部通过**（`OK (9 tests)`，69.08s），24 张实拍归档于本机 `F:\Codex\work\porta-mobile-ui\screenshots\compose-v2\round3` |
+| 三轮全场景 Compose 视觉审计与 8 大固定 `PortaTags`（`PortaUiAudit`） | 覆盖 `OPENING / HOME / INPUT / SEND / DRAWER / SETTINGS / PERSONAL / PLAZA` 全链路：暖纸浅色首页、软键盘弹起 `2×2` 不压扁、多行输入胶囊与 QQ 式全屏写作台、富文本（嵌套加粗内嵌代码、平衡花括号 LaTeX 公式 `ζ = c / (2√(m · k)) ≈ 0.82`、4 列自适应无裁切表格、语法高亮代码与像素对齐行号查看器、思考摘要预览）、毛玻璃滚屏与顶/底防撞渐隐、抽屉对话/项目与左滑关闭、联体卡片设置、5 协议全称与单价、三层显式记忆、90/365/7 天热力图、广场门禁、深石墨暗色与终端暗夜 | 隔离 Android 14 模拟器 `net_api34`（1080×2400，420 dpi）三轮构建、实拍与逐张目检闭环；终版锁包全套端内测试 `PortaSmoke`（8 项）+ `PortaUiAudit`（24 帧全流程）**9/9 全部通过**（`OK (9 tests)`，69.08s），24 张实拍归档于本机 `<local-evidence-dir>/screenshots\compose-v2\round3` |
 | 极端条件压测：深色系统默认浅色冷启、减弱动效 `0.0`、`1.3x` 大字号 | 纯净交付包在系统强开深色（`cmd uimode night yes`）下冷启默认暖纸浅色、零连接文案泄露；`animator_duration_scale=0.0` 下开场与首页不卡死；`font_scale=1.3` 全页无裁切重叠 | `Porta-standard-debug.apk` 深色系统冷启实拍 `21-clean-standard-dark-os-default-light.png` 目检通过（`COLD`，直接呈现浅色暖纸）；减弱动效 `PortaSmoke#home` 通过（`OK (1 test)`，23.8s）；`font_scale=1.3` 全套 `PortaUiAudit` 通过（`OK (1 test)`，64.9s） |
 | 离线门禁、零警告构建、v2/v3 验签与纯净 DEX 隔离 | 全套脚本单测、行数限制、13 组跨端契约、`git diff --check` 全过；交付包零测试/夹具符号且双包同证 | `acceptance.test.mjs` 4/4、`acceptance.mjs`（26 个 `.kt` 全部 `<= 500` 行）、`check-mobile.mjs` 13/13、`git diff --check` 全过；Kotlin 编译零警告；`apksigner` v2/v3 及证书指纹 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4` 一致；12 个 DEX 均无测试类或 `porta.invalid` 残留 |
 
-- 最终锁定产物（位于 `F:\dev\build\hlhaya_porta_mobile\`，未入库）：
+- 最终锁定产物（位于 `<mobile-build-root>/`，未入库）：
   - `Porta-standard-debug.apk`：`19,624,168` 字节（18.71 MB），SHA-256 `3712FDEF172554FAB9EC6176594495FB43B8074789306EA6ED7A799BCD903A13`
   - `Porta-selftest-debug.apk`：`19,645,052` 字节（18.74 MB），SHA-256 `4E5CB2752529A0B689396E1B13A4A60302DFA471F610921E7A6C939FE4FE463E`
 - 测后模拟器已安全关停（`QEMU_RUNNING=0`）；未触碰已连接真机 `2955b5ce`。
@@ -31,7 +31,7 @@
 | 侧栏品牌统一、聊天页项目标识条、轮次内联徽标与随手存记忆（`HistoryDrawer / ChatPage / Transcript / MemorySheets / ReaderSheet / PersonalPage`） | 侧栏标题统一为宽字距等宽 `PORTA`；归属项目的对话在顶栏下方展示可点击「项目 · 名称」条；被固定/排除的轮次在气泡上方显示内联徽标（与气泡合入同一容器避免影响向上翻页锚点），长按提问或自由选词页可一键打开显式记忆确认单；热力图选中日框色改为翡翠绿 | 模拟器实拍 `74 / 75 / 76` 目检通过；`ScrollChecks` 验证将内联徽标与气泡合入统一 `wrap` 后向上补页锚点 `SCROLL PASS anchor=184` 稳定通过 |
 | 离线门禁、全套 7 组模拟器回归与纯净交付包核验 | 全部静态契约、7 组模拟器测试无回退；纯净包 DEX 零测试符号且实机可升级安装 | `version.mjs`、5/5 脚本单测、`acceptance.mjs`、11/11 `check-mobile.mjs`、`git diff --check` 全过；`emulator-5554` 实跑 `SmokeTest Light 1.0 (314)`、`Dark OS 1.0 (314)`、`Reduce Motion 0.0 (309)`、`ScrollChecks (anchor=184)`、`Playback`、`HistoryChecks`、`FrameProbe (200 samples)` 全过；纯净包 `Porta-0.15.0-dev.2-debug.apk`（291,796 字节，DEX 521,860 字节，`TEST_HITS=0`，v2/v3 验签通过，SHA-256 `2629E9DE8B95792C801F512B9BDA16E2D729BD93099D8365402806BE28F59FF7`） |
 
-- 实拍证据位于本机 `F:\Codex\work\porta-mobile-ui\screenshots\v6-final`（9 张 1080×2400 截图），未入库；模拟器测后已关闭（`QEMU_RUNNING=0`）。
+- 实拍证据位于本机 `<local-evidence-dir>/screenshots\v6-final`（9 张 1080×2400 截图），未入库；模拟器测后已关闭（`QEMU_RUNNING=0`）。
 - 此前真机 `PJE110`（Android 16）首测帧率基线：`gfxinfo` 817 帧掉帧率 `0.61%`（50% `5ms` / 90% `11ms` / 99% `16ms`），冷启 `310ms`。
 - 未验证项：本次新自适应图标与 QQ 式全屏输入在 `PJE110`（ColorOS Android 16）上的真机肉眼手感与输入法实打待用户复核；真实外部多协议端点与线上 `api.hlhaya.cn` OAuth 回跳仍待服务端上线联调；iOS 端同步待 macOS 环境验证。
 - 回退方式：纯 Android 前端视图、图标资源与默认主题值改动，未更改任何持久化数据结构或后端接口；按对应前端文件回退即可无损恢复至第五阶段。
@@ -48,7 +48,7 @@
 | 官方 `hlhaya` 浏览器 PKCE 授权与模型广场（`PlazaSheet / PersonalPage`） | 完整实现分组优先/跨分组模型搜索、倍率与 `fixed_sale_rate` 诚实展示、CNY 钱包余额及进入前二次确认；严格遵循 `mobile-core-0150.md` 门禁（`PlazaSheet.LOGIN_ENABLED = false`），站点完成 `porta-android` 注册与 HTTPS App Link 上线前不展示可点登录按钮，保留个人密钥可用入口 | 实拍 `59 / 64` 目检「待站点接入」说明卡与个人密钥卡清晰隔离；官方个人密钥回归（A/B/C/D 账号隔离）在 `SmokeTest` 全过；真实线上浏览器回跳与扣费流程待站点注册上线后联调 |
 | 离线门禁、全套 7 组模拟器回归与纯净交付包核验 | 全套脚本与跨端契约、7 组模拟器测试无回退；交付包 DEX 零测试符号且冷启正常 | `version.mjs`、5/5 脚本单测、`acceptance.mjs`、11/11 `check-mobile.mjs`、`git diff --check` 全过；`emulator-5554`（Android 14，1080×2400）实跑 `SmokeTest Light 1.0 (314)`、`Dark 1.0 (314)`、`Reduce Motion 0.0 (309)`、`ScrollChecks (anchor=184)`、`Playback`、`HistoryChecks`、`FrameProbe (176 samples)` 全过；交付包 `Porta-0.15.0-dev.2-debug.apk`（283,207 字节，DEX 505,496 字节，`TEST_HITS=0`，v2/v3 验签通过，SHA-256 `91B3FFC2680C45009E683BC5AA8D4388292104231E3780ECBBF88B910B9ADF34`）冷启实拍 `66-clean-debug-home-dark` 目检通过 |
 
-- 实拍证据位于本机 `F:\Codex\work\porta-mobile-ui\screenshots\v5-final`（17 张 1080×2400 截图），未入库；模拟器测后已关闭（`QEMU_RUNNING=0`）。
+- 实拍证据位于本机 `<local-evidence-dir>/screenshots\v5-final`（17 张 1080×2400 截图），未入库；模拟器测后已关闭（`QEMU_RUNNING=0`）。
 - 未验证项：真实外部 HTTPS 多协议接口（DeepSeek / Responses / Anthropic / Gemini）联调返回、真实 SAF 系统文件选择器读写 PORTA3 `.porta` 与 365 天 `.json` 实机往返、真实 `api.hlhaya.cn` 站点注册 `porta-android` 后的浏览器 OAuth 回跳与模型广场实点扣费、iOS 端移植（本轮仅 Android，对应构建 12–13 后端范围）。
 - 回退方式：纯 Android 前端视图与事件接线，未修改任何后端持久化字段或加解密协议；移除 6 个新增 Sheet 类及对应入口调用即可无损退回第四阶段界面。
 
@@ -63,7 +63,7 @@
 | 隔离模拟器全套自动化测试（`emulator-5554` / `net_api34`，Android 14，1080×2400，420 dpi） | 浅色、深色、减弱动效 0.0、滚动锚点、流式回放、历史归档与开场帧率探针全过 | 7 项全部通过：`SmokeTest (Light 1.0)` `PASS checks=314 mockPOSTs=6`；`SmokeTest (Dark 1.0)` `PASS checks=314 mockPOSTs=6`；`SmokeTest (Reduce Motion 0.0)` `PASS checks=309 mockPOSTs=6`；`ScrollChecks (-e reader 8)` `SCROLL PASS anchor=184 hold=9392 reading=263`；`Playback (-e reader 5)` `PLAYBACK PASS`；`HistoryChecks (-e reader 10)` `PASS history`；`FrameProbe (-e reader 6)` `150` 帧样本 |
 | 离线门禁、纯净交付包与 iOS 契约同步 | 版本、贡献规则、11 组跨端移动契约与格式校验全过；可交付 APK DEX 不含测试类 | `version.mjs`、5/5 脚本单测、`acceptance.mjs`、11/11 `check-mobile.mjs`（含 `06-p01.svg` 原始三折面坐标、双态时长 `2750/980`、封印点 `1780` 与飞行曲线反例测试）与 `git diff --check` 全过；交付包 `Porta-0.15.0-dev.2-debug.apk`（v2/v3 验签通过，SHA-256 `91B1CF2E9F18BF7AEFFE89A9B1D61C324D275C6D54328C547738B094B4F9CB8B`）确认 DEX 零测试符号 |
 
-- 实拍证据位于本机 `F:\Codex\work\porta-mobile-ui\screenshots\v4`（6 张已目检通过截图），未入库；模拟器测后已关闭（0 个 QEMU 进程残留）。
+- 实拍证据位于本机 `<local-evidence-dir>/screenshots\v4`（6 张已目检通过截图），未入库；模拟器测后已关闭（0 个 QEMU 进程残留）。
 - 未验证项：iOS 端 `Opening.swift` 与 `PortaApp.swift` 仅完成静态契约对齐，因当前为 Windows 主机未在 macOS Xcode 实编运行；真机 120Hz OLED 肉眼观感与二次冷启 980ms 实机录屏；独立上下文复审。
 - 回退方式：改动严格限定在表现层、开场绘制与主题令牌（`PortaMark / Opening / Ui / MainActivity` 状态键 `introSeen`、启动样式资源与 `shared/presentation.json` / iOS 对应视图），未改变本机聊天数据结构或后端网络契约；按文件回退即可恢复至第三阶段外观。
 
@@ -80,7 +80,7 @@
 | 消除旧式 `AlertDialog` 与零散 UI 退化 | `PortaDialog` 增加 `FLAG_SECURE` 支持并替换 `BackupFiles` 两处旧式 `AlertDialog`；新增临时对话编辑感顶栏、圆角图片预览芯片及加密备份 PORTA1/PORTA2 选择单 | 编译、离线门禁与全套 `SmokeTest` 回归通过；上述 4 处触发态实拍留待后续交互复核（其中 `FLAG_SECURE` 弹窗按系统安全机制不可截屏） |
 | 离线门禁与纯净交付包检查 | 版本、贡献规则、11 组移动契约与格式校验全过；可交付包 DEX 不含任何测试类 | `version.mjs`、5/5 脚本单测、`acceptance.mjs`、11/11 `check-mobile.mjs` 与 `git diff --check` 全过；交付包 `Porta-0.15.0-dev.2-debug.apk`（234,055 字节，DEX 395,000 字节，v2/v3 验签通过，SHA-256 `ECC856A45C74E99D4E13AF5E284A1F4BDF13AAB306A936A93C7735FC23BBDBF0`）确认零测试符号 |
 
-- 实拍证据位于本机 `F:\Codex\work\porta-mobile-ui\screenshots\v3`（8 张已目检 1080×2400 截图），未入库；模拟器测后已关闭。
+- 实拍证据位于本机 `<local-evidence-dir>/screenshots\v3`（8 张已目检 1080×2400 截图），未入库；模拟器测后已关闭。
 - 未验证项：真机触感马达与高刷手感、真实系统文件选择器导入 DOCX 分页拖选与系统语音听写、多版本重生成真实流式联调、临时对话顶栏/备份模式选择单/图片预览条交互实拍、Android 8–10、独立上下文复审与 iOS SwiftUI 对齐移植。
 - 回退方式：纯 UI 表现层改动，未修改本机存储格式或后端契约；回退新增 `ChatSheets.java` 与相关前端文件改动即可恢复至构建 13 界面状态且不影响已有数据。
 
@@ -183,7 +183,7 @@ iOS 仅完成 18 个应用文件及 1 个测试文件的语法解析和映射检
 | 离线门禁与纯净交付包检查 | 版本、贡献边界、9 组移动静态契约与格式校验全过；可交付包 DEX 不含测试类与模拟地址 | `version.mjs`、`version.test.mjs`（2/2）、`acceptance.test.mjs`（3/3）、`acceptance.mjs`、`check-mobile.mjs`（9/9）与 `git diff --check` 全过；可交付 Debug APK `Porta-0.4.0-debug.apk`（180,807 字节，DEX 279,132 字节，v2/v3 验签通过，SHA-256 `E854B1F77DB23719CB4188ADAB490C67642BAC5B330A4E3827BC4E6E98C0A789`）确认零测试符号 |
 | 进程内模拟自测（`SmokeTest` / `ScrollChecks` / `Playback` / `HistoryChecks` 及需模拟数据的全屏代码查看器、自由选字、官方看板） | 全套自动化校验通过并实拍对应页面 | **当前受并发后端阻塞未完成**：独立自测包在 `emulator-5554` 执行时于前置阶段即报 `FAIL safe local files after=30`——原因为并发改动在 `ChatBook.java:119` 变更了搜索预览格式（`"第 N 轮回复 · " + snippet(...)` 且未去除 Markdown 标记），与 `SmokeTest.java:159` 既有断言 `.equals("important")` 冲突，阻断所有后续 UI 与 `reader` 用例；遵照前后端分工边界未越界修改后端及测试文件，待 Astra 修复后补跑全套自测与模拟页实拍 |
 
-- 实拍证据位于本机 `F:\Codex\work\porta-mobile-ui\screenshots\full-v2`（12 张 1080×2400 实机可交付包截图），未入库；模拟器测后已关闭。
+- 实拍证据位于本机 `<local-evidence-dir>/screenshots\full-v2`（12 张 1080×2400 实机可交付包截图），未入库；模拟器测后已关闭。
 - 已实现待补测项（待 `SmokeTest.java:159` 解阻后实拍/自测验证）：`ReaderSheet` 全屏沉浸代码查看器（行号/折行/字号调节/复制）与自由选字层、`PersonalPage` 官方模式余额与模型占比条、`PortaDialog` 超过 6 个模型时的实时搜索过滤、`Transcript` 滚动自动收键盘与用户气泡长按菜单、`ThoughtPanel` 思考耗时保留、`Motion` 触感反馈与横向转场。
 - 其余未验证项：真机触感马达与高刷手感、中文输入法组合上屏、Android 8–10、独立上下文复审；iOS SwiftUI 对齐待 Android 视觉定稿后开展并留待 macOS/Xcode 验证；AOCI 索引待最终定稿提交前统一维护。
 - 回退方式：纯 UI 表现层改动，未涉及本机加密存储、备份格式或网络契约；回退前端 UI 文件即可恢复上一版观感且不影响已有本机或官方空间数据。
@@ -222,7 +222,7 @@ iOS 仅完成 18 个应用文件及 1 个测试文件的语法解析和映射检
 | 底部工具面板与统一弹窗（`ActionSheet` / `PortaDialog`） | 替代原系统老式 `AlertDialog`，工具面板分离附件与快速起草，错误提示卡片支持手动关闭且保留原报错文案与草稿 | 工具面板截图通过；`SmokeTest` 正常动效 `PASS checks=300 mockPOSTs=6`，系统关闭动画（0 倍）`PASS checks=295 mockPOSTs=6`（测后已恢复 1 倍与 1.0 字号） |
 | 离线门禁与交付包检查 | 版本、贡献边界、7 组移动契约通过，交付包不含测试夹具 | `version.mjs`、`version.test.mjs`（2/2）、`acceptance.test.mjs`（3/3）、`acceptance.mjs`（`MainActivity.java` 558→549 行）、`check-mobile.mjs`（7/7）与 `git diff --check` 全过；交付包 `Porta-0.4.0-debug.apk`（156,231 字节，v2/v3 验签通过，SHA-256 `1AE12C08B5034A0455F7488A7C1B1C29D73ADE54FC676DC6E644927FE4490D6F`）DEX 无测试类 |
 
-- 对照证据位于本机 `F:\Codex\work\porta-mobile-ui\screenshots\before` 与 `after-final`（含 01–08 组 1080×2400 同尺寸截图），未入库。
+- 对照证据位于本机 `<local-evidence-dir>/screenshots\before` 与 `after-final`（含 01–08 组 1080×2400 同尺寸截图），未入库。
 - 未验证项：真机触控与高刷手感、中文输入法组合上屏真机录屏、Android 8–10、独立上下文复审；iOS 端待 Android 定稿确认后同步移植并留待 macOS/Xcode 验证；AOCI 索引待本路径视觉定稿与提交前按实时 Guide 维护对齐。
 - 回退方式：纯 UI 表现层改动，未涉及本机加密存储或契约结构，回退该组 UI 文件即可恢复 `1aa663d` 原观感且不影响已有本机数据。
 
@@ -476,7 +476,7 @@ TotalTime 中位数 1347 → 1254.5 ms，含进程启动和首帧，不能代替
 
 ## 2026-12-14 · 对话入口、外观和仓库拆分
 
-原桌面仓位于 `hlhaya_porta` 的 `main@360804f`。迁移前 Android 目录未跟踪。将 14 个文件移入移动仓的 `android/`，前后 SHA-256 逐项匹配。构建脚本改从本仓 `artwork/` 读取图标，产物写入 F 盘。旧桌面仓没有移动端构建依赖。本次没有配置移动仓远端或上传。
+原桌面仓位于 `hlhaya_porta` 的 `main@360804f`。迁移前 Android 目录未跟踪。将 14 个文件移入移动仓的 `android/`，前后 SHA-256 逐项匹配。构建脚本改从本仓 `artwork/` 读取图标，产物写入 隔离构建目录。旧桌面仓没有移动端构建依赖。本次没有配置移动仓远端或上传。
 
 ### Android 0.2.0
 

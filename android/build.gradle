@@ -2,7 +2,12 @@ plugins {
     id 'com.android.application' version '9.3.1'
     id 'org.jetbrains.kotlin.plugin.compose' version '2.4.10'
 }
-layout.buildDirectory.set(file('F:/dev/build/hlhaya_porta_mobile/gradle'))
+def portaBuildRoot = providers.gradleProperty('portaBuildRoot')
+    .orElse(providers.environmentVariable('HLHAYA_PORTA_MOBILE_BUILD_ROOT'))
+    .orNull
+if (portaBuildRoot) {
+    layout.buildDirectory.set(file("${portaBuildRoot}/gradle"))
+}
 android {
     namespace = 'com.hlhaya.porta'
     compileSdk = 36
@@ -16,7 +21,12 @@ android {
     }
     signingConfigs {
         debug {
-            storeFile = file('E:/dev/cache/android-user/debug.keystore')
+            def customKeystore = providers.gradleProperty('portaDebugKeystore')
+                .orElse(providers.environmentVariable('PORTA_DEBUG_KEYSTORE'))
+                .orNull
+            if (customKeystore) {
+                storeFile = file(customKeystore)
+            }
             enableV2Signing = true
             enableV3Signing = true
         }
@@ -41,7 +51,12 @@ android {
         main {
             java.exclude(*file('legacy-views.txt').readLines().collect { '**/'+it+'.java' })
         }
-        selftest { java.srcDir 'F:/dev/build/hlhaya_porta_mobile/checks' }
+        selftest {
+            def checksDir = providers.gradleProperty('portaSelftestSrcDir')
+                .orElse(providers.environmentVariable('PORTA_SELFTEST_SRC_DIR'))
+                .orNull
+            java.srcDir(checksDir ? file(checksDir) : layout.buildDirectory.dir('checks'))
+        }
         test { java.setSrcDirs([]) }
     }
 }

@@ -2,7 +2,7 @@
 
 ## 日常协作
 
-- 本机具备统一工作流时从 `D:\AAA PROJECT\real-vibecoding-harries\操作手册\首次打开统一流程.md` 进入。其他环境可直接按 [CONTRIBUTING.md](CONTRIBUTING.md)、[工程标准](docs/standards.md) 和[前端交接](docs/frontend-handoff.md)执行。
+- 本机具备统一工作流时从 `<workflow-repo>/操作手册/首次打开统一流程.md` 进入。其他环境可直接按 [CONTRIBUTING.md](CONTRIBUTING.md)、[工程标准](docs/standards.md) 和[前端交接](docs/frontend-handoff.md)执行。
 - 先确认仓库根、分支、HEAD、未提交差异和任务范围。界面任务按交接页推进，不按工具身份认领职责。用户决定产品取舍。不要覆盖、暂存或清理他人修改。只按文件或差异块提交，未获授权不推送、不发布。
 - 根目录运行 `node --test scripts/acceptance.test.mjs` 与 `node scripts/acceptance.mjs`，再按受影响平台运行贡献指南的专项验证。没有运行的步骤明确标为未验证。
 - 维护者使用本仓绑定的 AOCI。先核对 `aoci --repo . status` 和 MCP 根路径。两仓的索引不能混用。变更稳定后按实时 Guide 作者化受影响对象，再验证 `aoci --repo . verify`、`aoci --repo . check` 与 Guide 结果。索引提交须匹配源码。禁止用强制扫描掩盖漂移，禁止上传本机配置、审批收据或临时日志。缺工具时保留待维护清单，继续可验证的工作，不能声称已对齐。

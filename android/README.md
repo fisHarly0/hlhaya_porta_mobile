@@ -82,7 +82,7 @@
 
 ## Java 存档复现（仅 24501fe）
 
-从项目根目录使用 PowerShell 7，运行 `pwsh -NoProfile -File android/build.ps1`。生成位置默认是 `F:\dev\build\hlhaya_porta_mobile\android\debug-<批次>`。脚本使用现有 JDK 21、Android API 34、AAPT2、D8 和 apksig 8.7.2，本机的 SDK、缓存和调试证书位置可以通过脚本参数覆盖。不下载 Gradle 依赖，不修改桌面包版本。图标来自项目的 `artwork/porta-06-p01.png`。
+从项目根目录使用 PowerShell 7，运行 `pwsh -NoProfile -File android/build.ps1`。默认生成位置在仓库内 gitignored 的 `build/android`（可通过 `HLHAYA_PORTA_MOBILE_BUILD_ROOT` 或 `-BuildRoot` 重定向到任意目录）。脚本使用当前环境的 JDK 21、Android SDK（`ANDROID_HOME` / `-SdkRoot`）与 Gradle（`GRADLE_USER_HOME` / `PATH`），本机的 SDK、缓存和调试证书位置均可通过环境变量或脚本参数覆盖，不写死固定盘符。图标来自项目的 `artwork/porta-06-p01.png`。
 
 加 `-SelfTest` 构建隔离包 `com.hlhaya.porta.selftest`。将该包安装在指定测试模拟器后执行 `adb -s <模拟器序列号> shell am instrument -w com.hlhaya.porta.selftest/com.hlhaya.porta.SmokeTest`，核对 `result=PASS`。测试包在自己的进程中模拟网络响应，不能用它连接真实服务。交付的是不含测试入口的调试签名包。
 
