@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
@@ -77,12 +78,17 @@ fun TranscriptList(
     var autoFollow by remember(snapshot.space, snapshot.index) { mutableStateOf(true) }
 
     LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
-            .collect { (scrolling, canForward) ->
+        launch {
+            listState.interactionSource.interactions.collect { interaction ->
+                if (interaction is DragInteraction.Start) {
+                    autoFollow = false
+                }
+            }
+        }
+        snapshotFlow { listState.canScrollForward }
+            .collect { canForward ->
                 if (!canForward) {
                     autoFollow = true
-                } else if (scrolling) {
-                    autoFollow = false
                 }
             }
     }

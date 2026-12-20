@@ -110,7 +110,7 @@ final class AnswerActions {
                     if(queue.running!=call) return;
                     queue.release();
                     call.reject(e);
-                    if(space==spaces.active && current.getAsBoolean() && e instanceof Relay.Denied && spaces.linked()) denied.run();
+                    if(space==spaces.active && current.getAsBoolean() && e instanceof Relay.Denied && spaces.linked()){ denied.run(); return; }
                     listener.rejected(e instanceof Relay.Incomplete?AnswerVersions.Issue.INCOMPLETE:AnswerVersions.Issue.FAILED);
                 });
                 return;

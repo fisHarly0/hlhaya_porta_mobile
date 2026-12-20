@@ -351,7 +351,13 @@ fun Modifier.portaDrawerCloseGesture(
                 } finally {
                     if (locked && !settled) {
                         settled = true
-                        currentOnDragEnd(true)
+                        currentOnDragEnd(
+                            SwipeGuardRules.shouldCommitDrawer(
+                                opening = false,
+                                progress = progress,
+                                velocityXDpPerSec = 0f,
+                            )
+                        )
                     }
                 }
             }

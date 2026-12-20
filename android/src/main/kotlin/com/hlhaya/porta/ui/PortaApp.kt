@@ -358,6 +358,7 @@ fun PortaApp(controller: PortaController) {
                             onOpenProject = { openProjectId = it },
                             onCreateProject = { createProjectOpen = true },
                             onImportProject = { importProjectOpen = true },
+                            dragging = drawerDragging,
                         )
                     }
 

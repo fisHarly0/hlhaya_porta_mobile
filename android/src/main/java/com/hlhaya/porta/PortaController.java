@@ -180,7 +180,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         int ticket=epoch;
         if(photo!=null) throw new IllegalStateException();
         return new AnswerActions(answers,book,index,line,normal!=null,spaces,()->ticket==epoch && !closed && request==null,
-            i->{move(i);persist();},()->{ if(account.signedIn() && spaces.plaza==null) detachOfficialKey("当前通道密钥已失效，请在「账号与通道」切换或新建通道。"); else logout(); },this::persist);
+            i->{move(i);persist();},()->{ stream=""; if(account.signedIn() && spaces.plaza==null) detachOfficialKey("当前通道密钥已失效，请在「账号与通道」切换或新建通道。"); else logout(); },this::persist);
     }
     public void selectVersion(int line,int version){act(()->answer(line).select(version));}
     public void regenerate(int line){act(()->answer(line).regenerate(new AnswerActions.Listener(){
@@ -428,7 +428,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         if(account.signedIn()){ accountFlow.refreshAccount(()->{ if(spaces.linked() && !spaces.key().isEmpty()) fetchOfficialReport(spaces.key()); else publish(); }); return; }
         if(spaces.linked() && !spaces.key().isEmpty()){ fetchOfficialReport(spaces.key()); }
     });}
-    public void logout(){if(book==null) return;accountFlow.cancelPending();accountFlow.clearPersistedSession();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(io);spaces.leave();syncSavedMeta();groups="[]";restore();}
+    public void logout(){if(book==null) return;accountFlow.cancelPending();account.logout(io);accountFlow.clearPersistedSession();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();spaces.leave();syncSavedMeta();groups="[]";restore();}
     public void startActivity(Intent intent){launch.start(intent,0);}
     public void runOnUiThread(Runnable action){main.post(action);}
     public boolean isDestroyed(){return closed;}

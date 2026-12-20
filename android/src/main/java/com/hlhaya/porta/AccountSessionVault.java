@@ -76,7 +76,6 @@ final class AccountSessionVault {
     }
 
     void close() {
-        writeEpoch.incrementAndGet();
         writer.shutdown();
     }
 

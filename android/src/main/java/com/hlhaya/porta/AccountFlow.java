@@ -111,8 +111,8 @@ final class AccountFlow {
                 });
             } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
                 if (ticket == seq && account.sessionGeneration() == gen) {
-                    sessionVault.clearAndAdvanceEpoch();
                     account.logout(null);
+                    sessionVault.clearAndAdvanceEpoch();
                     main.post(() -> { if (!host.isClosed() && ticket == seq) host.publish(); });
                 }
             } catch (Exception offline) {
@@ -323,8 +323,8 @@ final class AccountFlow {
 
     private void handleSignInRevoked(int ticket, Exception revoked) {
         if (ticket == seq) {
-            sessionVault.clearAndAdvanceEpoch();
             account.logout(null);
+            sessionVault.clearAndAdvanceEpoch();
         }
         main.post(() -> {
             if (host.isClosed() || ticket != seq) return;

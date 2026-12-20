@@ -65,11 +65,12 @@ fun WorkspaceDrawer(
     onOpenProject: (String) -> Unit,
     onCreateProject: () -> Unit,
     onImportProject: () -> Unit,
+    dragging: Boolean = false,
 ) {
     val colors = LocalPortaColors.current
     val view = LocalView.current
     val density = LocalDensity.current
-    val visible = progress > 0.002f
+    val visible = progress > 0.002f || dragging
     val clampedProgress = progress.coerceIn(0f, 1f)
     val drawerWidthPx = with(density) { drawerWidth.toPx() }.coerceAtLeast(1f)
     val latestProgress by rememberUpdatedState(clampedProgress)

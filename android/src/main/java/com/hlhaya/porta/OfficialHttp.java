@@ -246,7 +246,7 @@ final class OfficialHttp {
     }
 
     static boolean isLoginAuthPath(String path) {
-        return path != null && path.contains("/api/v1/auth/login");
+        return "/api/v1/auth/login".equals(path) || "/api/v1/auth/login/2fa".equals(path);
     }
 
     static Relay.Problem mapError(int status, String code, String message, String reason, String path) {
