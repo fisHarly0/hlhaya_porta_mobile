@@ -13,7 +13,22 @@
 | 离线门禁、双变体与测试包构建、v2/v3 验签与 DEX 纯净隔离 | 全套跨端契约、文件行限、编译零报错、同证书 v2/v3 签名及交付包零测试标记 | `check-mobile.mjs` 12/12、`acceptance.test.mjs` 4/4、`acceptance.mjs` 全过；Gradle `assembleStandardDebug` + `assembleSelftestDebug` + `assembleSelftestDebugAndroidTest` 全部成功；`apksigner` v2/v3 通过且同证书 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4`；13 DEX 隔离通过（`Porta-standard-debug.apk` `20,296,430` 字节，`Porta-selftest-debug.apk` `20,329,445` 字节，位于 `<mobile-build-root>/`） |
 
 - 未验证项：本机当前未连接真机且 SDK 未安装本地模拟器二进制，故新增 `PortaSmoke` 端内用例及真实 Android 120Hz 手势手感、真实线上账号密码/2FA 覆盖升级重登录与后台切屏恢复尚待真机联调复核；暂未递增版本号/构建号或发布至线上更新接口。
-- 回退方式：改动严格收敛于 `feat/android-compose-ui` 单一业务提交，未改变 `Vault` 本地数据格式，可随时按提交无损回退。
+- 回退方式：改动严格收敛于 `feat/android-compose-ui` 独立提交序列（`b545ba2` -> `bf05d2c` -> `4728cee`），未改变 `Vault` 本地数据格式，可随时按提交无损回退。
+
+### 三轮独立只读审查收敛记录（`83543d4..4728cee`）
+
+按独立上下文审查协议完成三轮闭环：
+
+| 轮次 | 审查范围 | 发现与处理 | 结论 |
+| --- | --- | --- | --- |
+| Round 1 | `83543d4..45a6dd7`（双独立视角：Core/Auth/Concurrency/Security + Compose UI/Turn Flow/Gestures） | 识别 10 项阻塞缺陷（临时对话隔离/回调代际、4 线程池并发竞争与 RT 轮换持久化、Plaza 续期发送态分裂、`regenerate` 单 Key 401 误登出与英文枚举、`SwipeToQuote` 过期闭包、抽屉松手跳帧竞态、手势 `try/finally` 与 `ACTION_CANCEL`、长回复滚底、父容器 `Initial` 截断竖滚、IME 排除区）及多项卫生项；全部修复并提交 `bf05d2c`（16 个文件，全部 `<= 500` 行） | 需复审 |
+| Round 2 | `b545ba2..bf05d2c` | Round 1 核心与 UI 阻塞项基本闭环；捕获 1 项新回归 `R2-01`（抽屉手动拖关至 `<= 0.002f` 提前卸载导致 `finally` 硬编码弹回全开）及 5 项边界加固 `R2-02`~`R2-06`（401 提示覆盖、登出/撤销顺序、`close()` 保留合法 RT 写入、用户拖拽判定、`isLoginAuthPath` 精确匹配）；全部最小修复并提交 `4728cee`（9 个文件，全部 `<= 500` 行） | 需 Round 3 |
+| Round 3 | `bf05d2c..4728cee` | 逐条确认 `R2-01`~`R2-06` 全部 `CLOSED`，`git diff --check` 零错误、零硬编码盘符路径、全部改动文件 `<= 500` 行、无新阻塞缺陷 | **收敛（0 阻塞）** |
+
+- 复审后最新验证产物（位于 `<mobile-build-root>/`，未入库）：
+  - `Porta-standard-debug.apk`：`20,364,931` 字节，SHA-256 `EBFEEE6731F4C2BF5BB20183BBE6EDA7E91E46119AE867497EA540609E05A0E8`（`apksigner` v2/v3 通过，同证书 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4`，13 DEX 零测试符号隔离）。
+  - 离线门禁：`check-mobile.mjs` 12/12、`acceptance.test.mjs` 4/4、`acceptance.mjs` 全过；Gradle `--no-daemon --offline` 三包构建 `BUILD SUCCESSFUL`；宿主 JDK 21 `VerifyJvm` + `VerifyJvm2` 针对真实编译产物全部断言通过。
+- 后续非阻塞保留项（`DEFERRED`）：`regenerate()` 前的 Plaza 预续期（`C1-10`）、`accountBusy` 期间输入框与 `FullScreenComposerSheet` 锁定、重生成思考流透传。
 
 ## 2026-12-16 · Android Compose Studio v2 八大页面全量落地、三轮视觉精修与压测（`feat/android-compose-ui`）
 
