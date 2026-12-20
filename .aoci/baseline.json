@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-14T07:41:38Z",
-  "updated_at": "2026-12-20T06:22:17Z",
+  "updated_at": "2026-12-20T07:32:15Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -47,9 +47,9 @@
     },
     "AGENTS.md": {
       "role": "index",
-      "sha256": "9396442b9257975ce4037e3c0b486a03705e8281225ba642e55043da7d185b9a",
-      "size": 16422,
-      "normalized_sha256": "9396442b9257975ce4037e3c0b486a03705e8281225ba642e55043da7d185b9a"
+      "sha256": "06c5f8268cf65990697a296f021ef0ff5331ad6528ce9eecff7dffb19be19386",
+      "size": 16399,
+      "normalized_sha256": "06c5f8268cf65990697a296f021ef0ff5331ad6528ce9eecff7dffb19be19386"
     },
     "CHANGELOG.md": {
       "role": "index",
@@ -89,27 +89,27 @@
     },
     "android/README.md": {
       "role": "index",
-      "sha256": "ce61e76530d0aae7bba2846ff0cbf2e58741b0c9f39006d1c8388adbc6684514",
-      "size": 13585,
-      "normalized_sha256": "c64a4e27d4dc3df8961974c528e2607ecd08e7b0fe55f947c0418cfcee294098"
+      "sha256": "b2a399357e419644aefef9bacff949624c5b345553ef662593291ecaab7ac6fb",
+      "size": 13695,
+      "normalized_sha256": "0b263b219d0749234adfbfb2b110b46443b7e86243523cf989a79446d7c71ee5"
     },
     "android/build.gradle": {
       "role": "index",
-      "sha256": "eeb0d540339e782eccc42574726f331c68a336fda55cdd1fb15ddcdd6c168df7",
-      "size": 2609,
-      "normalized_sha256": "7ae8f2936fb3c0ae21caa0c37bfdd8e83e5baa265d799e631addcf3c33e7146a"
+      "sha256": "9c194dacc458b56e387f4ad0514ca338443cf52909f97a320d838dd1539949ef",
+      "size": 3223,
+      "normalized_sha256": "b06aee915ec7344905b407e252d9b396c08d76157f65ec4adc55375cc868c5a9"
     },
     "android/build.ps1": {
       "role": "index",
-      "sha256": "0820c5bc015d742e2ed9d03325d9a6429a43cfa20b899f9d28dad21602b2519e",
-      "size": 3716,
-      "normalized_sha256": "5e313fbc0b82a0c68420f2880de4a48c794cb07584032e33fed0da3c759d2d06"
+      "sha256": "6a39a62ef6eeff21b5455556cbc3c290da78de6b0aee87392799e0e3de0875bb",
+      "size": 5401,
+      "normalized_sha256": "6a39a62ef6eeff21b5455556cbc3c290da78de6b0aee87392799e0e3de0875bb"
     },
     "android/gradle.properties": {
       "role": "index",
-      "sha256": "a12302dfe9487b413055dedd32335fd0677b70fd4ec5642777f22cdc6d41ce4b",
-      "size": 219,
-      "normalized_sha256": "22d497c72607e2f734fbbb3142272584d0de803843941e18046941c812371f10"
+      "sha256": "af790223706fb6677961eab8b019b4f42da4243e5cb66b6e0e09fe308fa049f6",
+      "size": 119,
+      "normalized_sha256": "af790223706fb6677961eab8b019b4f42da4243e5cb66b6e0e09fe308fa049f6"
     },
     "android/legacy-views.txt": {
       "role": "index",
@@ -119,9 +119,9 @@
     },
     "android/measure.ps1": {
       "role": "index",
-      "sha256": "a8adf0602260fb18a602b7af54462ece6498192056e7f48ad6b3247f94a1e15c",
-      "size": 2064,
-      "normalized_sha256": "a8adf0602260fb18a602b7af54462ece6498192056e7f48ad6b3247f94a1e15c"
+      "sha256": "8b42d5e212448606a9338139a8d1804eb2b6869d11877c41a776faff035bea71",
+      "size": 2585,
+      "normalized_sha256": "8b42d5e212448606a9338139a8d1804eb2b6869d11877c41a776faff035bea71"
     },
     "android/proguard-rules.pro": {
       "role": "index",
@@ -1037,9 +1037,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "2bd913247f296ec43aad87e9b2c96f94cc311cbd49445f54693a8bba3972ab68",
-      "size": 69446,
-      "normalized_sha256": "2bd913247f296ec43aad87e9b2c96f94cc311cbd49445f54693a8bba3972ab68"
+      "sha256": "5b0f85650e760b2bdb493e37c8c52774e7bd4244884d03d2e0642739415e6e85",
+      "size": 69915,
+      "normalized_sha256": "5b0f85650e760b2bdb493e37c8c52774e7bd4244884d03d2e0642739415e6e85"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -1072,15 +1072,15 @@
     },
     "docs/adr-compose.md": {
       "role": "index",
-      "sha256": "dc56c75a64fdc4ecdece0248126ba2b898bee6641282f57674d0fb3b407d0a24",
-      "size": 1925,
-      "normalized_sha256": "227dbd8703959740c4683779cd1927c46313858cfc9c14ac6649f1a1d970c6be"
+      "sha256": "d075baeb9f4ecbcbfc3fa345874bd4c34a504ae2c4234d5d0f646af31a33c54e",
+      "size": 2011,
+      "normalized_sha256": "9767090b2b1d3fd911bf222fba30fd721f7a6d91a24b2a0223bc644f95c9475f"
     },
     "docs/compose-handoff.md": {
       "role": "index",
-      "sha256": "01d6fead1772f14b5be33112fb747a31b089ef23d38ee7eb95cd49aeab44c917",
-      "size": 5707,
-      "normalized_sha256": "385c37f2bdcfd7daa22e1829c54b386f88e534558768f83f7e8f9b5599737c61"
+      "sha256": "86b402911b86720d538c5e4a5ed6c27b4b0ee282becfc9bee7ff7e68f66ebe27",
+      "size": 5781,
+      "normalized_sha256": "d27346b82d2c0d69793ae2a65e3e2d1c9f5bfb0dba2c6388715ee5f5bd51f72c"
     },
     "docs/frontend-handoff.md": {
       "role": "index",
@@ -1120,9 +1120,9 @@
     },
     "docs/verification.md": {
       "role": "index",
-      "sha256": "a2dcd6b4c75784ad7ebf0c40e309ffcd52754cef38ba63a687af3e6dc1a66e02",
-      "size": 92156,
-      "normalized_sha256": "81b8aea7ee7c4be4f07809ff4a8f39726777725029fc472f8709fa47aac9f600"
+      "sha256": "3f2507f8e26120fa69012c138d6c75ef6ed9f79ec51c2725a6696ada6f6f73d8",
+      "size": 92096,
+      "normalized_sha256": "bcb19adeb838e576f3b0212bf269e4edd542525261ca05ebf0ab0eb98348ef90"
     },
     "docs/versioning.md": {
       "role": "index",

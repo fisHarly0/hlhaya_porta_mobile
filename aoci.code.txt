@@ -3,7 +3,7 @@
 ===/<repository>/===
 .gitattributes[FC4T]: F:统一源码检出换行并保留图像二进制 | R:- | A:LF | S:-
 .gitignore[FC4T]: F:排除本机 Gradle 状态、构建目录、签名及本地配置 | R:- | A:- | S:-
-AGENTS.md[SG8S]: F:约定移动开发、授权和验证边界及索引维护 | R:code:CONTRIBUTING.md,code:docs/standards.md,code:docs/frontend-handoff.md | A:协作入口 | S:两仓独立，禁止把别的仓库索引或宿主配置带入
+AGENTS.md[SG8S]: F:约定移动开发、授权和验证边界及索引维护 | R:code:CONTRIBUTING.md,code:docs/standards.md,code:docs/frontend-handoff.md | A:协作入口 | S:两仓独立，禁止写死本机路径或把别的仓库索引和宿主配置带入
 CONTRIBUTING.md[SQ7T]: F:规定移动 Issue 分流、风险审批、平台验收和回退条件 | R:code:.github/PULL_REQUEST_TEMPLATE.md,code:docs/standards.md,code:docs/versioning.md | A:贡献指南 | S:合并不能代替原路径复验，未覆盖平台单列
 LICENSE[SG5T]: F:授予移动软件 MIT 使用许可并列明免责声明 | R:code:THIRD_PARTY_NOTICES.md | A:MIT | S:-
 README.md[SG7T]: F:介绍长上下文、临时对话、版本迁移、独立移动工程、版本、验收范围和贡献入口 | R:code:android/README.md,code:ios/README.md,code:CONTRIBUTING.md | A:移动仓首页 | S:Android 和 iOS 共享仓库但独立构建发版
@@ -24,11 +24,11 @@ PULL_REQUEST_TEMPLATE.md[SQ5T]: F:规定改动、验证、复核和恢复五段�
 acceptance.yml[OQ7T]: F:在贡献请求和主线推送上运行离线仓库与移动回归检查 | R:code:scripts/acceptance.mjs,code:scripts/check-mobile.mjs,code:scripts/version.mjs | A:Mobile acceptance | S:只有只读仓库权限，不构建签名安装包也不代替设备测试
 
 ===/<repository>/android/===
-README.md[SU6T]: F:说明 Android 0.15.0-dev.3（构建 14）调试构建、Compose 入口、个人记录与交互复现流程 | R:code:docs/compose-handoff.md,code:android/build.gradle | A:- | S:旧分帧测试依赖原 Java 宿主，覆盖安装须保留同调试签名证书
-build.ps1[OV8T]: F:配置本机工具链并构建两包及测试入口，核对包名、签名及多 DEX 隔离 | R:code:android/build.gradle | A:Offline,Connected | S:连接验证限制显式指定的模拟器，只安装隔离包与测试入口
-measure.ps1[TP6T]: F:在指定设备自测包采集入口、流式与回读指标 | R:code:android/src/test/SmokeTest.java,code:android/src/test/FrameProbe.java,code:versions.json | A:Serial | S:核对自测包版本和构建号和动画倍率，不强改系统倍率
-build.gradle[FV8T]: F:定义 Android 0.15.0-dev.3（versionCode 14）混编、Compose/Haze 依赖、R8 混淆压缩、双变体与签名配置 | R:code:android/proguard-rules.pro,code:android/build.ps1,code:versions.json | A:standard,selftest | S:仅 selftest 纳入核心自测清单，release 启用 R8 minifyEnabled 与资源收缩，构建目录重定向至 F 盘
-gradle.properties[FV5T]: F:配置 AndroidX、堆容量和 Kotlin 编译策略及临时目录 | R:- | A:- | S:-
+README.md[SU6T]: F:说明 Android 0.15.0-dev.3（构建 14）调试构建、Compose 入口、个人记录与可移植路径复现流程 | R:code:docs/compose-handoff.md,code:android/build.gradle | A:- | S:构建默认落盘仓库 build/android 并支持参数覆盖，覆盖安装须保留同调试签名证书
+build.ps1[OV8T]: F:动态解析本机工具链并构建两包及测试入口，核对包名、签名及多 DEX 隔离 | R:code:android/build.gradle | A:Offline,Connected,BuildRoot,SdkRoot | S:不写死盘符，支持环境变量或参数重定向构建根目录与 SDK；连接验证仅限显式指定模拟器
+measure.ps1[TP6T]: F:在指定设备自测包采集入口、流式与回读指标并按灵活目录输出采样 | R:code:android/src/test/SmokeTest.java,code:android/src/test/FrameProbe.java,code:versions.json | A:Serial,SdkRoot,OutputRoot | S:优先读取 ANDROID_HOME 与 HLHAYA_PORTA_MOBILE_BUILD_ROOT，核对自测包版本构建号且不强改系统倍率
+build.gradle[FV8T]: F:定义 Android 0.15.0-dev.3（versionCode 14）混编、Compose/Haze 依赖、R8 混淆压缩、双变体与可配置路径签名 | R:code:android/proguard-rules.pro,code:android/build.ps1,code:versions.json | A:standard,selftest | S:仅 selftest 纳入核心自测清单，构建目录、自测源码与调试密钥均通过 Gradle 属性或环境变量动态配置
+gradle.properties[FV5T]: F:配置 AndroidX、堆容量与 Kotlin 进程内编译策略，不写死临时目录 | R:- | A:- | S:临时目录与持久化目录交由构建脚本按目标根目录动态传入
 legacy-views.txt[FU7T]: F:列出不纳入混编的 Java 旧视图及其辅助类 | R:code:android/build.gradle,code:scripts/acceptance.mjs | A:- | S:同步决定核心边界检查的例外
 settings.gradle[FV5T]: F:设定工程名称、插件仓库与依赖仓库 | R:- | A:- | S:-
 proguard-rules.pro[FV6T]: F:配置 R8 混淆保留规则，保护 PortaController、PortaUiState 与 MainActivity 反射入口 | R:code:android/build.gradle,code:android/src/main/java/com/hlhaya/porta/PortaController.java | A:- | S:不可移除三个核心类的 -keep 规则，否则发布包反射与状态桥接失效
@@ -149,13 +149,13 @@ account.md[SI8T]: F:说明个人密钥授权、空间切换、请求汇总与扣
 frontend-handoff.md[SU7T]: F:界定移动 UI 交接文件与可复验交互路径 | R:code:docs/standards.md,code:shared/presentation.json | A:平台验收清单 | S:禁止以另一平台截图代验或在界面任务中更改授权
 round-030.md[SQ4T]: F:记录早期移动进场、阅读和历史恢复验收计划 | R:code:docs/verification.md | A:0.3.0 验收范围 | S:-
 standards.md[SQ7T]: F:规定双平台模块、数据边界、体积、兼容和交付要求 | R:code:docs/account.md,code:scripts/acceptance.mjs,code:docs/versioning.md | A:移动工程约定 | S:超限旧文件只允许持平或缩减，平台独立发版
-verification.md[SQ6L]: F:分版本记录原生验收、Compose 全页视觉审计、Build 14 真机测试与端内更新回归证据 | R:code:docs/compose-handoff.md,code:versions.json | A:- | S:严格区分模拟器/真机已验项与线上生产扣费未验项
+verification.md[SQ6L]: F:分版本记录原生验收、Compose 全页视觉审计、Build 14 真机测试与端内更新回归证据 | R:code:docs/compose-handoff.md,code:versions.json | A:- | S:严格区分模拟器/真机已验项与线上生产扣费未验项，路径记录采用可移植占位符
 versioning.md[SV7T]: F:说明移动双平台版本分离和原生构建号的衔接与交付核验 | R:code:versions.json,code:scripts/version.mjs,code:CHANGELOG.md | A:交付操作、平台映射 | S:仅可在对应平台末尾追加交付，任务编号不触发产品升版
 mobile-core-090.md[SU7T]: F:定义移动核心构建十范围、两端调用方式、错误恢复和前端联调场景 | R:code:android/src/main/java/com/hlhaya/porta/AnswerActions.java,code:ios/Porta/ChatStore.swift,code:docs/verification.md | A:回答操作与草稿接口 | S:区分已验证的底层能力与未接线的入口。未完成回复只供临时复制，平台单独编号，版本切换不触发生成
 mobile-core-0100.md[SB7T]: F:交接移动端上下文、全部回答备份、请求结果与验收方法 | R:code:docs/mobile-core-090.md,code:shared/transfer.json,code:docs/account.md | A:移动核心构建十一 | S:扩展范围需用户选择，新增入口仍待前端接入。已知用量不能与官方账单相加
 mobile-core-0150.md[SB8T]: F:说明 Android 官方登录、选组发送、项目记忆、协议、上下文与本地统计入口 | R:code:android/src/main/java/com/hlhaya/porta/OfficialAccess.java,code:android/src/main/java/com/hlhaya/porta/MobileLibrary.java,code:android/src/main/java/com/hlhaya/porta/ChatPlan.java | A:官方路径,书库、记忆与项目,模型协议与个人记录 | S:站点部署和页面联调未完成前保留原入口。单次收费可能超过本机预估预算
-adr-compose.md[SV7T]: F:记录迁移架构、依赖、调试包体积变化及 Java 分支回退 | R:code:android/build.gradle | A:- | S:调试包体积不能推算商店下载大小
-compose-handoff.md[SU8T]: F:列出状态快照结构、操作参数、界面标签、验收和授权边界 | R:code:android/src/main/java/com/hlhaya/porta/PortaController.java | A:- | S:根组合统一订阅，切换账号和永久删除需先确认
+adr-compose.md[SV7T]: F:记录迁移架构、依赖、调试包体积变化、灵活构建路径约定及 Java 分支回退 | R:code:android/build.gradle | A:- | S:调试包体积不能推算商店下载大小，构建与缓存路径均通过环境变量或参数配置
+compose-handoff.md[SU8T]: F:列出状态快照结构、操作参数、界面标签、可移植构建路径与授权边界 | R:code:android/src/main/java/com/hlhaya/porta/PortaController.java | A:- | S:根组合统一订阅，切换账号和永久删除需先确认
 
 ===/<repository>/ios/Porta.xcodeproj/===
 project.pbxproj[FV7S]: F:组织 iOS 源码编译阶段、应用目标和构建配置 | R:code:ios/Porta/Info.plist,code:ios/Porta/PortaApp.swift | A:Porta 工程 | S:加入新 Swift 源码需同时加入文件组及 Sources 阶段
