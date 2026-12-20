@@ -2,7 +2,7 @@ package com.hlhaya.porta.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,21 +60,22 @@ fun ChatScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val hazeState = remember { HazeState() }
-    val listState = rememberLazyListState()
+    val listState = remember(snapshot.space, snapshot.index) { LazyListState() }
 
     // Local draft synchronized cleanly by (space, index) to avoid IME composition stutter.
     // While a new turn is in-flight (pendingPrompt non-empty), the composer visually clears immediately
     // like DeepSeek / ChatGPT while PortaController preserves the underlying draft for safe failure recovery.
     var localDraft by remember(snapshot.space, snapshot.index) { mutableStateOf(snapshot.draft) }
+    var lastSentDraft by remember(snapshot.space, snapshot.index) { mutableStateOf(snapshot.draft) }
     LaunchedEffect(snapshot.draft, snapshot.pendingPrompt, snapshot.space, snapshot.index) {
-        if (snapshot.draft.isEmpty() && localDraft.isNotEmpty()) {
-            localDraft = ""
-        } else if (snapshot.pendingPrompt.isEmpty() && snapshot.draft.isNotEmpty() && localDraft.isEmpty()) {
+        if (snapshot.pendingPrompt.isEmpty() && snapshot.draft != lastSentDraft) {
             localDraft = snapshot.draft
+            lastSentDraft = snapshot.draft
         }
     }
     fun updateDraft(next: String) {
         localDraft = next
+        lastSentDraft = next
         controller.draft(next)
     }
     val composerDraft = if (snapshot.pendingPrompt.isNotEmpty()) "" else localDraft
@@ -107,11 +108,9 @@ fun ChatScreen(
         snapshot.generating ||
         snapshot.stream.isNotEmpty() ||
         snapshot.thought.isNotEmpty()
-    val showJumpLatest by remember {
+    val showJumpLatest by remember(listState) {
         derivedStateOf {
-            val layout = listState.layoutInfo
-            val last = layout.visibleItemsInfo.lastOrNull() ?: return@derivedStateOf false
-            layout.totalItemsCount > 1 && last.index < layout.totalItemsCount - 1
+            listState.layoutInfo.totalItemsCount > 1 && listState.canScrollForward
         }
     }
 

@@ -6,6 +6,20 @@ import org.json.JSONObject;
 
 /** 在主线程创建及调用。原回答始终可读，直到所选版本或完整新回答提交为止。 */
 final class AnswerActions {
+    static String issueMessage(AnswerVersions.Issue issue) {
+        if(issue==null) return "重新生成失败，请核对用量后再试。";
+        return switch(issue) {
+            case CANCELLED -> "已停止等待，服务端可能仍会计费。";
+            case INCOMPLETE -> "回复流意外中断，请核对用量后再试。";
+            case BUSY -> "当前有任务正在进行，请稍候再试。";
+            case STALE -> "会话状态已变更，请重新操作。";
+            case INVALID -> "当前模型或配置无效，请检查设置。";
+            case IMAGE_REQUIRED -> "该消息包含图片，暂不支持直接重生成。";
+            case VERSION_LIMIT -> "该条回复版本数量已达上限。";
+            case TEMPORARY_BRANCH -> "临时对话暂不支持此操作。";
+            default -> "重新生成失败，请核对用量后再试。";
+        };
+    }
     interface Listener {
         void progress(String text);
         void completed(int index);
@@ -76,7 +90,7 @@ final class AnswerActions {
             valid();
             if(!Relay.validModel(model)) throw new AnswerVersions.Rejected(AnswerVersions.Issue.INVALID);
             payload=versions.payload(model,space.optBoolean("stream",true));
-            String effort=PortaController.cleanEffort(space.optString("reasoningEffort",""));
+            String effort=ChatPlan.cleanEffort(space.optString("reasoningEffort",""));
             if(!effort.isEmpty() && spaces.plaza==null) payload.put("reasoning_effort",effort);
             ActivityStats.guard(space,payload.getString("model"),temporary);
             Relay.base(base);

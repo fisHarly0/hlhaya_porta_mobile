@@ -24,8 +24,10 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     private final DraftInputs inputs=new DraftInputs(this,io);
     private Spaces spaces;
     private ChatBook book,normal;
-    private int index,epoch;
-    private boolean closed,accountBusy,pendingHasPhoto;
+    private int index,epoch,sendRenewTicket;
+    private boolean closed,accountBusy,renewingForSend,pendingHasPhoto;
+    private volatile long cachedGroupId;
+    private volatile String cachedModel="";
     private Relay request,connectRequest,reportRequest;
     private String event="",stream="",thought="",pendingPrompt="",groups="[]",photo;
     private DraftInputs.Preview preview;
@@ -53,17 +55,13 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
             else accountFlow.tryAutoRestore();
         }));
     }
-    private boolean generating(){ return !closed && book!=null && (request!=null || answers.busy()); }
-    private boolean idle(){ return !closed && book!=null && request==null && connectRequest==null && !accountBusy && !answers.busy(); }
+    private boolean generating(){ return !closed && book!=null && (request!=null || answers.busy() || renewingForSend); }
+    private boolean idle(){ return !closed && book!=null && request==null && connectRequest==null && !accountBusy && !renewingForSend && !answers.busy(); }
+    private void syncSavedMeta(){ cachedGroupId=spaces==null?0L:spaces.group; cachedModel=spaces==null?"":spaces.active.optString("model",""); }
     private void restore(){ restore(true); }
-    private void restore(boolean fresh){ normal=null; book=new ChatBook(spaces.active); move(fresh?book.size():book.active()); }
-    static String cleanEffort(String raw){
-        if(raw==null) return "";
-        String v=raw.trim().toLowerCase(java.util.Locale.ROOT);
-        return ("none".equals(v)||"low".equals(v)||"medium".equals(v)||"high".equals(v)||"xhigh".equals(v))?v:"";
-    }
+    private void restore(boolean fresh){ normal=null; book=new ChatBook(spaces.active); syncSavedMeta(); move(fresh?book.size():book.active()); }
     public void reasoningEffort(String effort){act(()->{
-        String clean=cleanEffort(effort);
+        String clean=ChatPlan.cleanEffort(effort);
         if(clean.isEmpty()) spaces.active.remove("reasoningEffort");
         else spaces.active.put("reasoningEffort",clean);
         persist();
@@ -102,7 +100,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
                    .put("generating",generating()).put("accountBusy",accountBusy || connectRequest!=null)
                    .put("pendingPrompt",pendingPrompt).put("pendingHasPhoto",pendingHasPhoto)
                    .put("hasPhoto",photo!=null).put("model",s.optString("model"))
-                   .put("reasoningEffort",cleanEffort(s.optString("reasoningEffort","")))
+                   .put("reasoningEffort",ChatPlan.cleanEffort(s.optString("reasoningEffort","")))
                    .put("extended",book.extended(index)).put("groups",new JSONArray(groups))
                    .put("group",spaces.group).put("balance",bal).put("account",account.snapshot())
                    .put("branches",normal==null?book.branchFamily(index):new JSONArray());
@@ -128,7 +126,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public void pause(){ if(!closed && book!=null) persist(); }
     private void persist(){
         if(closed || book==null) return;
-        activity=null;
+        activity=null; syncSavedMeta();
         if(normal==null){
             ChatBook.put(spaces.active,"active",index);
             vault.enqueue(spaces.local,()->main.post(()->toast("本机加密保存失败。")));
@@ -182,13 +180,13 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         int ticket=epoch;
         if(photo!=null) throw new IllegalStateException();
         return new AnswerActions(answers,book,index,line,normal!=null,spaces,()->ticket==epoch && !closed && request==null,
-            i->{move(i);persist();},this::logout,this::persist);
+            i->{move(i);persist();},()->{ if(account.signedIn() && spaces.plaza==null) detachOfficialKey("当前通道密钥已失效，请在「账号与通道」切换或新建通道。"); else logout(); },this::persist);
     }
     public void selectVersion(int line,int version){act(()->answer(line).select(version));}
     public void regenerate(int line){act(()->answer(line).regenerate(new AnswerActions.Listener(){
         public void progress(String value){stream=value;publish();}
         public void completed(int value){stream="";publish();}
-        public void rejected(AnswerVersions.Issue issue){stream="";toast(issue.name());}
+        public void rejected(AnswerVersions.Issue issue){stream="";if(issue==AnswerVersions.Issue.CANCELLED) publish();else toast(AnswerActions.issueMessage(issue));}
     }));}
     public String markdown(){
         if(!idle() || index>=book.size()) return "";
@@ -203,44 +201,54 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         if(index>=ChatBook.LIMIT || !ChatBook.canContinue(book.messages(index))) {toast("会话容量已满。");return;}
         if(photo!=null && spaces.plaza!=null) {toast("当前官方分组仅支持文字。");return;}
         if(spaces.plaza!=null && official.hasNativeSession() && spaces.plaza.needsRenew()){
-            int ticket=epoch; String shown=photo==null?text:"[图片] "+text;
-            accountBusy=true; pendingPrompt=shown; pendingHasPhoto=photo!=null; stream=thought=event=""; publish();
+            int ticket=epoch, renewId=++sendRenewTicket;
+            renewingForSend=true; pendingPrompt=photo==null?text:"[图片] "+text; pendingHasPhoto=photo!=null; stream=thought=event=""; publish();
             official.ensureFreshForSend(()->{
-                accountBusy=false;
-                if(!closed && ticket==epoch) act(()->dispatchSend(text,s)); else clearPending();
-            },()->{ accountBusy=false; clearPending(); });
+                if(renewId!=sendRenewTicket) return;
+                renewingForSend=false;
+                if(closed || ticket!=epoch || !idle()){ clearPending(); return; }
+                try { dispatchSend(text,s); publish(); }
+                catch(Exception err){ clearPending(); toast(err instanceof Relay.Problem?err.getMessage():"操作未完成，请检查输入和当前会话。"); }
+            },()->{ if(renewId!=sendRenewTicket) return; renewingForSend=false; clearPending(); if(event.isEmpty()) toast("会话续期失败，已为你保留输入，请稍后重试。"); });
             return;
         }
         dispatchSend(text,s);
     });}
     private void clearPending(){ pendingPrompt=""; pendingHasPhoto=false; stream=thought=""; publish(); }
+    private boolean sameTurn(Relay call,int ticket,ChatBook targetBook,JSONObject targetSpace,boolean wasTemp){
+        return !closed && request==call && epoch==ticket && book==targetBook && spaces.active==targetSpace && (normal!=null)==wasTemp;
+    }
     private void dispatchSend(String text,JSONObject s) throws Exception {
         if(spaces.key().isEmpty()) {pendingPrompt=""; pendingHasPhoto=false; toast("请检查草稿和模型设置。");return;}
         ChatPlan plan=ChatPlan.forChat(book,index,book.messages(index).length(),text,s.getString("model"));
         ActivityStats.guard(s,plan.model,normal!=null);
         JSONObject body=plan.payload(s.optBoolean("stream",true),photo);
-        String effort=cleanEffort(s.optString("reasoningEffort",""));
+        String effort=ChatPlan.cleanEffort(s.optString("reasoningEffort",""));
         if(!effort.isEmpty() && spaces.plaza==null) body.put("reasoning_effort",effort);
         String shown=photo==null?text:"[图片] "+text;
-        Relay call=new Relay(normal==null?spaces:null,this::persist).bind(spaces);
+        final int ticket=epoch, targetIndex=index;
+        final ChatBook targetBook=book; final JSONObject targetSpace=spaces.active; final boolean wasTemp=normal!=null;
+        Relay call=new Relay(wasTemp?null:spaces,this::persist).bind(spaces);
         request=call; pendingPrompt=shown; pendingHasPhoto=photo!=null; stream=thought=event="";persist();
         call.dispatch(io,main::post,spaces.base(),spaces.key(),"chat/completions",body,
-            value->main.post(()->{if(request==call){stream=value;publish();}}),
-            note->main.post(()->{if(request==call){thought=note.text;publish();}}),
+            value->main.post(()->{if(sameTurn(call,ticket,targetBook,targetSpace,wasTemp)){stream=value;publish();}}),
+            note->main.post(()->{if(sameTurn(call,ticket,targetBook,targetSpace,wasTemp)){thought=note.text;publish();}}),
             (data,error)->{
                 if(closed || request!=call) return;
+                if(!sameTurn(call,ticket,targetBook,targetSpace,wasTemp)){ request=null; clearPending(); return; }
                 request=null;
                 if(error!=null){
                     call.reject(error); pendingPrompt=""; pendingHasPhoto=false; stream=thought="";
                     if(error instanceof Relay.Denied && spaces.linked()){
                         if(account.signedIn() && spaces.plaza==null){ detachOfficialKey("当前通道密钥已失效，请在「账号与通道」切换或新建通道。"); return; }
+                        if(wasTemp){ toast("当前会话凭证已失效，请检查通道设置。"); return; }
                         logout();
                     }
                     toast(error instanceof Relay.Problem?error.getMessage():"请求失败，请核对用量后再试。"); return;
                 }
                 call.log.finish(RequestLog.Outcome.COMPLETED);
                 try {
-                    book.complete(index,shown,Relay.answer(data),Thought.read(Relay.responseMessage(data)));
+                    targetBook.complete(targetIndex,shown,Relay.answer(data),Thought.read(Relay.responseMessage(data)));
                     photo=null; pendingPrompt=""; pendingHasPhoto=false; stream=thought="";
                     if(normal==null) spaces.record(data);
                 } catch(Exception invalid){ pendingPrompt=""; pendingHasPhoto=false; stream=thought=""; event="回复处理异常，请核对用量。"; }
@@ -250,12 +258,14 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public void retry(){send();}
     public void stop(){ stopChat(true); }
     private void stopChat(boolean notify){
-        boolean stoppedChat=request!=null;
-        if(stoppedChat){ request.cancelAsync(); request=null; }
+        boolean stoppedRemote=request!=null || answers.busy(), stoppedRenew=renewingForSend;
+        if(stoppedRenew){ renewingForSend=false; sendRenewTicket++; }
+        if(request!=null){ request.cancelAsync(); request=null; }
         if(answers.busy()) answers.cancel();
-        if(stoppedChat || !pendingPrompt.isEmpty() || !stream.isEmpty() || !thought.isEmpty()){
+        if(stoppedRemote || stoppedRenew || !pendingPrompt.isEmpty() || !stream.isEmpty() || !thought.isEmpty()){
             pendingPrompt=""; pendingHasPhoto=false; stream=thought="";
-            if(notify && stoppedChat) toast("已停止等待，服务端可能仍会计费。"); else publish();
+            if(notify && stoppedRemote) toast("已停止等待，服务端可能仍会计费。");
+            else if(notify && stoppedRenew) toast("已取消发送，原输入已保留。"); else publish();
         }
     }
     private void cancelBackgroundRequests(){
@@ -263,12 +273,14 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         if(reportRequest!=null){ reportRequest.cancelAsync(); reportRequest=null; }
     }
     private void detachOfficialKey(String notice){
-        cancelBackgroundRequests(); account.setActiveKeyId(0L); spaces.leave();
-        accountFlow.persistSession(); restore(); toast(notice); accountFlow.refreshAccount(null);
+        cancelBackgroundRequests(); account.setActiveKeyId(0L);
+        if(normal!=null || generating()){ accountFlow.persistSession(); toast(notice); accountFlow.refreshAccountQuiet(); return; }
+        stopChat(false); spaces.leave(); syncSavedMeta();
+        accountFlow.persistSession(); restore(); toast(notice); accountFlow.refreshAccountQuiet();
     }
-    public void createProject(String name){act(()->library().create(name));}
-    public void configureProject(String id,String name,String prompt,String background,String model){act(()->library().configure(id,name,prompt,background,model));}
-    public void archiveProject(String id,boolean value){act(()->library().archive(id,value));}
+    public void createProject(String n){act(()->library().create(n));}
+    public void configureProject(String id,String n,String p,String b,String m){act(()->library().configure(id,n,p,b,m));}
+    public void archiveProject(String id,boolean v){act(()->library().archive(id,v));}
     public void deleteProject(String id){act(()->library().remove(id));}
     public void moveProject(String id){act(()->library().move(id));}
     public void startProjectChat(String id){act(()->library().startChat(id));}
@@ -301,12 +313,12 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         regular(); if(!Relay.validModel(model)) throw new IllegalArgumentException();
         String prevModel=spaces.active.optString("model","");
         if(spaces.plaza!=null){
-            official.select(spaces.group,model);
+            official.select(spaces.group,model); syncSavedMeta();
             accountFlow.persistSession();
             if(!model.equals(prevModel) && book.messages(index).length()>0) event="已切换模型，当前对话与上下文已保留";
             persist(); return;
         }
-        spaces.active.put("model",model);
+        spaces.active.put("model",model); syncSavedMeta();
         accountFlow.persistSession();
         if(!model.equals(prevModel) && book.messages(index).length()>0) event="已切换模型，当前对话与上下文已保留";
         persist();
@@ -333,11 +345,12 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         call.dispatch(io,main::post,Spaces.BASE,cleaned,"models",null,null,null,(data,error)->{
             if(closed || connectRequest!=call) return;
             connectRequest=null;
+            if(silent && (normal!=null || generating())){ publish(); return; }
             if(error!=null){ if(!silent) toast(OfficialHttp.describeNetworkError(error,"无法连接 api.hlhaya.cn，请检查网络或密钥。")); else publish(); return; }
             try {
                 String[] ids=Relay.models(data); JSONObject prevActive=spaces.active; String carry=captureLocalDraft(); persist();
                 spaces.connect(cleaned,ids,account.accountScopeKey(),account.legacyScopeHints());
-                account.setActiveKeyId(keyId);
+                account.setActiveKeyId(keyId); syncSavedMeta();
                 boolean sameSpace=(prevActive==spaces.active);
                 if(!sameSpace){ restore(); applyCarriedDraft(carry); }
                 accountFlow.persistSession(); persist();
@@ -349,29 +362,26 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public void adoptNativePlaza(Plaza plaza,long savedGroupId,String savedModel,boolean silent){
         official.adoptNative(plaza,account::exchangePortaSession,list->{ groups=list.toString(); publish(); });
         if(savedGroupId>0L && savedModel!=null && !savedModel.isEmpty()){
-            try { String carry=captureLocalDraft(); official.select(savedGroupId,savedModel); applyCarriedDraft(carry); persist(); return; }
+            try { String carry=captureLocalDraft(); official.select(savedGroupId,savedModel); syncSavedMeta(); applyCarriedDraft(carry); persist(); return; }
             catch(Exception ignored){}
         }
         if(!silent) toast("已登录 hlhaya 官方广场，选择分组即可直接对话");
     }
     public void loadLoginAgreement(){ if(!closed && book!=null) accountFlow.loadAgreement(); }
     public void loginAccount(String email,String password){loginAccount(email,password,"");}
-    public void loginAccount(String email,String password,String acceptedRevision){ if(!generating()) cancelBackgroundRequests(); act(()->{ regular(); accountFlow.login(email,password,acceptedRevision); }); }
+    public void loginAccount(String e,String p,String r){ if(!generating()) cancelBackgroundRequests(); act(()->{ regular(); accountFlow.login(e,p,r); }); }
     public void verifyAccount2FA(String code){ if(!generating()) cancelBackgroundRequests(); act(()->{ regular(); accountFlow.verify2FA(code); }); }
     public void cancelAccount2FA(){act(()->{ account.cancel2FA(); });}
     public void sendRegisterCode(String email,Consumer<Integer> onCountdown){act(()->{ regular(); accountFlow.sendRegisterCode(email,onCountdown); });}
-    public void registerAccount(String email,String password,String verifyCode,String promoCode,String acceptedRevision){ if(!generating()) cancelBackgroundRequests(); act(()->{ regular(); accountFlow.register(email,password,verifyCode,promoCode,acceptedRevision); }); }
-    public void useAccountKey(long keyId){act(()->{
-        regular(); OfficialAccount.KeyEntry entry=account.findKey(keyId);
-        if(entry==null){ toast("未找到该密钥，请刷新后重试。"); return; }
-        connectOfficialKey(entry.rawKey,entry.id,false);
-    });}
+    public void registerAccount(String e,String p,String v,String pr,String r){ if(!generating()) cancelBackgroundRequests(); act(()->{ regular(); accountFlow.register(e,p,v,pr,r); }); }
+    public void useAccountKey(long id){act(()->{ regular(); OfficialAccount.KeyEntry e=account.findKey(id); if(e==null) toast("未找到该密钥，请刷新后重试。"); else connectOfficialKey(e.rawKey,e.id,false); });}
     public void createAccountKey(String name,long groupId){act(()->{ regular(); accountFlow.createKey(name,groupId); });}
     public void redeemCode(String code){act(()->{ regular(); accountFlow.redeem(code); });}
     public void loadSiteUsage(int days){ if(!closed && book!=null && normal==null) accountFlow.loadSiteUsage(days); }
     public void refreshAccount(){act(()->{ regular(); accountFlow.refreshAccount(()->{ if(spaces.linked() && !spaces.key().isEmpty()) fetchOfficialReport(spaces.key()); else publish(); }); });}
     public boolean isClosed(){ return closed; }
     public boolean isBusy(){ return !idle(); }
+    public boolean isGenerating(){ return generating(); }
     public boolean isTemporary(){ return normal!=null; }
     public void setBusy(boolean busy){ accountBusy=busy; }
     public void onAccountBalanceUpdated(){
@@ -381,8 +391,12 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     }
     public void syncBalanceOnResume(){ if(!closed && book!=null && normal==null && !generating()) accountFlow.syncSilentIfDue(15000L); }
     public void clearAccountAndLogout(){ logout(); }
-    public long currentGroupId(){ return spaces==null?0L:spaces.group; }
-    public String currentModel(){ return spaces==null?"":spaces.active.optString("model",""); }
+    public long currentGroupId(){ return cachedGroupId; }
+    public String currentModel(){ return cachedModel; }
+    private void handleReportDenied(String acctMsg,String rawMsg){
+        if(account.signedIn()) detachOfficialKey(acctMsg);
+        else if(normal==null){ logout(); toast(rawMsg); } else toast(rawMsg);
+    }
     private void fetchOfficialReport(String key){
         if(closed || spaces==null || !spaces.linked() || spaces.plaza!=null) return;
         if(reportRequest!=null){ reportRequest.cancelAsync(); reportRequest=null; }
@@ -391,18 +405,8 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         call.dispatch(io,main::post,Spaces.BASE,key,Spaces.route(Spaces.today()),null,null,null,(data,error)->{
             if(closed || reportRequest!=call) return;
             reportRequest=null;
-            if(error!=null){
-                if(error instanceof Relay.Denied){
-                    if(account.signedIn()) detachOfficialKey("当前通道密钥已失效，请在「账号与通道」切换或新建通道。");
-                    else { logout(); toast("官方密钥已失效，请重新登录。"); }
-                }
-                return;
-            }
-            if(Spaces.denied(data)){
-                if(account.signedIn()) detachOfficialKey("当前通道密钥状态异常，请在「账号与通道」切换或新建通道。");
-                else { logout(); toast("官方密钥状态异常，请重新登录。"); }
-                return;
-            }
+            if(error!=null){ if(error instanceof Relay.Denied) handleReportDenied("当前通道密钥已失效，请在「账号与通道」切换或新建通道。","官方密钥已失效，请重新登录。"); return; }
+            if(Spaces.denied(data)){ handleReportDenied("当前通道密钥状态异常，请在「账号与通道」切换或新建通道。","官方密钥状态异常，请重新登录。"); return; }
             spaces.report=data; spaces.end=Spaces.today(); publish();
         });
     }
@@ -412,7 +416,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         regular();
         JSONObject prevActive=spaces.active;
         String carry=captureLocalDraft();
-        official.select(group,model);
+        official.select(group,model); syncSavedMeta();
         boolean sameSpace=(prevActive==spaces.active);
         if(!sameSpace) applyCarriedDraft(carry);
         accountFlow.persistSession();
@@ -424,7 +428,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         if(account.signedIn()){ accountFlow.refreshAccount(()->{ if(spaces.linked() && !spaces.key().isEmpty()) fetchOfficialReport(spaces.key()); else publish(); }); return; }
         if(spaces.linked() && !spaces.key().isEmpty()){ fetchOfficialReport(spaces.key()); }
     });}
-    public void logout(){if(book==null) return;accountFlow.cancelPending();accountFlow.clearPersistedSession();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(io);spaces.leave();groups="[]";restore();}
+    public void logout(){if(book==null) return;accountFlow.cancelPending();accountFlow.clearPersistedSession();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(io);spaces.leave();syncSavedMeta();groups="[]";restore();}
     public void startActivity(Intent intent){launch.start(intent,0);}
     public void runOnUiThread(Runnable action){main.post(action);}
     public boolean isDestroyed(){return closed;}
@@ -489,5 +493,5 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
             });
         });
     }
-    public void close(){observer=null;pause();closed=true;epoch++;accountFlow.cancelPending();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(null);io.shutdown();}
+    public void close(){observer=null;pause();closed=true;epoch++;renewingForSend=false;sendRenewTicket++;accountFlow.close();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(null);io.shutdown();}
 }

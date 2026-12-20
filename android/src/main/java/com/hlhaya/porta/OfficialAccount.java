@@ -65,9 +65,24 @@ final class OfficialAccount {
     private volatile JSONObject siteUsage = new JSONObject();
     private volatile JSONArray redeemHistory = new JSONArray();
     private volatile int siteUsageDays = 30;
+    private long sessionGeneration = 0L;
+    private final java.util.concurrent.atomic.AtomicInteger usageSeq = new java.util.concurrent.atomic.AtomicInteger();
+    private volatile Runnable onSessionRotated;
     private volatile OfficialHttp.AgreementInfo agreement =
         new OfficialHttp.AgreementInfo(false, false, "", "", Collections.emptyList(), true, true, true);
     private final Object exchangeLock = new Object();
+
+    synchronized long sessionGeneration() { return sessionGeneration; }
+    synchronized long advanceSessionGeneration() { return ++sessionGeneration; }
+    void setOnSessionRotated(Runnable listener) { this.onSessionRotated = listener; }
+    private static void revokeQuietly(String rt) {
+        if (rt == null || rt.isEmpty()) return;
+        Thread t = new Thread(() -> {
+            try { OfficialHttp.requestRaw("POST", "/api/v1/auth/logout", new JSONObject().put("refresh_token", rt), null, null); }
+            catch (Exception ignored) { }
+        }, "porta-rt-revoke");
+        t.setDaemon(true); t.start();
+    }
 
     synchronized boolean signedIn() { return !accessToken.isEmpty(); }
     synchronized boolean pending2FA() { return !tempToken.isEmpty() && accessToken.isEmpty(); }
@@ -152,6 +167,10 @@ final class OfficialAccount {
     }
 
     Outcome login(String rawEmail, String password, String acceptedRevision) throws Exception {
+        return login(rawEmail, password, acceptedRevision, sessionGeneration());
+    }
+
+    Outcome login(String rawEmail, String password, String acceptedRevision, long expectedGen) throws Exception {
         String cleanedEmail = OfficialHttp.sanitizeInput(rawEmail);
         if (cleanedEmail.isEmpty() || !cleanedEmail.contains("@") || password == null || password.isEmpty()) {
             throw new Relay.Problem("请输入有效的邮箱和密码。");
@@ -165,33 +184,44 @@ final class OfficialAccount {
             String tmp = data.optString("temp_token", "").trim();
             if (tmp.isEmpty()) throw new Relay.Problem("服务端未返回两步验证会话，请稍后重试。");
             synchronized (this) {
+                if (sessionGeneration != expectedGen) throw new SessionExpired("登录已取消。");
                 clearLocked();
                 tempToken = tmp; agreementCookie = cookie;
                 maskedEmail = data.optString("user_email_masked", cleanedEmail);
             }
             return Outcome.NEED_2FA;
         }
-        applyAuthData(data);
+        applyAuthData(data, expectedGen);
         return Outcome.SIGNED_IN;
     }
 
     void register(String email, String password, String verifyCode, String promoCode, String acceptedRevision) throws Exception {
-        JSONObject data = OfficialAccountOps.register(email, password, verifyCode, promoCode, acceptedRevision);
-        applyAuthData(data);
+        register(email, password, verifyCode, promoCode, acceptedRevision, sessionGeneration());
     }
 
-    void verify2FA(String code) throws Exception {
-        String cleaned = code == null ? "" : code.trim();
+    void register(String email, String password, String verifyCode, String promoCode, String acceptedRevision, long expectedGen) throws Exception {
+        JSONObject data = OfficialAccountOps.register(email, password, verifyCode, promoCode, acceptedRevision);
+        applyAuthData(data, expectedGen);
+    }
+
+    void verify2FA(String code) throws Exception { verify2FA(code, sessionGeneration()); }
+
+    void verify2FA(String code, long expectedGen) throws Exception {
+        String cleaned = OfficialHttp.sanitizeInput(code);
         String tmp, cookie;
         synchronized (this) { tmp = tempToken; cookie = agreementCookie; }
         if (tmp.isEmpty()) throw new Relay.Problem("两步验证会话已失效，请重新登录。");
         if (!cleaned.matches("\\d{6}")) throw new Relay.Problem("请输入 6 位动态验证码。");
         JSONObject body = new JSONObject().put("temp_token", tmp).put("totp_code", cleaned);
         JSONObject data = OfficialHttp.requestObject("POST", "/api/v1/auth/login/2fa", body, null, null, cookie);
-        applyAuthData(data);
+        applyAuthData(data, expectedGen);
     }
 
     boolean restoreFromSaved(AccountSessionVault.Saved saved) throws Exception {
+        return restoreFromSaved(saved, sessionGeneration());
+    }
+
+    boolean restoreFromSaved(AccountSessionVault.Saved saved, long expectedGen) throws Exception {
         if (saved == null || saved.refreshToken.isEmpty()) return false;
         JSONObject data = OfficialHttp.requestObject(
             "POST", "/api/v1/auth/refresh",
@@ -201,6 +231,10 @@ final class OfficialAccount {
         String nextRt = data.optString("refresh_token", "").trim();
         if (nextAt.isEmpty()) return false;
         synchronized (this) {
+            if (sessionGeneration != expectedGen) {
+                if (!nextRt.isEmpty() && !nextRt.equals(saved.refreshToken)) revokeQuietly(nextRt);
+                return false;
+            }
             clearLocked();
             accessToken = nextAt;
             refreshToken = nextRt.isEmpty() ? saved.refreshToken : nextRt;
@@ -255,10 +289,16 @@ final class OfficialAccount {
             String nextAt = data.optString("access_token", "").trim();
             String nextRt = data.optString("refresh_token", "").trim();
             if (nextAt.isEmpty()) return false;
+            boolean updated;
             synchronized (this) {
                 if (!rt.equals(refreshToken)) return false;
                 accessToken = nextAt;
                 if (!nextRt.isEmpty()) refreshToken = nextRt;
+                updated = true;
+            }
+            if (updated) {
+                Runnable hook = onSessionRotated;
+                if (hook != null) hook.run();
             }
             return true;
         } catch (Exception ignored) { return false; }
@@ -320,12 +360,14 @@ final class OfficialAccount {
     }
 
     void refreshSiteUsage(int days) throws Exception {
-        siteUsageDays = days <= 7 ? 7 : days <= 30 ? 30 : 90;
-        JSONObject usage = withFreshJwt(jwt -> OfficialAccountOps.fetchSiteUsage(jwt, siteUsageDays));
+        final int targetDays = days <= 7 ? 7 : days <= 30 ? 30 : 90;
+        final int reqSeq = usageSeq.incrementAndGet();
+        JSONObject usage = withFreshJwt(jwt -> OfficialAccountOps.fetchSiteUsage(jwt, targetDays));
         JSONArray hist = null;
         try { hist = withFreshJwt(OfficialAccountOps::fetchRedeemHistory); } catch (Exception ignored) { }
         synchronized (this) {
-            if (accessToken.isEmpty()) return;
+            if (accessToken.isEmpty() || usageSeq.get() != reqSeq) return;
+            siteUsageDays = targetDays;
             siteUsage = usage;
             if (hist != null) redeemHistory = hist;
         }
@@ -402,7 +444,7 @@ final class OfficialAccount {
 
     void logout(Executor io) {
         String rt;
-        synchronized (this) { rt = refreshToken; clearLocked(); }
+        synchronized (this) { sessionGeneration++; rt = refreshToken; clearLocked(); }
         if (rt != null && !rt.isEmpty() && io != null) {
             io.execute(() -> {
                 try { OfficialHttp.requestRaw("POST", "/api/v1/auth/logout", new JSONObject().put("refresh_token", rt), null, null); }
@@ -418,14 +460,21 @@ final class OfficialAccount {
         siteUsage = new JSONObject(); redeemHistory = new JSONArray();
     }
 
-    private synchronized void applyAuthData(JSONObject data) throws Relay.Problem {
+    private void applyAuthData(JSONObject data, long expectedGen) throws Relay.Problem {
         String at = data.optString("access_token", "").trim();
+        String rt = data.optString("refresh_token", "").trim();
         if (at.isEmpty()) throw new Relay.Problem("登录响应缺少访问令牌，请稍后重试。");
-        clearLocked();
-        accessToken = at;
-        refreshToken = data.optString("refresh_token", "").trim();
-        JSONObject user = data.optJSONObject("user");
-        if (user != null) applyUserFieldsLocked(user);
+        synchronized (this) {
+            if (sessionGeneration != expectedGen) {
+                revokeQuietly(rt);
+                throw new SessionExpired("登录已取消。");
+            }
+            clearLocked();
+            accessToken = at;
+            refreshToken = rt;
+            JSONObject user = data.optJSONObject("user");
+            if (user != null) applyUserFieldsLocked(user);
+        }
     }
 
     private void applyUserFieldsLocked(JSONObject user) {

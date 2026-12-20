@@ -1,6 +1,7 @@
 package com.hlhaya.porta.ui.chat
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -26,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,8 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.hlhaya.porta.ui.PortaMarkStatic
+import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -41,6 +45,7 @@ import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
+import kotlinx.coroutines.delay
 
 /**
  * DeepSeek / ChatGPT-style initial reasoning pill displayed immediately after the user bubble
@@ -260,6 +265,139 @@ internal fun ReplyActionChip(
                 tint = if (enabled) colors.subText else colors.subText.copy(alpha = 0.3f),
                 modifier = Modifier.size(16.dp),
             )
+        }
+    }
+}
+
+@Composable
+internal fun PendingUserTurnBubble(content: String) {
+    val colors = LocalPortaColors.current
+    val motion = LocalPortaMotion.current
+    val density = LocalDensity.current
+    val progress = remember { Animatable(if (motion.enabled) 0f else 1f) }
+    LaunchedEffect(content) {
+        if (motion.enabled) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, motion.enterSpring())
+        } else {
+            progress.snapTo(1f)
+        }
+    }
+    val liftPx = with(density) { 14.dp.toPx() }
+    val bubbleShape = RoundedCornerShape(
+        topStart = PortaSpacing.radiusL,
+        topEnd = PortaSpacing.radiusL,
+        bottomStart = PortaSpacing.radiusL,
+        bottomEnd = PortaSpacing.space1,
+    )
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = PortaSpacing.space4)
+            .graphicsLayer {
+                val p = progress.value
+                alpha = p.coerceIn(0f, 1f)
+                translationY = (1f - p) * liftPx
+                val s = 0.96f + 0.04f * p
+                scaleX = s
+                scaleY = s
+            },
+        horizontalAlignment = Alignment.End,
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(max = 310.dp)
+                .clip(bubbleShape)
+                .background(colors.panelHi)
+                .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+        ) {
+            Text(
+                text = content,
+                color = colors.text,
+                style = PortaType.body,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun LiveAssistantBlock(
+    turnKey: Int,
+    modelName: String,
+    thought: String,
+    stream: String,
+    onOpenCodeViewer: (String, String) -> Unit,
+    onCopyFeedback: (String) -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val motion = LocalPortaMotion.current
+    val stillThinking = stream.isEmpty()
+    var elapsedSeconds by remember(turnKey) { mutableIntStateOf(0) }
+    LaunchedEffect(turnKey, stillThinking) {
+        while (stillThinking) {
+            delay(1000L)
+            elapsedSeconds++
+        }
+    }
+    val pulse = if (motion.enabled) {
+        val inf = rememberInfiniteTransition(label = "stream_pulse")
+        inf.animateFloat(
+            initialValue = 0.62f,
+            targetValue = 1.0f,
+            animationSpec = infiniteRepeatable(tween(920), RepeatMode.Reverse),
+            label = "pulse_alpha",
+        ).value
+    } else 1f
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4)) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+            modifier = Modifier.padding(bottom = PortaSpacing.space2),
+        ) {
+            PortaMarkStatic(
+                alpha = pulse,
+                modifier = Modifier.size(16.dp).graphicsLayer {
+                    val s = 0.95f + 0.08f * ((pulse - 0.62f) / 0.38f)
+                    scaleX = s; scaleY = s
+                },
+            )
+            Text(text = "PORTA", color = colors.subText, style = PortaType.monoMicro)
+            if (modelName.isNotBlank()) {
+                Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
+            }
+        }
+        if (thought.isEmpty() && stream.isEmpty()) {
+            ThinkingStatusPill(elapsedSeconds = elapsedSeconds)
+        } else {
+            if (thought.isNotBlank()) {
+                val thoughtLabel = when {
+                    stillThinking && elapsedSeconds > 0 -> "正在思考 · ${elapsedSeconds}s"
+                    stillThinking -> "正在思考…"
+                    elapsedSeconds > 0 -> "已深度思考（用时 ${elapsedSeconds}s）"
+                    else -> "已完成思考"
+                }
+                ThoughtCard(
+                    label = thoughtLabel,
+                    text = thought,
+                    streaming = stillThinking,
+                    autoCollapseOnFinish = true,
+                )
+                if (stream.isNotBlank()) {
+                    Spacer(Modifier.height(PortaSpacing.space3))
+                }
+            }
+            if (stream.isNotBlank()) {
+                RichMessageBody(
+                    markdown = stream,
+                    streaming = true,
+                    onOpenCodeViewer = onOpenCodeViewer,
+                    onCopyFeedback = onCopyFeedback,
+                )
+                Spacer(Modifier.height(PortaSpacing.space1))
+                CursorMark(color = colors.accent)
+            }
         }
     }
 }

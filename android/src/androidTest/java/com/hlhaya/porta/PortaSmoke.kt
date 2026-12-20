@@ -415,17 +415,52 @@ class PortaSmoke {
 
         // Login input sanitization & error mapping (code + reason + Chinese localized text + network errors)
         check(OfficialHttp.sanitizeInput(" \u200Buser@hlhaya.cn\u00A0 ") == "user@hlhaya.cn")
-        val mapErr = OfficialHttp::class.java.getDeclaredMethod(
-            "mapError", Int::class.javaPrimitiveType, String::class.java, String::class.java, String::class.java
-        ).apply { isAccessible = true }
-        val agByReason = mapErr.invoke(null, 403, "403", "terms required", "LOGIN_AGREEMENT_REQUIRED")
+        val agByReason = OfficialHttp.mapError(403, "403", "terms required", "LOGIN_AGREEMENT_REQUIRED", "/api/v1/auth/login")
         check(agByReason is OfficialHttp.AgreementRequired) { "agreement reason must map to AgreementRequired" }
-        val agChanged = mapErr.invoke(null, 409, "LOGIN_AGREEMENT_CHANGED", "changed", "")
+        val agChanged = OfficialHttp.mapError(409, "LOGIN_AGREEMENT_CHANGED", "changed", "", "/api/v1/auth/login")
         check(agChanged is OfficialHttp.AgreementRequired && agChanged.message?.contains("已更新") == true)
-        val zhBadCred = mapErr.invoke(null, 401, "401", "邮箱或密码错误", "") as Relay.Problem
+        val zhBadCred = OfficialHttp.mapError(401, "401", "邮箱或密码错误", "", "/api/v1/auth/login")
         check(zhBadCred.message?.contains("邮箱或密码不正确") == true)
+        val loginCred = OfficialHttp.mapError(401, "INVALID_CREDENTIALS", "invalid credentials", "", "/api/v1/auth/login")
+        check(loginCred !is Relay.Denied && loginCred.message?.contains("邮箱或密码不正确") == true)
+        val profile401 = OfficialHttp.mapError(401, "INVALID_CREDENTIALS", "invalid credentials", "", "/api/v1/user/profile")
+        check(profile401 is Relay.Denied) { "non-login 401 must remain Relay.Denied for JWT refresh" }
         check(OfficialHttp.describeNetworkError(java.net.SocketTimeoutException("timeout"), "fallback").contains("超时"))
         check(OfficialHttp.describeNetworkError(java.net.UnknownHostException("dns"), "fallback").contains("DNS"))
+
+        // Review regression guards: renewingForSend stop cancellation, Chinese issue messages, vault epoch guard
+        val renewF = PortaController::class.java.getDeclaredField("renewingForSend").apply { isAccessible = true }
+        val renewTicketF = PortaController::class.java.getDeclaredField("sendRenewTicket").apply { isAccessible = true }
+        ui.runOnIdle {
+            val prevTicket = renewTicketF.getInt(controller)
+            renewF.setBoolean(controller, true)
+            pendingF.set(controller, "续期中待发送")
+            controller.publish()
+            val renewingSnap = com.hlhaya.porta.ui.theme.parseSnapshot(controller.state())
+            check(renewingSnap.generating && renewingSnap.busy) { "renewingForSend must lock composer and show stop button" }
+            controller.stop()
+            val afterRenewStop = com.hlhaya.porta.ui.theme.parseSnapshot(controller.state())
+            check(!renewF.getBoolean(controller) && !afterRenewStop.generating) { "stop() must clear renewingForSend" }
+            check(afterRenewStop.pendingPrompt.isEmpty()) { "stop() must clear pendingPrompt during renew" }
+            check(renewTicketF.getInt(controller) > prevTicket) { "stop() must invalidate sendRenewTicket" }
+            check(afterRenewStop.event.contains("已取消发送") && !afterRenewStop.event.contains("计费"))
+        }
+
+        for (issue in AnswerVersions.Issue.values()) {
+            val msg = AnswerActions.issueMessage(issue)
+            check(msg.isNotBlank() && msg != issue.name) { "issue $issue must map to Chinese message, got: $msg" }
+        }
+
+        val vault = AccountSessionVault(ui.activity)
+        try {
+            val staleEpoch = vault.currentEpoch()
+            vault.clearAndAdvanceEpoch()
+            vault.saveAsync(AccountSessionVault.Saved("rt-stale-must-not-resurrect", 0L, 0L, "", "", ""), staleEpoch)
+            Thread.sleep(150L)
+            check(vault.load() == null) { "stale epoch saveAsync must not resurrect cleared session" }
+        } finally {
+            vault.close()
+        }
     }
 
     @Test fun swipeGestureAntiMisfireRules() {

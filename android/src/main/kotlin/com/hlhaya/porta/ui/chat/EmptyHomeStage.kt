@@ -83,26 +83,38 @@ internal fun EmptyHomeStage(
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
                         val cx = size.width * 0.5f
                         val cy = size.height * 0.45f
+                        val denomX = (size.width * 0.45f).coerceAtLeast(1f)
+                        val denomY = (size.height * 0.45f).coerceAtLeast(1f)
+                        var released = false
                         fingerActive = true
-                        targetLeanX = (maxLeanPx * tanh(((down.position.x - cx) / (size.width * 0.45f)).toDouble())).toFloat()
-                        targetLeanY = (maxLeanPx * tanh(((down.position.y - cy) / (size.height * 0.45f)).toDouble())).toFloat()
-                        while (true) {
-                            val ev = awaitPointerEvent(pass = PointerEventPass.Final)
-                            val ch = ev.changes.firstOrNull { it.id == down.id }
-                            if (ch == null || !ch.pressed || ev.changes.count { it.pressed } > 1) {
-                                val lx = targetLeanX
-                                val ly = targetLeanY
+                        targetLeanX = (maxLeanPx * tanh(((down.position.x - cx) / denomX).toDouble())).toFloat()
+                        targetLeanY = (maxLeanPx * tanh(((down.position.y - cy) / denomY).toDouble())).toFloat()
+                        try {
+                            while (true) {
+                                val ev = awaitPointerEvent(pass = PointerEventPass.Final)
+                                val ch = ev.changes.firstOrNull { it.id == down.id }
+                                if (ch == null || !ch.pressed || ev.changes.count { it.pressed } > 1) {
+                                    val lx = targetLeanX
+                                    val ly = targetLeanY
+                                    released = true
+                                    fingerActive = false
+                                    targetLeanX = 0f
+                                    targetLeanY = 0f
+                                    scope.launch {
+                                        launch { settleX.snapTo(lx); settleX.animateTo(0f, motion.springJelly()) }
+                                        launch { settleY.snapTo(ly); settleY.animateTo(0f, motion.springJelly()) }
+                                    }
+                                    break
+                                }
+                                targetLeanX = (maxLeanPx * tanh(((ch.position.x - cx) / denomX).toDouble())).toFloat()
+                                targetLeanY = (maxLeanPx * tanh(((ch.position.y - cy) / denomY).toDouble())).toFloat()
+                            }
+                        } finally {
+                            if (!released && fingerActive) {
                                 fingerActive = false
                                 targetLeanX = 0f
                                 targetLeanY = 0f
-                                scope.launch {
-                                    launch { settleX.snapTo(lx); settleX.animateTo(0f, motion.springJelly()) }
-                                    launch { settleY.snapTo(ly); settleY.animateTo(0f, motion.springJelly()) }
-                                }
-                                break
                             }
-                            targetLeanX = (maxLeanPx * tanh(((ch.position.x - cx) / (size.width * 0.45f)).toDouble())).toFloat()
-                            targetLeanY = (maxLeanPx * tanh(((ch.position.y - cy) / (size.height * 0.45f)).toDouble())).toFloat()
                         }
                     }
                 }

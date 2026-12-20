@@ -40,6 +40,8 @@ import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.SwipeGuardRules
 import com.hlhaya.porta.ui.components.TerminalStatusLine
 import com.hlhaya.porta.ui.components.portaDrawerOpenGesture
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.hlhaya.porta.ui.drawer.CreateProjectDialog
 import com.hlhaya.porta.ui.drawer.ImportProjectDialog
@@ -114,29 +116,32 @@ fun PortaApp(controller: PortaController) {
             var drawerOpen by remember { mutableStateOf(false) }
             var drawerMounted by remember { mutableStateOf(false) }
             var drawerDragging by remember { mutableStateOf(false) }
-            var drawerDragProgress by remember { mutableFloatStateOf(0f) }
             val drawerAnim = remember { Animatable(0f) }
+            var drawerAnimJob by remember { mutableStateOf<Job?>(null) }
             val uiScope = rememberCoroutineScope()
             val density = LocalDensity.current
 
-            LaunchedEffect(drawerOpen) {
-                if (!drawerDragging) {
-                    val target = if (drawerOpen) 1f else 0f
-                    if (motion.enabled) {
-                        drawerAnim.animateTo(target, if (drawerOpen) motion.enterSpring() else motion.exitTween(180))
-                    } else {
-                        drawerAnim.snapTo(target)
-                    }
+            LaunchedEffect(drawerOpen, drawerDragging) {
+                if ((drawerOpen || drawerDragging) && !drawerMounted) drawerMounted = true
+            }
+            val effectiveDrawerProgress = drawerAnim.value
+
+            fun updateDrawerDrag(progress: Float) {
+                drawerAnimJob?.cancel()
+                drawerDragging = true
+                if (!drawerMounted) drawerMounted = true
+                val clamped = progress.coerceIn(0f, 1f)
+                drawerAnimJob = uiScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                    drawerAnim.snapTo(clamped)
                 }
             }
-            val effectiveDrawerProgress = if (drawerDragging) drawerDragProgress else drawerAnim.value
-            if ((drawerOpen || effectiveDrawerProgress > 0.002f) && !drawerMounted) drawerMounted = true
 
-            fun settleDrawer(open: Boolean, fromProgress: Float = effectiveDrawerProgress) {
+            fun settleDrawer(open: Boolean) {
+                drawerAnimJob?.cancel()
                 drawerDragging = false
                 drawerOpen = open
-                uiScope.launch {
-                    drawerAnim.snapTo(fromProgress.coerceIn(0f, 1f))
+                if (open && !drawerMounted) drawerMounted = true
+                drawerAnimJob = uiScope.launch {
                     val target = if (open) 1f else 0f
                     if (motion.enabled) {
                         drawerAnim.animateTo(target, if (open) motion.enterSpring() else motion.exitTween(180))
@@ -203,9 +208,11 @@ fun PortaApp(controller: PortaController) {
             BoxWithConstraints(modifier = Modifier.fillMaxSize().background(colors.bg)) {
                 val drawerWidth = (maxWidth * 0.84f).coerceAtMost(340.dp)
                 val drawerWidthPx = with(density) { drawerWidth.toPx() }.coerceAtLeast(1f)
+                val imeVisible = WindowInsets.ime.getBottom(density) > 0
                 val canSwipeOpenDrawer = snapshot.ready &&
                     route == PortaRoute.CHAT &&
                     !drawerOpen &&
+                    !imeVisible &&
                     !showOpening &&
                     !plazaOpen &&
                     !createProjectOpen &&
@@ -235,18 +242,9 @@ fun PortaApp(controller: PortaController) {
                             .portaDrawerOpenGesture(
                                 enabled = canSwipeOpenDrawer,
                                 drawerWidthPx = drawerWidthPx,
-                                onDragStart = {
-                                    drawerMounted = true
-                                    drawerDragging = true
-                                    drawerDragProgress = 0f
-                                },
-                                onDragProgress = { p ->
-                                    drawerDragging = true
-                                    drawerDragProgress = p
-                                },
-                                onDragEnd = { commitOpen ->
-                                    settleDrawer(commitOpen, drawerDragProgress)
-                                },
+                                onDragStart = { updateDrawerDrag(0f) },
+                                onDragProgress = { p -> updateDrawerDrag(p) },
+                                onDragEnd = { commitOpen -> settleDrawer(commitOpen) },
                             )
                             .graphicsLayer {
                                 alpha = if (showOpening) openingReveal.floatValue else 1f
@@ -351,13 +349,8 @@ fun PortaApp(controller: PortaController) {
                             drawerWidth = drawerWidth,
                             snapshot = snapshot,
                             controller = controller,
-                            onDragProgress = { p ->
-                                drawerDragging = true
-                                drawerDragProgress = p
-                            },
-                            onDragEnd = { keepOpen ->
-                                settleDrawer(keepOpen, drawerDragProgress)
-                            },
+                            onDragProgress = { p -> updateDrawerDrag(p) },
+                            onDragEnd = { keepOpen -> settleDrawer(keepOpen) },
                             onDismiss = { settleDrawer(false) },
                             onOpenPlaza = { plazaOpen = true },
                             onOpenPersonal = { route = PortaRoute.PERSONAL },

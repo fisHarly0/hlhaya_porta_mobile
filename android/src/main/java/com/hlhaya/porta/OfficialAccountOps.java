@@ -32,7 +32,7 @@ final class OfficialAccountOps {
         String code = OfficialHttp.sanitizeInput(verifyCode);
         String promo = OfficialHttp.sanitizeInput(promoCode);
         String cookie = "";
-        String rev = acceptedRevision == null ? "" : acceptedRevision.trim();
+        String rev = OfficialHttp.sanitizeInput(acceptedRevision);
         if (!rev.isEmpty()) cookie = OfficialHttp.acceptAgreement(rev);
 
         JSONObject body = new JSONObject()
@@ -55,7 +55,7 @@ final class OfficialAccountOps {
     }
 
     static RedeemResult redeem(String accessToken, String rawCode) throws Exception {
-        String code = rawCode == null ? "" : rawCode.trim();
+        String code = OfficialHttp.sanitizeInput(rawCode);
         if (code.isEmpty()) throw new Relay.Problem("请输入兑换码。");
         JSONObject data = OfficialHttp.requestObject(
             "POST", "/api/v1/redeem",

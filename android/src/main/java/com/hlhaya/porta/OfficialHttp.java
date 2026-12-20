@@ -128,7 +128,7 @@ final class OfficialHttp {
             String code = res.json != null ? res.json.optString("code", "") : "";
             String msg = res.json != null ? res.json.optString("message", "") : "";
             String reason = res.json != null ? res.json.optString("reason", "") : "";
-            throw mapError(res.status, code, msg, reason);
+            throw mapError(res.status, code, msg, reason, "/api/v1/auth/login-agreement/accept");
         }
         JSONObject data = res.json != null ? res.json.optJSONObject("data") : null;
         if (data != null && !data.optBoolean("required", true)) return "";
@@ -156,10 +156,10 @@ final class OfficialHttp {
         JSONObject env = requestRaw(method, path, body, bearer, idempotencyKey, cookie);
         Object rawCode = env.opt("code");
         if (rawCode instanceof Number && ((Number) rawCode).intValue() != 0) {
-            throw mapError(((Number) rawCode).intValue(), "", env.optString("message", ""), env.optString("reason", ""));
+            throw mapError(((Number) rawCode).intValue(), "", env.optString("message", ""), env.optString("reason", ""), path);
         }
         if (rawCode instanceof String && !((String) rawCode).isEmpty()) {
-            throw mapError(400, (String) rawCode, env.optString("message", ""), env.optString("reason", ""));
+            throw mapError(400, (String) rawCode, env.optString("message", ""), env.optString("reason", ""), path);
         }
         Object data = env.opt("data");
         return data == null || data == JSONObject.NULL ? new JSONObject() : data;
@@ -175,7 +175,7 @@ final class OfficialHttp {
             String code = res.json != null ? res.json.optString("code", "") : "";
             String msg = res.json != null ? res.json.optString("message", "") : "";
             String reason = res.json != null ? res.json.optString("reason", "") : "";
-            throw mapError(res.status, code, msg, reason);
+            throw mapError(res.status, code, msg, reason, path);
         }
         return res.json != null ? res.json : new JSONObject();
     }
@@ -245,7 +245,11 @@ final class OfficialHttp {
         }
     }
 
-    private static Relay.Problem mapError(int status, String code, String message, String reason) {
+    static boolean isLoginAuthPath(String path) {
+        return path != null && path.contains("/api/v1/auth/login");
+    }
+
+    static Relay.Problem mapError(int status, String code, String message, String reason, String path) {
         String upperCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         String upperReason = reason == null ? "" : reason.trim().toUpperCase(Locale.ROOT);
         if (upperCode.startsWith("LOGIN_AGREEMENT_") || upperReason.startsWith("LOGIN_AGREEMENT_")) {
@@ -264,10 +268,12 @@ final class OfficialHttp {
         if (lower.contains("2fa") || lower.contains("totp")) {
             return new Relay.Problem("动态验证码无效或已过期，请核对后重试。");
         }
-        if ("INVALID_CREDENTIALS".equals(upperReason) || "INVALID_CREDENTIALS".equals(upperCode)
-            || (lower.contains("invalid") && (lower.contains("email") || lower.contains("password") || lower.contains("credential")))
-            || (message != null && (message.contains("密码错误") || message.contains("邮箱或密码")))) {
-            return new Relay.Problem("邮箱或密码不正确，请核对后重试。");
+        if (status != 401 || isLoginAuthPath(path)) {
+            if ("INVALID_CREDENTIALS".equals(upperReason) || "INVALID_CREDENTIALS".equals(upperCode)
+                || (lower.contains("invalid") && (lower.contains("email") || lower.contains("password") || lower.contains("credential")))
+                || (message != null && (message.contains("密码错误") || message.contains("邮箱或密码")))) {
+                return new Relay.Problem("邮箱或密码不正确，请核对后重试。");
+            }
         }
         if ("REDEEM_CODE_NOT_FOUND".equals(upperCode) || lower.contains("redeem code not found")) {
             return new Relay.Problem("兑换码不存在，请核对是否输入有误。");

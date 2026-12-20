@@ -7,6 +7,9 @@ import android.security.keystore.KeyProperties;
 import android.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
@@ -42,9 +45,39 @@ final class AccountSessionVault {
     }
 
     private final SharedPreferences prefs;
+    private final ExecutorService writer = Executors.newSingleThreadExecutor();
+    private final AtomicLong writeEpoch = new AtomicLong();
 
     AccountSessionVault(Context context) {
         prefs = context.getApplicationContext().getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+    }
+
+    long currentEpoch() { return writeEpoch.get(); }
+
+    void saveAsync(Saved saved, long expectedEpoch) {
+        if (saved == null || saved.refreshToken.isEmpty() || writer.isShutdown()) return;
+        try {
+            writer.execute(() -> {
+                synchronized (this) {
+                    if (writeEpoch.get() != expectedEpoch) return;
+                    saveLocked(saved);
+                }
+            });
+        } catch (Exception ignored) { }
+    }
+
+    void clearAndAdvanceEpoch() {
+        writeEpoch.incrementAndGet();
+        if (writer.isShutdown()) {
+            clearLocked();
+            return;
+        }
+        try { writer.execute(this::clearLocked); } catch (Exception ignored) { }
+    }
+
+    void close() {
+        writeEpoch.incrementAndGet();
+        writer.shutdown();
     }
 
     private SecretKey secretKey(boolean create) throws Exception {
@@ -82,6 +115,10 @@ final class AccountSessionVault {
             clear();
             return;
         }
+        saveLocked(saved);
+    }
+
+    private void saveLocked(Saved saved) {
         try {
             JSONObject obj = new JSONObject()
                 .put("rt", saved.refreshToken)
@@ -131,6 +168,11 @@ final class AccountSessionVault {
     }
 
     synchronized void clear() {
+        writeEpoch.incrementAndGet();
+        clearLocked();
+    }
+
+    private synchronized void clearLocked() {
         try { prefs.edit().clear().commit(); } catch (Exception ignored) { }
     }
 }

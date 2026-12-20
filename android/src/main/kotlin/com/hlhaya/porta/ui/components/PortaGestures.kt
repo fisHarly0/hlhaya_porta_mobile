@@ -3,16 +3,28 @@ package com.hlhaya.porta.ui.components
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.Dp
@@ -87,10 +99,18 @@ object SwipeGuardRules {
 @Composable
 fun rememberTouchExplorationEnabled(): Boolean {
     val context = LocalContext.current
-    return remember(context) {
-        val am = context.getSystemService(AccessibilityManager::class.java)
-        am?.isTouchExplorationEnabled == true
+    val am = remember(context) { context.getSystemService(AccessibilityManager::class.java) }
+    var enabled by remember(am) { mutableStateOf(am?.isTouchExplorationEnabled == true) }
+    DisposableEffect(am) {
+        if (am == null) return@DisposableEffect onDispose {}
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { active ->
+            enabled = active
+        }
+        enabled = am.isTouchExplorationEnabled
+        am.addTouchExplorationStateChangeListener(listener)
+        onDispose { am.removeTouchExplorationStateChangeListener(listener) }
     }
+    return enabled
 }
 
 /**
@@ -111,12 +131,19 @@ fun Modifier.portaDrawerOpenGesture(
     onDragEnd: (commitOpen: Boolean) -> Unit,
 ): Modifier = composed {
     val density = LocalDensity.current
+    val layoutDir = LocalLayoutDirection.current
     val view = LocalView.current
     val viewConfig = LocalViewConfiguration.current
     val touchExploration = rememberTouchExplorationEnabled()
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragProgress by rememberUpdatedState(onDragProgress)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val edgePx = with(density) { SwipeGuardRules.SYSTEM_EDGE_EXCLUSION_DP.dp.toPx() }
-    val topPx = with(density) { topExclusion.toPx() }
-    val bottomPx = with(density) { bottomExclusion.toPx() }
+    val leftEdgePx by rememberUpdatedState(maxOf(edgePx, WindowInsets.systemGestures.getLeft(density, layoutDir).toFloat()))
+    val rightEdgePx by rememberUpdatedState(maxOf(edgePx, WindowInsets.systemGestures.getRight(density, layoutDir).toFloat()))
+    val topPx by rememberUpdatedState(with(density) { topExclusion.toPx() } + WindowInsets.statusBars.getTop(density))
+    val bottomPx by rememberUpdatedState(with(density) { bottomExclusion.toPx() } +
+        maxOf(WindowInsets.navigationBars.getBottom(density), WindowInsets.ime.getBottom(density)))
     val slopPx = viewConfig.touchSlop
     val longPressMs = viewConfig.longPressTimeoutMillis
 
@@ -130,8 +157,8 @@ fun Modifier.portaDrawerOpenGesture(
                 val widthPx = size.width.toFloat()
                 val heightPx = size.height.toFloat()
 
-                // Guard 1: system edge back zone + top bar + composer zone
-                if (SwipeGuardRules.isInSystemEdgeZone(startPos.x, widthPx, edgePx)) return@awaitEachGesture
+                // Guard 1: system edge back zone + top bar + composer/keyboard zone
+                if (startPos.x < leftEdgePx || startPos.x > (widthPx - rightEdgePx)) return@awaitEachGesture
                 if (startPos.y < topPx || startPos.y > (heightPx - bottomPx)) return@awaitEachGesture
 
                 val downUptime = down.uptimeMillis
@@ -141,67 +168,81 @@ fun Modifier.portaDrawerOpenGesture(
                 var totalDx = 0f
                 var totalDy = 0f
                 var locked = false
+                var settled = false
                 var crossedDetent = false
                 var progress = 0f
 
-                while (true) {
-                    val event = awaitPointerEvent(pass = PointerEventPass.Main)
-                    val activeCount = event.changes.count { it.pressed }
-                    if (activeCount > 1) {
-                        if (locked) onDragEnd(false)
-                        return@awaitEachGesture
-                    }
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(pass = if (locked) PointerEventPass.Initial else PointerEventPass.Main)
+                        val activeCount = event.changes.count { it.pressed }
+                        if (activeCount > 1) {
+                            if (locked && !settled) { settled = true; currentOnDragEnd(false) }
+                            return@awaitEachGesture
+                        }
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            if (locked) {
+                                val cleanRelease = change.changedToUp()
+                                change.consume()
+                                settled = true
+                                val commit = if (cleanRelease) {
+                                    val vxDp = tracker.calculateVelocity().x / density.density
+                                    SwipeGuardRules.shouldCommitDrawer(opening = true, progress = progress, velocityXDpPerSec = vxDp)
+                                } else false
+                                currentOnDragEnd(commit)
+                            }
+                            break
+                        }
+
+                        // Guard 2: if a child (code fence, wide table, math card, slider) consumed it, yield cleanly
+                        if (!locked && change.isConsumed) return@awaitEachGesture
+
+                        val delta = change.positionChange()
+                        totalDx += delta.x
+                        totalDy += delta.y
+                        tracker.addPosition(change.uptimeMillis, change.position)
+
+                        if (!locked) {
+                            if (SwipeGuardRules.shouldCancelToVertical(totalDx, totalDy, slopPx)) {
+                                return@awaitEachGesture
+                            }
+                            if (totalDx < -slopPx) {
+                                // Leftward movement belongs to message swipe-to-quote or horizontal child
+                                return@awaitEachGesture
+                            }
+                            val elapsed = change.uptimeMillis - downUptime
+                            if (totalDx > 0f && SwipeGuardRules.shouldLockHorizontal(
+                                    dx = totalDx,
+                                    dy = totalDy,
+                                    slopPx = slopPx,
+                                    ratio = SwipeGuardRules.HORIZONTAL_LOCK_RATIO,
+                                    elapsedMs = elapsed,
+                                    longPressTimeoutMs = longPressMs,
+                                )
+                            ) {
+                                locked = true
+                                currentOnDragStart()
+                                change.consume()
+                            }
+                        }
+
                         if (locked) {
-                            val vxDp = tracker.calculateVelocity().x / density.density
-                            onDragEnd(SwipeGuardRules.shouldCommitDrawer(opening = true, progress = progress, velocityXDpPerSec = vxDp))
-                        }
-                        break
-                    }
-
-                    // Guard 2: if a child (code fence, wide table, math card, slider) consumed it, yield cleanly
-                    if (!locked && change.isConsumed) return@awaitEachGesture
-
-                    val delta = change.positionChange()
-                    totalDx += delta.x
-                    totalDy += delta.y
-                    tracker.addPosition(change.uptimeMillis, change.position)
-
-                    if (!locked) {
-                        if (SwipeGuardRules.shouldCancelToVertical(totalDx, totalDy, slopPx)) {
-                            return@awaitEachGesture
-                        }
-                        if (totalDx < -slopPx) {
-                            // Leftward movement belongs to message swipe-to-quote or horizontal child
-                            return@awaitEachGesture
-                        }
-                        val elapsed = change.uptimeMillis - downUptime
-                        if (totalDx > 0f && SwipeGuardRules.shouldLockHorizontal(
-                                dx = totalDx,
-                                dy = totalDy,
-                                slopPx = slopPx,
-                                ratio = SwipeGuardRules.HORIZONTAL_LOCK_RATIO,
-                                elapsedMs = elapsed,
-                                longPressTimeoutMs = longPressMs,
-                            )
-                        ) {
-                            locked = true
-                            onDragStart()
                             change.consume()
+                            val effectiveDx = (totalDx - slopPx).coerceAtLeast(0f)
+                            progress = (effectiveDx / drawerWidthPx).coerceIn(0f, 1f)
+                            val pastDetent = progress >= SwipeGuardRules.DRAWER_COMMIT_FRACTION
+                            if (pastDetent != crossedDetent) {
+                                crossedDetent = pastDetent
+                                PortaHaptics.tick(view)
+                            }
+                            currentOnDragProgress(progress)
                         }
                     }
-
-                    if (locked) {
-                        change.consume()
-                        val effectiveDx = (totalDx - slopPx).coerceAtLeast(0f)
-                        progress = (effectiveDx / drawerWidthPx).coerceIn(0f, 1f)
-                        val pastDetent = progress >= SwipeGuardRules.DRAWER_COMMIT_FRACTION
-                        if (pastDetent != crossedDetent) {
-                            crossedDetent = pastDetent
-                            PortaHaptics.tick(view)
-                        }
-                        onDragProgress(progress)
+                } finally {
+                    if (locked && !settled) {
+                        settled = true
+                        currentOnDragEnd(false)
                     }
                 }
             }
@@ -224,6 +265,9 @@ fun Modifier.portaDrawerCloseGesture(
     val view = LocalView.current
     val viewConfig = LocalViewConfiguration.current
     val touchExploration = rememberTouchExplorationEnabled()
+    val currentProgressProvider by rememberUpdatedState(currentProgress)
+    val currentOnDragProgress by rememberUpdatedState(onDragProgress)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val slopPx = viewConfig.touchSlop
     val longPressMs = viewConfig.longPressTimeoutMillis
 
@@ -234,66 +278,80 @@ fun Modifier.portaDrawerCloseGesture(
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                 val downUptime = down.uptimeMillis
-                val startProgress = currentProgress().coerceIn(0f, 1f)
+                val startProgress = currentProgressProvider().coerceIn(0f, 1f)
                 val tracker = VelocityTracker()
                 tracker.addPosition(down.uptimeMillis, down.position)
 
                 var totalDx = 0f
                 var totalDy = 0f
                 var locked = false
+                var settled = false
                 var crossedDetent = false
                 var progress = startProgress
 
-                while (true) {
-                    val event = awaitPointerEvent(pass = PointerEventPass.Main)
-                    if (event.changes.count { it.pressed } > 1) {
-                        if (locked) onDragEnd(true)
-                        return@awaitEachGesture
-                    }
-                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!change.pressed) {
-                        if (locked) {
-                            val vxDp = tracker.calculateVelocity().x / density.density
-                            onDragEnd(SwipeGuardRules.shouldCommitDrawer(opening = false, progress = progress, velocityXDpPerSec = vxDp))
-                        }
-                        break
-                    }
-                    if (!locked && change.isConsumed) return@awaitEachGesture
-
-                    val delta = change.positionChange()
-                    totalDx += delta.x
-                    totalDy += delta.y
-                    tracker.addPosition(change.uptimeMillis, change.position)
-
-                    if (!locked) {
-                        if (SwipeGuardRules.shouldCancelToVertical(totalDx, totalDy, slopPx)) {
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(pass = if (locked) PointerEventPass.Initial else PointerEventPass.Main)
+                        if (event.changes.count { it.pressed } > 1) {
+                            if (locked && !settled) { settled = true; currentOnDragEnd(true) }
                             return@awaitEachGesture
                         }
-                        val elapsed = change.uptimeMillis - downUptime
-                        if (totalDx < 0f && SwipeGuardRules.shouldLockHorizontal(
-                                dx = totalDx,
-                                dy = totalDy,
-                                slopPx = slopPx,
-                                ratio = SwipeGuardRules.HORIZONTAL_LOCK_RATIO,
-                                elapsedMs = elapsed,
-                                longPressTimeoutMs = longPressMs,
-                            )
-                        ) {
-                            locked = true
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            if (locked) {
+                                val cleanRelease = change.changedToUp()
+                                change.consume()
+                                settled = true
+                                val keepOpen = if (cleanRelease) {
+                                    val vxDp = tracker.calculateVelocity().x / density.density
+                                    SwipeGuardRules.shouldCommitDrawer(opening = false, progress = progress, velocityXDpPerSec = vxDp)
+                                } else true
+                                currentOnDragEnd(keepOpen)
+                            }
+                            break
+                        }
+                        if (!locked && change.isConsumed) return@awaitEachGesture
+
+                        val delta = change.positionChange()
+                        totalDx += delta.x
+                        totalDy += delta.y
+                        tracker.addPosition(change.uptimeMillis, change.position)
+
+                        if (!locked) {
+                            if (SwipeGuardRules.shouldCancelToVertical(totalDx, totalDy, slopPx)) {
+                                return@awaitEachGesture
+                            }
+                            val elapsed = change.uptimeMillis - downUptime
+                            if (totalDx < 0f && SwipeGuardRules.shouldLockHorizontal(
+                                    dx = totalDx,
+                                    dy = totalDy,
+                                    slopPx = slopPx,
+                                    ratio = SwipeGuardRules.HORIZONTAL_LOCK_RATIO,
+                                    elapsedMs = elapsed,
+                                    longPressTimeoutMs = longPressMs,
+                                )
+                            ) {
+                                locked = true
+                                change.consume()
+                            }
+                        }
+
+                        if (locked) {
                             change.consume()
+                            val effectiveDx = (totalDx + slopPx).coerceAtMost(0f)
+                            progress = (startProgress + effectiveDx / drawerWidthPx).coerceIn(0f, 1f)
+                            val pastClose = (1f - progress) >= SwipeGuardRules.DRAWER_COMMIT_FRACTION
+                            if (pastClose != crossedDetent) {
+                                crossedDetent = pastClose
+                                PortaHaptics.tick(view)
+                            }
+                            currentOnDragProgress(progress)
                         }
                     }
-
-                    if (locked) {
-                        change.consume()
-                        val effectiveDx = (totalDx + slopPx).coerceAtMost(0f)
-                        progress = (startProgress + effectiveDx / drawerWidthPx).coerceIn(0f, 1f)
-                        val pastClose = (1f - progress) >= SwipeGuardRules.DRAWER_COMMIT_FRACTION
-                        if (pastClose != crossedDetent) {
-                            crossedDetent = pastClose
-                            PortaHaptics.tick(view)
-                        }
-                        onDragProgress(progress)
+                } finally {
+                    if (locked && !settled) {
+                        settled = true
+                        currentOnDragEnd(true)
                     }
                 }
             }

@@ -13,6 +13,7 @@ final class AccountFlow {
     interface Host {
         boolean isClosed();
         boolean isBusy();
+        boolean isGenerating();
         boolean isTemporary();
         void setBusy(boolean busy);
         void toast(String text);
@@ -39,16 +40,23 @@ final class AccountFlow {
         this.sessionVault = new AccountSessionVault(context);
         this.io = io;
         this.main = main;
+        this.account.setOnSessionRotated(this::persistSession);
     }
 
     void cancelPending() { seq++; }
 
-    void persistSession() {
-        AccountSessionVault.Saved saved = account.savedSession(host.currentGroupId(), host.currentModel());
-        if (saved != null) sessionVault.save(saved);
+    void close() {
+        cancelPending();
+        sessionVault.close();
     }
 
-    void clearPersistedSession() { sessionVault.clear(); }
+    void persistSession() {
+        long vEpoch = sessionVault.currentEpoch();
+        AccountSessionVault.Saved saved = account.savedSession(host.currentGroupId(), host.currentModel());
+        if (saved != null) sessionVault.saveAsync(saved, vEpoch);
+    }
+
+    void clearPersistedSession() { sessionVault.clearAndAdvanceEpoch(); }
 
     void loadAgreement() {
         io.execute(() -> {
@@ -59,18 +67,20 @@ final class AccountFlow {
 
     void tryAutoRestore() {
         int ticket = ++seq;
+        long gen = account.sessionGeneration();
+        long vEpoch = sessionVault.currentEpoch();
         io.execute(() -> {
             AccountSessionVault.Saved saved = sessionVault.load();
-            if (saved == null || saved.refreshToken.isEmpty() || ticket != seq) return;
+            if (saved == null || saved.refreshToken.isEmpty() || ticket != seq || account.sessionGeneration() != gen) return;
             try {
-                if (!account.restoreFromSaved(saved)) {
-                    if (ticket == seq) sessionVault.clear();
+                if (!account.restoreFromSaved(saved, gen)) {
+                    if (ticket == seq && account.sessionGeneration() == gen) sessionVault.clearAndAdvanceEpoch();
                     return;
                 }
                 // Persist rotated refresh token immediately before network calls that might transiently fail.
                 AccountSessionVault.Saved rotated = account.savedSession(saved.groupId, saved.model);
-                if (rotated != null && ticket == seq) sessionVault.save(rotated);
-                if (ticket != seq) return;
+                if (rotated != null && ticket == seq) sessionVault.saveAsync(rotated, vEpoch);
+                if (ticket != seq || account.sessionGeneration() != gen) return;
                 Plaza plaza = null;
                 try {
                     plaza = account.tryStartPortaSession();
@@ -80,11 +90,12 @@ final class AccountFlow {
                     // Keep restored account session even if channel list temporarily times out.
                 }
                 AccountSessionVault.Saved finalSaved = account.savedSession(saved.groupId, saved.model);
-                if (finalSaved != null && ticket == seq) sessionVault.save(finalSaved);
+                if (finalSaved != null && ticket == seq) sessionVault.saveAsync(finalSaved, vEpoch);
                 Plaza readyPlaza = plaza;
                 main.post(() -> {
-                    if (host.isClosed() || ticket != seq || host.isTemporary()) {
+                    if (host.isClosed() || ticket != seq || host.isTemporary() || host.isGenerating()) {
                         if (readyPlaza != null) new Thread(readyPlaza::revoke).start();
+                        if (!host.isClosed()) host.publish();
                         return;
                     }
                     if (readyPlaza != null) {
@@ -99,8 +110,8 @@ final class AccountFlow {
                     loadSiteUsage(30);
                 });
             } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
-                if (ticket == seq) {
-                    sessionVault.clear();
+                if (ticket == seq && account.sessionGeneration() == gen) {
+                    sessionVault.clearAndAdvanceEpoch();
                     account.logout(null);
                     main.post(() -> { if (!host.isClosed() && ticket == seq) host.publish(); });
                 }
@@ -112,6 +123,7 @@ final class AccountFlow {
 
     void login(String email, String password, String acceptedRevision) {
         int ticket = ++seq;
+        long gen = account.advanceSessionGeneration();
         host.setBusy(true);
         host.toast("正在登录 hlhaya 账号…");
         io.execute(() -> {
@@ -126,7 +138,7 @@ final class AccountFlow {
                         throw new OfficialHttp.AgreementRequired("请先阅读并同意 hlhaya 服务条款与免责声明后再登录。");
                     }
                 }
-                if (account.login(email, password, rev) == OfficialAccount.Outcome.NEED_2FA) {
+                if (account.login(email, password, rev, gen) == OfficialAccount.Outcome.NEED_2FA) {
                     main.post(() -> {
                         if (!host.isClosed() && ticket == seq) {
                             host.setBusy(false);
@@ -144,11 +156,12 @@ final class AccountFlow {
 
     void verify2FA(String code) {
         int ticket = ++seq;
+        long gen = account.sessionGeneration();
         host.setBusy(true);
         host.toast("正在验证动态码…");
         io.execute(() -> {
             try {
-                account.verify2FA(code);
+                account.verify2FA(code, gen);
                 completeSignIn(ticket, "两步验证通过，已登录 hlhaya");
             } catch (Exception error) {
                 handleAuthError(ticket, error, false);
@@ -181,11 +194,12 @@ final class AccountFlow {
 
     void register(String email, String password, String verifyCode, String promoCode, String acceptedRevision) {
         int ticket = ++seq;
+        long gen = account.advanceSessionGeneration();
         host.setBusy(true);
         host.toast("正在注册 hlhaya 账号…");
         io.execute(() -> {
             try {
-                account.register(email, password, verifyCode, promoCode, acceptedRevision);
+                account.register(email, password, verifyCode, promoCode, acceptedRevision, gen);
                 completeSignIn(ticket, "注册成功，已自动登录 hlhaya");
             } catch (Exception error) {
                 handleAuthError(ticket, error, false);
@@ -293,6 +307,34 @@ final class AccountFlow {
         });
     }
 
+    void refreshAccountQuiet() {
+        if (!account.signedIn()) return;
+        long gen = account.sessionGeneration();
+        io.execute(() -> {
+            try {
+                account.refreshAccountData();
+                if (account.sessionGeneration() != gen) return;
+                lastSilentSyncMs = System.currentTimeMillis();
+                persistSession();
+                main.post(() -> { if (!host.isClosed() && account.sessionGeneration() == gen) host.publish(); });
+            } catch (Exception ignored) { }
+        });
+    }
+
+    private void handleSignInRevoked(int ticket, Exception revoked) {
+        if (ticket == seq) {
+            sessionVault.clearAndAdvanceEpoch();
+            account.logout(null);
+        }
+        main.post(() -> {
+            if (host.isClosed() || ticket != seq) return;
+            host.setBusy(false);
+            host.toast(revoked instanceof OfficialAccount.SessionExpired
+                ? revoked.getMessage()
+                : "登录会话校验未通过，请重新登录。");
+        });
+    }
+
     private void completeSignIn(int ticket, String fallbackToast) {
         lastSilentSyncMs = System.currentTimeMillis();
         persistSession();
@@ -301,21 +343,14 @@ final class AccountFlow {
         try {
             plaza = account.tryStartPortaSession();
         } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
-            if (ticket == seq) {
-                sessionVault.clear();
-                account.logout(null);
-            }
-            main.post(() -> {
-                if (host.isClosed() || ticket != seq) return;
-                host.setBusy(false);
-                host.toast(revoked instanceof OfficialAccount.SessionExpired
-                    ? revoked.getMessage()
-                    : "登录会话校验未通过，请重新登录。");
-            });
+            handleSignInRevoked(ticket, revoked);
             return;
         } catch (Exception firstErr) {
             try {
                 plaza = account.tryStartPortaSession();
+            } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
+                handleSignInRevoked(ticket, revoked);
+                return;
             } catch (Exception secondErr) {
                 channelLoadFailed = true;
             }

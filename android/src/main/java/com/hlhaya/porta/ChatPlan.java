@@ -18,6 +18,11 @@ final class ChatPlan {
         this.prefix=prefix; this.prompt=prompt; this.history=selection.rows;
         turns=selection.indices; excerpts=selection.excerpts;
     }
+    static String cleanEffort(String raw) {
+        if (raw == null) return "";
+        String v = raw.trim().toLowerCase(java.util.Locale.ROOT);
+        return ("none".equals(v) || "low".equals(v) || "medium".equals(v) || "high".equals(v) || "xhigh".equals(v)) ? v : "";
+    }
     static ChatPlan forChat(ChatBook book,int index,int end,String prompt,String model) throws Exception {
         if(index<0 || index>book.size() || index<book.size() && book.trash(index)) throw new IllegalArgumentException();
         JSONObject project=MobileLibrary.project(book,index);

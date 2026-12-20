@@ -7,9 +7,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FormatQuote
@@ -20,15 +22,18 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.dp
@@ -52,12 +57,16 @@ fun SwipeToQuoteContainer(
     val colors = LocalPortaColors.current
     val motion = LocalPortaMotion.current
     val density = LocalDensity.current
+    val layoutDir = LocalLayoutDirection.current
     val view = LocalView.current
     val viewConfig = LocalViewConfiguration.current
     val scope = rememberCoroutineScope()
     val touchExploration = rememberTouchExplorationEnabled()
+    val currentOnQuote by rememberUpdatedState(onQuote)
 
     val edgePx = with(density) { SwipeGuardRules.SYSTEM_EDGE_EXCLUSION_DP.dp.toPx() }
+    val leftEdgePx by rememberUpdatedState(maxOf(edgePx, WindowInsets.systemGestures.getLeft(density, layoutDir).toFloat()))
+    val rightEdgePx by rememberUpdatedState(maxOf(edgePx, WindowInsets.systemGestures.getRight(density, layoutDir).toFloat()))
     val thresholdPx = with(density) { SwipeGuardRules.QUOTE_THRESHOLD_DP.dp.toPx() }
     val maxPullPx = with(density) { SwipeGuardRules.QUOTE_MAX_OFFSET_DP.dp.toPx() }
     val slopPx = viewConfig.touchSlop
@@ -67,6 +76,17 @@ fun SwipeToQuoteContainer(
     var isDragging by remember { mutableStateOf(false) }
     var dragPullPx by remember { mutableFloatStateOf(0f) }
     var armed by remember { mutableStateOf(false) }
+
+    fun resetAndSettle() {
+        val releaseFrom = dragPullPx
+        isDragging = false
+        dragPullPx = 0f
+        armed = false
+        scope.launch {
+            settleAnim.snapTo(releaseFrom)
+            settleAnim.animateTo(0f, motion.springJelly())
+        }
+    }
 
     val badgePop by animateFloatAsState(
         targetValue = if (armed) 1.08f else 1f,
@@ -83,89 +103,87 @@ fun SwipeToQuoteContainer(
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
                         val widthPx = size.width.toFloat()
-                        if (SwipeGuardRules.isInSystemEdgeZone(down.position.x, widthPx, edgePx)) {
+                        if (down.position.x < leftEdgePx || down.position.x > (widthPx - rightEdgePx)) {
                             return@awaitEachGesture
                         }
                         val downUptime = down.uptimeMillis
                         var totalDx = 0f
                         var totalDy = 0f
                         var locked = false
+                        var settled = false
                         var triggeredDetent = false
 
-                        while (true) {
-                            val event = awaitPointerEvent(pass = PointerEventPass.Main)
-                            if (event.changes.count { it.pressed } > 1) {
-                                if (locked) {
-                                    val releaseFrom = dragPullPx
-                                    isDragging = false
-                                    dragPullPx = 0f
-                                    armed = false
-                                    scope.launch {
-                                        settleAnim.snapTo(releaseFrom)
-                                        settleAnim.animateTo(0f, motion.springJelly())
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent(pass = if (locked) PointerEventPass.Initial else PointerEventPass.Main)
+                                if (event.changes.count { it.pressed } > 1) {
+                                    if (locked && !settled) {
+                                        settled = true
+                                        resetAndSettle()
                                     }
-                                }
-                                return@awaitEachGesture
-                            }
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (locked) {
-                                    val releaseFrom = dragPullPx
-                                    val shouldTrigger = triggeredDetent
-                                    isDragging = false
-                                    dragPullPx = 0f
-                                    armed = false
-                                    scope.launch {
-                                        settleAnim.snapTo(releaseFrom)
-                                        settleAnim.animateTo(0f, motion.springJelly())
-                                    }
-                                    if (shouldTrigger) {
-                                        onQuote()
-                                    }
-                                }
-                                break
-                            }
-                            if (!locked && change.isConsumed) return@awaitEachGesture
-
-                            val delta = change.positionChange()
-                            totalDx += delta.x
-                            totalDy += delta.y
-
-                            if (!locked) {
-                                if (SwipeGuardRules.shouldCancelToVertical(totalDx, totalDy, slopPx)) {
                                     return@awaitEachGesture
                                 }
-                                if (totalDx > slopPx) {
-                                    // Rightward swipe belongs to WorkspaceDrawer
-                                    return@awaitEachGesture
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    if (locked) {
+                                        val cleanRelease = change.changedToUp()
+                                        change.consume()
+                                        val shouldTrigger = cleanRelease && triggeredDetent
+                                        settled = true
+                                        resetAndSettle()
+                                        if (shouldTrigger) {
+                                            currentOnQuote()
+                                        }
+                                    }
+                                    break
                                 }
-                                val elapsed = change.uptimeMillis - downUptime
-                                if (totalDx < 0f && SwipeGuardRules.shouldLockHorizontal(
-                                        dx = totalDx,
-                                        dy = totalDy,
-                                        slopPx = slopPx,
-                                        ratio = SwipeGuardRules.QUOTE_LOCK_RATIO,
-                                        elapsedMs = elapsed,
-                                        longPressTimeoutMs = longPressMs,
-                                    )
-                                ) {
-                                    locked = true
-                                    isDragging = true
+                                if (!locked && change.isConsumed) return@awaitEachGesture
+
+                                val delta = change.positionChange()
+                                totalDx += delta.x
+                                totalDy += delta.y
+
+                                if (!locked) {
+                                    if (SwipeGuardRules.shouldCancelToVertical(totalDx, totalDy, slopPx)) {
+                                        return@awaitEachGesture
+                                    }
+                                    if (totalDx > slopPx) {
+                                        // Rightward swipe belongs to WorkspaceDrawer
+                                        return@awaitEachGesture
+                                    }
+                                    val elapsed = change.uptimeMillis - downUptime
+                                    if (totalDx < 0f && SwipeGuardRules.shouldLockHorizontal(
+                                            dx = totalDx,
+                                            dy = totalDy,
+                                            slopPx = slopPx,
+                                            ratio = SwipeGuardRules.QUOTE_LOCK_RATIO,
+                                            elapsedMs = elapsed,
+                                            longPressTimeoutMs = longPressMs,
+                                        )
+                                    ) {
+                                        locked = true
+                                        isDragging = true
+                                        change.consume()
+                                    }
+                                }
+
+                                if (locked) {
                                     change.consume()
+                                    val raw = (-totalDx - slopPx).coerceAtLeast(0f)
+                                    val pull = SwipeGuardRules.rubberBandPull(raw, maxPullPx)
+                                    dragPullPx = pull
+                                    val nowArmed = pull >= thresholdPx * 0.78f
+                                    if (nowArmed != triggeredDetent) {
+                                        triggeredDetent = nowArmed
+                                        armed = nowArmed
+                                        if (nowArmed) PortaHaptics.tap(view) else PortaHaptics.tick(view)
+                                    }
                                 }
                             }
-
-                            if (locked) {
-                                change.consume()
-                                val raw = (-totalDx - slopPx).coerceAtLeast(0f)
-                                val pull = SwipeGuardRules.rubberBandPull(raw, maxPullPx)
-                                dragPullPx = pull
-                                val nowArmed = pull >= thresholdPx * 0.78f
-                                if (nowArmed != triggeredDetent) {
-                                    triggeredDetent = nowArmed
-                                    armed = nowArmed
-                                    if (nowArmed) PortaHaptics.tap(view) else PortaHaptics.tick(view)
-                                }
+                        } finally {
+                            if (locked && !settled) {
+                                settled = true
+                                resetAndSettle()
                             }
                         }
                     }

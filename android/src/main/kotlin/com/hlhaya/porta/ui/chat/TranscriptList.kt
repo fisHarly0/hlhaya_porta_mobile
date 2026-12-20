@@ -74,32 +74,35 @@ fun TranscriptList(
 
     var userMenuMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
     var editMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
+    var autoFollow by remember(snapshot.space, snapshot.index) { mutableStateOf(true) }
 
-    val nearBottom by remember {
-        derivedStateOf {
-            val layout = listState.layoutInfo
-            val last = layout.visibleItemsInfo.lastOrNull() ?: return@derivedStateOf true
-            last.index >= layout.totalItemsCount - 2
-        }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress to listState.canScrollForward }
+            .collect { (scrolling, canForward) ->
+                if (!canForward) {
+                    autoFollow = true
+                } else if (scrolling) {
+                    autoFollow = false
+                }
+            }
     }
 
     val showPendingUser = snapshot.pendingPrompt.isNotBlank()
     val showLiveAssistant = snapshot.generating || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty() || showPendingUser
+    val bottomAnchorIndex = snapshot.messages.size + (if (showPendingUser) 1 else 0) + (if (showLiveAssistant) 1 else 0)
 
     // Immediately bring newly sent user bubble + thinking block into view (DeepSeek / ChatGPT pattern)
     LaunchedEffect(snapshot.pendingPrompt) {
         if (snapshot.pendingPrompt.isNotBlank()) {
-            val total = snapshot.messages.size + 2
-            runCatching { listState.animateScrollToItem((total - 1).coerceAtLeast(0)) }
+            autoFollow = true
+            runCatching { listState.animateScrollToItem(bottomAnchorIndex.coerceAtLeast(0)) }
         }
     }
 
-    // Smooth auto-follow only when user has not scrolled away to read history
+    // Scroll to the 1dp bottom anchor so tall streaming responses never yank back to their top edge
     LaunchedEffect(snapshot.messages.size, snapshot.stream.length, snapshot.thought.length, showLiveAssistant) {
-        if (nearBottom && !listState.isScrollInProgress) {
-            val extra = (if (showPendingUser) 1 else 0) + (if (showLiveAssistant) 1 else 0)
-            val target = (snapshot.messages.size + extra).coerceAtLeast(1) - 1
-            if (target >= 0) runCatching { listState.scrollToItem(target) }
+        if (autoFollow && !listState.isScrollInProgress) {
+            runCatching { listState.scrollToItem(bottomAnchorIndex.coerceAtLeast(0)) }
         }
     }
 
@@ -109,7 +112,7 @@ fun TranscriptList(
         verticalArrangement = Arrangement.spacedBy(18.dp),
         modifier = modifier.fillMaxSize().imePadding(),
     ) {
-        items(snapshot.messages, key = { "${snapshot.index}_${it.line}_${it.role}" }) { msg ->
+        items(snapshot.messages, key = { "${snapshot.space}_${snapshot.index}_${it.line}_${it.role}" }) { msg ->
             val turnIndex = msg.line / 2
             val turnMark = snapshot.pins[turnIndex] ?: "NORMAL"
             if (msg.role == "user") {
@@ -157,14 +160,15 @@ fun TranscriptList(
         }
 
         if (showPendingUser) {
-            item(key = "pending_user_${snapshot.index}") {
+            item(key = "pending_user_${snapshot.space}_${snapshot.index}") {
                 PendingUserTurnBubble(content = snapshot.pendingPrompt)
             }
         }
 
         if (showLiveAssistant) {
-            item(key = "live_stream_${snapshot.index}") {
+            item(key = "live_stream_${snapshot.space}_${snapshot.index}") {
                 LiveAssistantBlock(
+                    turnKey = snapshot.messages.size,
                     modelName = ModelCatalog.shortName(snapshot.model),
                     thought = snapshot.thought,
                     stream = snapshot.stream,
@@ -172,6 +176,10 @@ fun TranscriptList(
                     onCopyFeedback = onCopyFeedback,
                 )
             }
+        }
+
+        item(key = "bottom_anchor_${snapshot.space}_${snapshot.index}") {
+            Spacer(Modifier.height(1.dp))
         }
     }
 
@@ -364,137 +372,5 @@ private fun AssistantTurnBlock(
             onSaveMemory = onSaveMemory,
             onDismiss = { showMoreActions = false },
         )
-    }
-}
-
-@Composable
-private fun PendingUserTurnBubble(content: String) {
-    val colors = LocalPortaColors.current
-    val motion = LocalPortaMotion.current
-    val density = LocalDensity.current
-    val progress = remember { Animatable(if (motion.enabled) 0f else 1f) }
-    LaunchedEffect(content) {
-        if (motion.enabled) {
-            progress.snapTo(0f)
-            progress.animateTo(1f, motion.enterSpring())
-        } else {
-            progress.snapTo(1f)
-        }
-    }
-    val liftPx = with(density) { 14.dp.toPx() }
-    val bubbleShape = RoundedCornerShape(
-        topStart = PortaSpacing.radiusL,
-        topEnd = PortaSpacing.radiusL,
-        bottomStart = PortaSpacing.radiusL,
-        bottomEnd = PortaSpacing.space1,
-    )
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = PortaSpacing.space4)
-            .graphicsLayer {
-                val p = progress.value
-                alpha = p.coerceIn(0f, 1f)
-                translationY = (1f - p) * liftPx
-                val s = 0.96f + 0.04f * p
-                scaleX = s
-                scaleY = s
-            },
-        horizontalAlignment = Alignment.End,
-    ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 310.dp)
-                .clip(bubbleShape)
-                .background(colors.panelHi)
-                .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
-                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-        ) {
-            Text(
-                text = content,
-                color = colors.text,
-                style = PortaType.body,
-            )
-        }
-    }
-}
-
-@Composable
-private fun LiveAssistantBlock(
-    modelName: String,
-    thought: String,
-    stream: String,
-    onOpenCodeViewer: (String, String) -> Unit,
-    onCopyFeedback: (String) -> Unit,
-) {
-    val colors = LocalPortaColors.current
-    val motion = LocalPortaMotion.current
-    val stillThinking = stream.isEmpty()
-    var elapsedSeconds by remember { mutableIntStateOf(0) }
-    LaunchedEffect(stillThinking) {
-        while (stillThinking) {
-            delay(1000L)
-            elapsedSeconds++
-        }
-    }
-    val pulse = if (motion.enabled) {
-        val inf = rememberInfiniteTransition(label = "stream_pulse")
-        inf.animateFloat(
-            initialValue = 0.62f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(tween(920), RepeatMode.Reverse),
-            label = "pulse_alpha",
-        ).value
-    } else 1f
-
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
-            modifier = Modifier.padding(bottom = PortaSpacing.space2),
-        ) {
-            PortaMarkStatic(
-                alpha = pulse,
-                modifier = Modifier.size(16.dp).graphicsLayer {
-                    val s = 0.95f + 0.08f * ((pulse - 0.62f) / 0.38f)
-                    scaleX = s; scaleY = s
-                },
-            )
-            Text(text = "PORTA", color = colors.subText, style = PortaType.monoMicro)
-            if (modelName.isNotBlank()) {
-                Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
-            }
-        }
-        if (thought.isEmpty() && stream.isEmpty()) {
-            ThinkingStatusPill(elapsedSeconds = elapsedSeconds)
-        } else {
-            if (thought.isNotBlank()) {
-                val thoughtLabel = when {
-                    stillThinking && elapsedSeconds > 0 -> "正在思考 · ${elapsedSeconds}s"
-                    stillThinking -> "正在思考…"
-                    elapsedSeconds > 0 -> "已深度思考（用时 ${elapsedSeconds}s）"
-                    else -> "已完成思考"
-                }
-                ThoughtCard(
-                    label = thoughtLabel,
-                    text = thought,
-                    streaming = stillThinking,
-                    autoCollapseOnFinish = true,
-                )
-                if (stream.isNotBlank()) {
-                    Spacer(Modifier.height(PortaSpacing.space3))
-                }
-            }
-            if (stream.isNotBlank()) {
-                RichMessageBody(
-                    markdown = stream,
-                    streaming = true,
-                    onOpenCodeViewer = onOpenCodeViewer,
-                    onCopyFeedback = onCopyFeedback,
-                )
-                Spacer(Modifier.height(PortaSpacing.space1))
-                CursorMark(color = colors.accent)
-            }
-        }
     }
 }
