@@ -2,12 +2,19 @@ package com.hlhaya.porta
 
 import com.hlhaya.porta.ui.personal.CardPeriodItem
 import com.hlhaya.porta.ui.personal.CardPlanItem
+import com.hlhaya.porta.ui.personal.ShopProductItem
+import com.hlhaya.porta.ui.personal.buildShopCategoryTabs
+import com.hlhaya.porta.ui.personal.cycleDeckPeriodId
+import com.hlhaya.porta.ui.personal.deckThicknessSliceCount
 import com.hlhaya.porta.ui.personal.formatCnyNullable
+import com.hlhaya.porta.ui.personal.nextCheckInPeriodId
 import com.hlhaya.porta.ui.personal.parseShopBundle
 import com.hlhaya.porta.ui.personal.parseShopCheckout
 import com.hlhaya.porta.ui.personal.parseSubscriptionsBundle
 import com.hlhaya.porta.ui.personal.selectDeckFrontPeriodId
 import com.hlhaya.porta.ui.personal.sortActiveCards
+import com.hlhaya.porta.ui.personal.splitFenParts
+import com.hlhaya.porta.ui.personal.splitShopDescriptionBullets
 import java.io.IOException
 import org.junit.Test
 
@@ -99,5 +106,40 @@ class CommerceSmoke {
         check(selectDeckFrontPeriodId(withCheckIn, 999L) == 11L)
         val withoutCheckIn = listOf(stub(13L, "unlimited", false), stub(12L, "monthly", false))
         check(selectDeckFrontPeriodId(withoutCheckIn, null) == 13L)
+
+        // Bounded O(1) physical thickness slices
+        check(deckThicknessSliceCount(1) == 0)
+        check(deckThicknessSliceCount(2) == 0)
+        check(deckThicknessSliceCount(3) == 1)
+        check(deckThicknessSliceCount(4) == 2)
+        check(deckThicknessSliceCount(5) == 3)
+        check(deckThicknessSliceCount(20) == 3)
+
+        // Circular cycling & check-in jump
+        check(cycleDeckPeriodId(withCheckIn, 11L, +1) == 13L)
+        check(cycleDeckPeriodId(withCheckIn, 13L, -1) == 11L)
+        check(cycleDeckPeriodId(emptyList(), 11L, +1) == null)
+        val twoCheckIns = listOf(stub(13L, "checkin", true), stub(12L, "monthly", false), stub(11L, "checkin", true))
+        check(nextCheckInPeriodId(twoCheckIns, 13L) == 11L)
+        check(nextCheckInPeriodId(withCheckIn, 11L) == null)
+    }
+
+    @Test fun shopPricingLayoutHelpersContract() {
+        check(splitFenParts(2990L) == ("29" to ".90"))
+        check(splitFenParts(0L) == ("0" to ".00"))
+        check(splitFenParts(-99L) == ("-0" to ".99"))
+        check(splitShopDescriptionBullets("- 第一条\n\n• 第二条\n  第三条") == listOf("第一条", "第二条", "第三条"))
+
+        val singleCat = listOf(
+            ShopProductItem(1L, "月卡", "", "订阅卡", 2990L, "CNY", 10L, 5L, 1L, 1L, "card"),
+            ShopProductItem(2L, "季卡", "", "订阅卡", 7990L, "CNY", 10L, 5L, 1L, 1L, "card"),
+        )
+        check(buildShopCategoryTabs(singleCat).isEmpty())
+
+        val multiCat = listOf(
+            ShopProductItem(1L, "月卡", "", "订阅卡", 2990L, "CNY", 10L, 5L, 1L, 1L, "card"),
+            ShopProductItem(2L, "额度包", "", "", 5000L, "CNY", 10L, 5L, 1L, 1L, "balance"),
+        )
+        check(buildShopCategoryTabs(multiCat) == listOf("ALL" to "全部", "订阅卡" to "订阅卡", "balance" to "余额兑换码"))
     }
 }

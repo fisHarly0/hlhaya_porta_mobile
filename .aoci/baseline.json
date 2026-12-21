@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-14T07:41:38Z",
-  "updated_at": "2026-12-21T05:39:03Z",
+  "updated_at": "2026-12-21T05:48:21Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -137,9 +137,9 @@
     },
     "android/src/androidTest/java/com/hlhaya/porta/CommerceSmoke.kt": {
       "role": "index",
-      "sha256": "27a5c0d0d124f222453bd1dfa0ca3d9e82627ac01885ad0f5e4fa5a7ec54ffa6",
-      "size": 6296,
-      "normalized_sha256": "27a5c0d0d124f222453bd1dfa0ca3d9e82627ac01885ad0f5e4fa5a7ec54ffa6"
+      "sha256": "985c5e63f74775037c0e8567a36e31ee42621a8f535b11a0f299b9f7593d55cb",
+      "size": 8522,
+      "normalized_sha256": "985c5e63f74775037c0e8567a36e31ee42621a8f535b11a0f299b9f7593d55cb"
     },
     "android/src/androidTest/java/com/hlhaya/porta/PortaSmoke.kt": {
       "role": "index",
@@ -783,11 +783,17 @@
       "size": 2156,
       "normalized_sha256": "019d1c548fc5e586b4fd0e8b2f2477ad43fd970907a30d0b1876d29a6797099e"
     },
+    "android/src/main/kotlin/com/hlhaya/porta/ui/personal/ShopPlanCard.kt": {
+      "role": "index",
+      "sha256": "af8885d0bdb81131dbb348e940879a5cfd97eebb1ec8be04cf2aeb6444befc76",
+      "size": 11399,
+      "normalized_sha256": "af8885d0bdb81131dbb348e940879a5cfd97eebb1ec8be04cf2aeb6444befc76"
+    },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/ShopTab.kt": {
       "role": "index",
-      "sha256": "7122103b093eaddbcf37c32945961bc1f92f4da2f397de7f40812b98baa3fb41",
-      "size": 24052,
-      "normalized_sha256": "7122103b093eaddbcf37c32945961bc1f92f4da2f397de7f40812b98baa3fb41"
+      "sha256": "0a94ee1cb4a8f9d37cc56952db14350f2ac772888b94d1cd7deb7c97b0845b43",
+      "size": 24355,
+      "normalized_sha256": "0a94ee1cb4a8f9d37cc56952db14350f2ac772888b94d1cd7deb7c97b0845b43"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/SiteUsageCharts.kt": {
       "role": "index",
@@ -797,9 +803,9 @@
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/SubscriptionCardDeck.kt": {
       "role": "index",
-      "sha256": "ce6d4ea0a2b500f116817c8b6f67042aaf7043a1325fd52a33df45ca7e73d7ac",
-      "size": 16417,
-      "normalized_sha256": "ce6d4ea0a2b500f116817c8b6f67042aaf7043a1325fd52a33df45ca7e73d7ac"
+      "sha256": "98d6ab43b7a1155b9979012ceec9a6af42e10a488f8d99e0320e865051dba800",
+      "size": 21406,
+      "normalized_sha256": "98d6ab43b7a1155b9979012ceec9a6af42e10a488f8d99e0320e865051dba800"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/SubscriptionCardFace.kt": {
       "role": "index",
@@ -1103,9 +1109,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "396ff4157cc7f5436579424a46f358e52b965de4f1894d778ff00c3b6f993404",
-      "size": 78061,
-      "normalized_sha256": "396ff4157cc7f5436579424a46f358e52b965de4f1894d778ff00c3b6f993404"
+      "sha256": "418d5a7cc45288f6ed3061c28e41882e4c4befe075618d5aedb8e99b15f2871c",
+      "size": 78916,
+      "normalized_sha256": "418d5a7cc45288f6ed3061c28e41882e4c4befe075618d5aedb8e99b15f2871c"
     },
     "aoci.meta.txt": {
       "role": "index",

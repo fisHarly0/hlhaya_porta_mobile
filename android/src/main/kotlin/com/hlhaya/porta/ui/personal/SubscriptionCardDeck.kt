@@ -9,14 +9,19 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,6 +32,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -44,19 +50,38 @@ import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 
-/**
- * Pure selection rule for the stacked wallet deck:
- * keep the user's explicit selection if still present; otherwise prioritize a card ready for check-in.
- */
+/** Keep explicit selection if still present; otherwise prioritize a card ready for check-in. */
 fun selectDeckFrontPeriodId(items: List<CardPeriodItem>, selectedPeriodId: Long?): Long? {
     if (items.isEmpty()) return null
     if (selectedPeriodId != null && items.any { it.periodId == selectedPeriodId }) return selectedPeriodId
     return items.firstOrNull { it.canCheckIn }?.periodId ?: items.first().periodId
 }
 
+/** O(1) physical thickness slice cap behind the single clickable peek card. */
+fun deckThicknessSliceCount(totalCount: Int): Int =
+    if (totalCount <= 2) 0 else (totalCount - 2).coerceAtMost(3)
+
+/** Circularly advances/rewinds the active card in the deck by [delta] steps. */
+fun cycleDeckPeriodId(items: List<CardPeriodItem>, currentPeriodId: Long, delta: Int): Long? {
+    if (items.isEmpty()) return null
+    val idx = items.indexOfFirst { it.periodId == currentPeriodId }.takeIf { it >= 0 } ?: 0
+    return items[(idx + delta).mod(items.size)].periodId
+}
+
+/** Finds the next card (cyclically after [excludePeriodId]) that is currently ready for check-in. */
+fun nextCheckInPeriodId(items: List<CardPeriodItem>, excludePeriodId: Long): Long? {
+    if (items.size <= 1) return null
+    val startIdx = items.indexOfFirst { it.periodId == excludePeriodId }.takeIf { it >= 0 } ?: 0
+    for (offset in 1 until items.size) {
+        val candidate = items[(startIdx + offset) % items.size]
+        if (candidate.canCheckIn) return candidate.periodId
+    }
+    return null
+}
+
 /**
- * Apple Wallet-style stacked deck for active subscription / check-in / credit-pack cards.
- * Single card renders directly without deck chrome; 2+ cards overlap with clickable peek headers.
+ * Bounded O(1)-height Wallet card deck:
+ * 1 card renders directly; 2+ collapsed cards show at most 3 thin thickness slices + 1 peek header + 1 front card.
  */
 @Composable
 internal fun SubscriptionCardDeck(
@@ -71,16 +96,7 @@ internal fun SubscriptionCardDeck(
 ) {
     if (items.isEmpty()) return
     if (items.size == 1) {
-        val single = items.first()
-        SubscriptionCardWithActions(
-            period = single,
-            checkingInId = checkingInId,
-            redeemBusy = redeemBusy,
-            justClaimedMap = justClaimedMap,
-            celebrationSeq = celebrationSeq,
-            onCheckIn = onCheckIn,
-            modifier = modifier,
-        )
+        SubscriptionCardWithActions(items.first(), checkingInId, redeemBusy, justClaimedMap, celebrationSeq, onCheckIn, modifier)
         return
     }
 
@@ -88,102 +104,122 @@ internal fun SubscriptionCardDeck(
     val motion = LocalPortaMotion.current
     val view = LocalView.current
     val density = LocalDensity.current
-
     var selectedPeriodId by remember(accountKey) { mutableStateOf<Long?>(null) }
+    var slideDir by remember(accountKey) { mutableIntStateOf(1) }
     var expandedAll by remember(accountKey) { mutableStateOf(false) }
 
-    val checkInReadyCount = remember(items) { items.count { it.canCheckIn } }
-    val sizeAnimModifier = if (motion.enabled) {
-        Modifier.animateContentSize(spring(stiffness = 460f, dampingRatio = 0.85f))
-    } else {
-        Modifier
-    }
+    val sizeAnimModifier = if (motion.enabled) Modifier.animateContentSize(spring(stiffness = 460f, dampingRatio = 0.85f)) else Modifier
 
-    Column(
-        modifier = modifier.fillMaxWidth().then(sizeAnimModifier),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "共 ${items.size} 张有效卡",
-                    color = colors.subText,
-                    style = PortaType.caption.tnum(),
-                )
-                if (checkInReadyCount > 0) {
-                    Text(
-                        text = " · $checkInReadyCount 张可签到",
-                        color = colors.accent,
-                        style = PortaType.caption.tnum(),
-                        fontWeight = FontWeight.Medium,
-                    )
-                }
-            }
-            StudioTextButton(if (expandedAll) "叠放收起" else "展开全部") {
-                PortaHaptics.tick(view)
-                expandedAll = !expandedAll
-            }
-        }
-
+    Column(modifier = modifier.fillMaxWidth().then(sizeAnimModifier), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (expandedAll) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("共 ${items.size} 张有效卡", color = colors.subText, style = PortaType.caption.tnum())
+                StudioTextButton("叠放收起") { PortaHaptics.tick(view); expandedAll = false }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 items.forEach { period ->
-                    SubscriptionCardWithActions(
-                        period = period,
-                        checkingInId = checkingInId,
-                        redeemBusy = redeemBusy,
-                        justClaimedMap = justClaimedMap,
-                        celebrationSeq = celebrationSeq,
-                        onCheckIn = onCheckIn,
-                    )
+                    SubscriptionCardWithActions(period, checkingInId, redeemBusy, justClaimedMap, celebrationSeq, onCheckIn)
                 }
             }
         } else {
             val frontId = selectDeckFrontPeriodId(items, selectedPeriodId) ?: items.first().periodId
             val frontIndex = items.indexOfFirst { it.periodId == frontId }.coerceAtLeast(0)
             val frontCard = items[frontIndex]
-            val backgroundCards = remember(items, frontId) { items.filter { it.periodId != frontId } }
-            val fontScaleBump = if (density.fontScale >= 1.2f) 8.dp else 0.dp
-            val peekStep = (if (backgroundCards.size <= 4) 48.dp else 44.dp) + fontScaleBump
+            val nextCard = items[(frontIndex + 1) % items.size]
+            val hiddenCards = remember(items, frontIndex) {
+                if (items.size <= 2) emptyList()
+                else List(items.size - 2) { offset -> items[(frontIndex + 2 + offset) % items.size] }
+            }
+            val sliceCount = deckThicknessSliceCount(items.size)
+            val sliceStep = 5.dp
+            val peekStep = if (density.fontScale >= 1.2f) 42.dp else 36.dp
             val cardShape = RoundedCornerShape(2.dp)
+            val swipeThresholdPx = with(density) { 44.dp.toPx() }
+            val otherCheckInId = nextCheckInPeriodId(items, frontCard.periodId)
+            val otherCheckInCount = remember(items, frontCard.periodId) {
+                items.count { it.periodId != frontCard.periodId && it.canCheckIn }
+            }
+
+            fun stepDeck(delta: Int) {
+                val target = cycleDeckPeriodId(items, frontCard.periodId, delta) ?: return
+                if (target != frontCard.periodId) {
+                    slideDir = if (delta >= 0) 1 else -1
+                    PortaHaptics.tick(view)
+                    selectedPeriodId = target
+                }
+            }
 
             Box(modifier = Modifier.fillMaxWidth()) {
-                backgroundCards.forEachIndexed { idx, bgCard ->
-                    val depthFromFront = backgroundCards.size - idx
-                    val sideInset = (depthFromFront.coerceAtMost(4) * 4).dp
-                    val elevation = (2 + idx).coerceAtMost(6).dp
-                    SubscriptionCardPeekHeader(
-                        period = bgCard,
-                        onClick = {
-                            PortaHaptics.tick(view)
-                            selectedPeriodId = bgCard.periodId
-                        },
+                for (s in 0 until sliceCount) {
+                    val sampleCard = hiddenCards.getOrNull(sliceCount - 1 - s) ?: hiddenCards.last()
+                    val sideInset = ((sliceCount + 1 - s) * 6).dp
+                    DeckThicknessSlice(
+                        period = sampleCard,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = peekStep * idx, start = sideInset, end = sideInset)
-                            .height(peekStep + 22.dp)
-                            .zIndex(idx.toFloat())
-                            .shadow(elevation = elevation, shape = cardShape, clip = false),
+                            .padding(top = sliceStep * s, start = sideInset, end = sideInset)
+                            .height(22.dp)
+                            .zIndex(s.toFloat())
+                            .shadow((1 + s).dp, cardShape, clip = false),
                     )
                 }
 
+                SubscriptionCardPeekHeader(
+                    period = nextCard,
+                    extraHiddenCount = hiddenCards.size,
+                    onClick = { stepDeck(+1) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = sliceStep * sliceCount, start = 6.dp, end = 6.dp)
+                        .height(peekStep + 20.dp)
+                        .zIndex(sliceCount.toFloat())
+                        .shadow(4.dp, cardShape, clip = false),
+                )
+
+                val latestFrontId by rememberUpdatedState(frontCard.periodId)
+                val latestItems by rememberUpdatedState(items)
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = peekStep * backgroundCards.size)
-                        .zIndex(backgroundCards.size.toFloat())
-                        .shadow(elevation = 8.dp, shape = cardShape, clip = false),
+                        .padding(top = sliceStep * sliceCount + peekStep)
+                        .zIndex((sliceCount + 1).toFloat())
+                        .shadow(8.dp, cardShape, clip = false)
+                        .pointerInput(latestItems.size, swipeThresholdPx) {
+                            var dragTotal = 0f
+                            detectHorizontalDragGestures(
+                                onDragStart = { dragTotal = 0f },
+                                onDragCancel = { dragTotal = 0f },
+                                onDragEnd = {
+                                    val delta = when {
+                                        dragTotal <= -swipeThresholdPx -> +1
+                                        dragTotal >= swipeThresholdPx -> -1
+                                        else -> 0
+                                    }
+                                    if (delta != 0) {
+                                        val target = cycleDeckPeriodId(latestItems, latestFrontId, delta)
+                                        if (target != null && target != latestFrontId) {
+                                            slideDir = if (delta > 0) 1 else -1
+                                            PortaHaptics.tick(view)
+                                            selectedPeriodId = target
+                                        }
+                                    }
+                                    dragTotal = 0f
+                                },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    dragTotal += dragAmount
+                                    if (kotlin.math.abs(dragTotal) > 12f) change.consume()
+                                },
+                            )
+                        },
                 ) {
                     AnimatedContent(
                         targetState = frontCard.periodId,
                         transitionSpec = {
                             if (motion.enabled) {
-                                (fadeIn(tween(180)) + slideInVertically(tween(220, easing = FastOutSlowInEasing)) { it / 8 }) togetherWith
-                                    fadeOut(tween(130))
+                                val enter = fadeIn(tween(180)) + slideInHorizontally(tween(220, easing = FastOutSlowInEasing)) {
+                                    if (slideDir >= 0) it / 7 else -it / 7
+                                }
+                                enter togetherWith fadeOut(tween(120))
                             } else {
                                 EnterTransition.None togetherWith ExitTransition.None
                             }
@@ -202,31 +238,67 @@ internal fun SubscriptionCardDeck(
             }
 
             if (frontCard.plan.kind == "checkin") {
-                CheckInActionRow(
-                    period = frontCard,
-                    checkingInId = checkingInId,
-                    redeemBusy = redeemBusy,
-                    onCheckIn = { target ->
-                        // Pin the card in front so the 650ms sweep plays through reloadAll().
-                        selectedPeriodId = target.periodId
-                        onCheckIn(target)
-                    },
-                )
+                CheckInActionRow(frontCard, checkingInId, redeemBusy) { target ->
+                    // Pin card in front so the 650ms sweep completes across reloadAll().
+                    selectedPeriodId = target.periodId
+                    onCheckIn(target)
+                }
             }
 
-            Text(
-                text = "当前第 ${frontIndex + 1} / ${items.size} 张 · 点击上方卡头切换",
-                color = colors.subText,
-                fontSize = 11.sp,
-                style = PortaType.micro.tnum(),
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { stepDeck(-1) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.ChevronLeft, "上一张", tint = colors.subText, modifier = Modifier.size(18.dp))
+                    }
+                    Text("${frontIndex + 1} / ${items.size}", color = colors.subText, fontSize = 12.sp, style = PortaType.monoMicro.tnum(), modifier = Modifier.padding(horizontal = 4.dp))
+                    Box(Modifier.size(28.dp).clip(RoundedCornerShape(6.dp)).clickable(role = Role.Button) { stepDeck(+1) }, contentAlignment = Alignment.Center) {
+                        Icon(Icons.Rounded.ChevronRight, "下一张", tint = colors.subText, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (otherCheckInId != null) {
+                        Text(
+                            text = "去签到 ($otherCheckInCount)",
+                            color = colors.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(role = Role.Button) {
+                                    slideDir = 1
+                                    PortaHaptics.tick(view)
+                                    selectedPeriodId = otherCheckInId
+                                }
+                                .padding(horizontal = 6.dp, vertical = 4.dp),
+                        )
+                    }
+                    StudioTextButton("展开全部") { PortaHaptics.tick(view); expandedAll = true }
+                }
+            }
         }
     }
 }
 
 @Composable
+private fun DeckThicknessSlice(period: CardPeriodItem, modifier: Modifier = Modifier) {
+    val colors = LocalPortaColors.current
+    val isDark = colors.isDark
+    val plan = period.plan
+    val accent = cardAccentColor(plan.kind, isDark)
+    val shape = RoundedCornerShape(2.dp)
+    Box(
+        modifier = modifier
+            .alpha(if (period.status in listOf("scheduled", "expired", "revoked")) 0.56f else 0.92f)
+            .clip(shape)
+            .background(cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg))
+            .border(if (plan.kind == "unlimited") 1.dp else 0.8.dp, cardBorderBrush(plan.kind, isDark, accent), shape),
+    )
+}
+
+@Composable
 private fun SubscriptionCardPeekHeader(
     period: CardPeriodItem,
+    extraHiddenCount: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -235,103 +307,73 @@ private fun SubscriptionCardPeekHeader(
     val plan = period.plan
     val isUnlimited = plan.kind == "unlimited"
     val accent = cardAccentColor(plan.kind, isDark)
-    val borderBrush = cardBorderBrush(plan.kind, isDark, accent)
-    val surfaceBrush = cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg)
-    val cardAlpha = if (period.status in listOf("scheduled", "expired", "revoked")) 0.64f else 1f
     val shape = RoundedCornerShape(2.dp)
-
     val pillText = when {
         period.canCheckIn -> "可签到"
         period.todayClaim != null -> "今日已签"
         else -> cardStatusLabel(period.status)
     }
-    val pillStrong = period.canCheckIn
 
     Box(
         modifier = modifier
-            .alpha(cardAlpha)
+            .alpha(if (period.status in listOf("scheduled", "expired", "revoked")) 0.64f else 1f)
             .clip(shape)
-            .background(surfaceBrush)
-            .border(width = if (isUnlimited) 1.2.dp else 1.dp, brush = borderBrush, shape = shape)
+            .background(cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg))
+            .border(if (isUnlimited) 1.2.dp else 1.dp, cardBorderBrush(plan.kind, isDark, accent), shape)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
-            val w = size.width
-            val h = size.height
             val gridStep = 24.dp.toPx()
             val gridColor = if (isDark) Color.White.copy(alpha = 0.032f) else Color.Black.copy(alpha = 0.035f)
             var x = gridStep
-            while (x < w) {
-                drawLine(gridColor, Offset(x, 0f), Offset(x, h), strokeWidth = 1f)
+            while (x < size.width) {
+                drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
                 x += gridStep
             }
-
-            val inset = 6.dp.toPx()
-            val arm = 14.dp.toPx()
-            val stroke = 1.2.dp.toPx()
-            val retColor = accent.copy(alpha = if (isUnlimited) 1f else 0.8f)
-            drawLine(retColor, Offset(inset, inset), Offset(inset + arm, inset), stroke)
-            drawLine(retColor, Offset(inset, inset), Offset(inset, inset + arm), stroke)
-            drawLine(retColor, Offset(w - inset - arm, inset), Offset(w - inset, inset), stroke)
-            drawLine(retColor, Offset(w - inset, inset), Offset(w - inset, inset + arm), stroke)
+            val inset = 5.dp.toPx(); val arm = 12.dp.toPx(); val stroke = 1.1.dp.toPx()
+            val ret = accent.copy(alpha = if (isUnlimited) 1f else 0.78f)
+            drawLine(ret, Offset(inset, inset), Offset(inset + arm, inset), stroke)
+            drawLine(ret, Offset(inset, inset), Offset(inset, inset + arm), stroke)
+            drawLine(ret, Offset(size.width - inset - arm, inset), Offset(size.width - inset, inset), stroke)
+            drawLine(ret, Offset(size.width - inset, inset), Offset(size.width - inset, inset + arm), stroke)
         }
-
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = cardKindLabel(plan.kind),
                     color = accent,
                     fontSize = 10.sp,
-                    letterSpacing = if (isUnlimited) 2.2.sp else 1.4.sp,
+                    letterSpacing = if (isUnlimited) 1.8.sp else 1.2.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Monospace,
                     maxLines = 1,
                 )
-                Text(
-                    text = plan.name,
-                    color = colors.text,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                Text(plan.name, color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Box(
-                modifier = Modifier
-                    .border(1.dp, accent.copy(alpha = if (pillStrong) 0.72f else 0.42f), RoundedCornerShape(2.dp))
-                    .background(accent.copy(alpha = if (pillStrong) 0.20f else 0.10f), RoundedCornerShape(2.dp))
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            ) {
-                Text(
-                    text = pillText,
-                    color = accent,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (extraHiddenCount > 0) {
+                    Text("+$extraHiddenCount", color = colors.subText, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, style = PortaType.monoMicro.tnum())
+                }
+                Box(
+                    modifier = Modifier
+                        .border(1.dp, accent.copy(alpha = if (period.canCheckIn) 0.72f else 0.42f), shape)
+                        .background(accent.copy(alpha = if (period.canCheckIn) 0.20f else 0.10f), shape)
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                ) {
+                    Text(pillText, color = accent, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                }
             }
         }
-
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .height(18.dp)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(Color.Transparent, Color.Black.copy(alpha = if (isDark) 0.22f else 0.08f)),
-                    ),
-                ),
+                .height(16.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = if (isDark) 0.24f else 0.09f)))),
         )
     }
 }
@@ -353,14 +395,7 @@ private fun SubscriptionCardWithActions(
             justCheckedInAmountMinor = if (period.plan.kind == "checkin" && (justClaimedMap.containsKey(period.periodId) || period.todayClaim != null)) amountJust else null,
             celebrationSeq = if (justClaimedMap.containsKey(period.periodId)) celebrationSeq else 0,
         )
-        if (period.plan.kind == "checkin") {
-            CheckInActionRow(
-                period = period,
-                checkingInId = checkingInId,
-                redeemBusy = redeemBusy,
-                onCheckIn = onCheckIn,
-            )
-        }
+        if (period.plan.kind == "checkin") CheckInActionRow(period, checkingInId, redeemBusy, onCheckIn)
     }
 }
 
@@ -373,11 +408,7 @@ private fun CheckInActionRow(
 ) {
     val colors = LocalPortaColors.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (period.canCheckIn) {
                 StudioPillButton(
                     text = if (checkingInId == period.contractId) "签到中…" else "今日签到",
@@ -390,8 +421,6 @@ private fun CheckInActionRow(
             }
             Text("本周期剩 ${period.remainingClaims} 次", color = colors.subText, style = PortaType.caption.tnum())
         }
-        if (!period.plan.stackable) {
-            Text("此卡不与其他签到卡同日叠加。", color = colors.subText, fontSize = 11.sp)
-        }
+        if (!period.plan.stackable) Text("此卡不与其他签到卡同日叠加。", color = colors.subText, fontSize = 11.sp)
     }
 }
