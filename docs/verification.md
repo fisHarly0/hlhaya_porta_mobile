@@ -30,6 +30,15 @@
   - 离线门禁：`check-mobile.mjs` 12/12、`acceptance.test.mjs` 4/4、`acceptance.mjs` 全过；Gradle `--no-daemon --offline` 三包构建 `BUILD SUCCESSFUL`；宿主 JDK 21 `VerifyJvm` + `VerifyJvm2` 针对真实编译产物全部断言通过。
 - 后续非阻塞保留项（`DEFERRED`）：`regenerate()` 前的 Plaza 预续期（`C1-10`）、`accountBusy` 期间输入框与 `FullScreenComposerSheet` 锁定、重生成思考流透传。
 
+### Build 15（`0.15.0-dev.4`）真机实测与正式发版包
+
+- **真机 `OnePlus PJE110` 仪器测试**：首轮发现 `PortaSmoke.kt` 残留 1 处旧 4 参数反射调用 `OfficialHttp.mapError`（已改为直调 5 参数方法并提交 `9208844`，生产代码零改动）；复跑全量 **`PortaSmoke` 19/19 通过**（`OK (19 tests)`，23.029s），含硬件 Keystore 往返、前台解耦与续期取消、并发 JWT 刷新与防误触规则。测后已卸载全部临时 `selftest` 包。
+- **正式包覆盖升级与启停回归**：`adb install -r` 覆盖原 Build 14（保留既有用户数据 `firstInstallTime`），冷启动 `COLD` 905ms、切后台返回 `HOT` 89ms、进程 PID 稳定且 `logcat` 零报错。
+- **Build 15 Release 交付包（`<mobile-build-root>/Porta-standard-release.apk`，未入库）**：
+  - `versionCode=15`，`versionName=0.15.0-dev.4`，R8 单 DEX 混淆压缩后 **`1,732,366` 字节**（1.65 MB）
+  - SHA-256：`11bc001505950f53d400597b27dae7277d9687c3c1b74555c588d182037a522f`
+  - `apksigner`：v2/v3 通过，与 Build 14 同证书 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4`（支持端内无损自动更新）；`DEX_COUNT=1`，零测试/自测符号混入。
+
 ## 2026-12-16 · Android Compose Studio v2 八大页面全量落地、三轮视觉精修与压测（`feat/android-compose-ui`）
 
 基线为 `feat/android-compose-ui@f67520e`（Gradle 9.5.0、AGP 9.3.1、Kotlin Compose 2.4.10、Compose BOM 2026.05.00、Haze 1.5.3，纯 MIT / Apache-2.0 洁净室原创实现；Java 8 归档线保留在 `main@24501fe`）。完成全部 8 个正式页面、Haze 24dp 实时毛玻璃浮岛、V8.1 `<H> → PORTA` Compose 开场仪式、液态弹簧触控反馈、三套视觉主题（暖纸浅色 `#F5F2E9` / 深石墨暗色 `#131416` / 可选终端暗夜 `#000000`）与 `PortaController` 全功能接线（26 个 Kotlin 文件，全部 `<= 500` 行，Kotlin 编译器 **0 报错 0 警告**）。

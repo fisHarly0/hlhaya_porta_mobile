@@ -29,6 +29,11 @@
       "version": "0.15.0-dev.3",
       "build": 14,
       "task": "docs/mobile-core-0150.md"
+    },
+    {
+      "version": "0.15.0-dev.4",
+      "build": 15,
+      "task": "docs/mobile-core-0150.md"
     }
   ],
   "ios": [
