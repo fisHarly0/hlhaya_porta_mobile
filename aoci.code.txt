@@ -10,7 +10,7 @@ README.md[SG7T]: F:介绍长上下文、临时对话、版本迁移、独立移�
 SECURITY.md[SS8T]: F:说明临时对话、选图、密钥、上下文和两种加密备份的导出范围和私密问题处置 | R:code:docs/account.md,code:CONTRIBUTING.md | A:私密报告流程 | S:清空资料不会撤回已导出的明文或吊销站点密钥
 THIRD_PARTY_NOTICES.md[SV6T]: F:说明自有图稿、交互参考和 Compose 依赖的授权与分发要求 | R:code:LICENSE | A:- | S:发布前另核传递依赖与声明
 CHANGELOG.md[SV5T]: F:区分移动双端当前基线与尚未交付的变化 | R:code:docs/versioning.md | A:Unreleased | S:Android 和 iOS 各自记录验收版本
-versions.json[FV8T]: F:按顺序记录 Android（当前 0.15.0-dev.3 build 14）与 iOS 独立版本号、构建号与任务引用 | R:code:scripts/version.mjs,code:android/build.gradle | A:version,build,task | S:首条为迁移起点，末条驱动平台同步，旧记录须与 Git 基线一致
+versions.json[FV8T]: F:按顺序记录 Android（当前 0.15.0-dev.4 build 15）与 iOS 独立版本号、构建号与任务引用 | R:code:scripts/version.mjs,code:android/build.gradle | A:version,build,task | S:首条为迁移起点，末条驱动平台同步，旧记录须与 Git 基线一致
 
 ===/<repository>/.github/ISSUE_TEMPLATE/===
 bug.yml[FQ4T]: F:收集移动故障的环境、最短复现与用户影响 | R:code:CONTRIBUTING.md | A:bug 表单 | S:-
@@ -24,17 +24,17 @@ PULL_REQUEST_TEMPLATE.md[SQ5T]: F:规定改动、验证、复核和恢复五段�
 acceptance.yml[OQ7T]: F:在贡献请求和主线推送上运行离线仓库与移动回归检查 | R:code:scripts/acceptance.mjs,code:scripts/check-mobile.mjs,code:scripts/version.mjs | A:Mobile acceptance | S:只有只读仓库权限，不构建签名安装包也不代替设备测试
 
 ===/<repository>/android/===
-README.md[SU6T]: F:说明 Android 0.15.0-dev.3（构建 14）调试构建、Compose 入口、个人记录与可移植路径复现流程 | R:code:docs/compose-handoff.md,code:android/build.gradle | A:- | S:构建默认落盘仓库 build/android 并支持参数覆盖，覆盖安装须保留同调试签名证书
+README.md[SU6T]: F:说明 Android 0.15.0-dev.4（构建 15）调试构建、Compose 入口、个人记录与可移植路径复现流程 | R:code:docs/compose-handoff.md,code:android/build.gradle | A:- | S:构建默认落盘仓库 build/android 并支持参数覆盖，覆盖安装须保留同调试签名证书
 build.ps1[OV8T]: F:动态解析本机工具链并构建两包及测试入口，核对包名、签名及多 DEX 隔离 | R:code:android/build.gradle | A:Offline,Connected,BuildRoot,SdkRoot | S:不写死盘符，支持环境变量或参数重定向构建根目录与 SDK；连接验证仅限显式指定模拟器
 measure.ps1[TP6T]: F:在指定设备自测包采集入口、流式与回读指标并按灵活目录输出采样 | R:code:android/src/test/SmokeTest.java,code:android/src/test/FrameProbe.java,code:versions.json | A:Serial,SdkRoot,OutputRoot | S:优先读取 ANDROID_HOME 与 HLHAYA_PORTA_MOBILE_BUILD_ROOT，核对自测包版本构建号且不强改系统倍率
-build.gradle[FV8T]: F:定义 Android 0.15.0-dev.3（versionCode 14）混编、Compose/Haze 依赖、R8 混淆压缩、双变体与可配置路径签名 | R:code:android/proguard-rules.pro,code:android/build.ps1,code:versions.json | A:standard,selftest | S:仅 selftest 纳入核心自测清单，构建目录、自测源码与调试密钥均通过 Gradle 属性或环境变量动态配置
+build.gradle[FV8T]: F:定义 Android 0.15.0-dev.4（versionCode 15）混编、Compose/Haze 依赖、R8 混淆压缩、双变体与可配置路径签名 | R:code:android/proguard-rules.pro,code:android/build.ps1,code:versions.json | A:standard,selftest | S:仅 selftest 纳入核心自测清单，构建目录、自测源码与调试密钥均通过 Gradle 属性或环境变量动态配置
 gradle.properties[FV5T]: F:配置 AndroidX、堆容量与 Kotlin 进程内编译策略，不写死临时目录 | R:- | A:- | S:临时目录与持久化目录交由构建脚本按目标根目录动态传入
 legacy-views.txt[FU7T]: F:列出不纳入混编的 Java 旧视图及其辅助类 | R:code:android/build.gradle,code:scripts/acceptance.mjs | A:- | S:同步决定核心边界检查的例外
 settings.gradle[FV5T]: F:设定工程名称、插件仓库与依赖仓库 | R:- | A:- | S:-
 proguard-rules.pro[FV6T]: F:配置 R8 混淆保留规则，保护 PortaController、PortaUiState 与 MainActivity 反射入口 | R:code:android/build.gradle,code:android/src/main/java/com/hlhaya/porta/PortaController.java | A:- | S:不可移除三个核心类的 -keep 规则，否则发布包反射与状态桥接失效
 
 ===/<repository>/android/src/main/===
-AndroidManifest.xml[FC8T]: F:声明单任务 MainActivity、官方 HTTPS 回跳、应用内更新 FileProvider 及安装权限，禁用备份与明文通信 | R:code:android/build.gradle,code:android/src/main/res/xml/update_file_paths.xml,code:android/src/main/kotlin/com/hlhaya/porta/ui/MainActivity.kt | A:MainActivity | S:FileProvider authority 随 applicationId 动态绑定以隔离 standard 与 selftest 变体
+AndroidManifest.xml[FC8T]: F:声明 0.15.0-dev.4（build 15）单任务 MainActivity、官方 HTTPS 回跳、更新 FileProvider 及安装权限，禁用备份与明文通信 | R:code:android/build.gradle,code:android/src/main/res/xml/update_file_paths.xml,code:android/src/main/kotlin/com/hlhaya/porta/ui/MainActivity.kt | A:MainActivity | S:FileProvider authority 随 applicationId 动态绑定以隔离 standard 与 selftest 变体
 
 ===/<repository>/android/src/main/java/com/hlhaya/porta/===
 ActionSheet.java[CU4S]: F:构造复用的操作选单视图及点击处理 | R:code:android/src/main/java/com/hlhaya/porta/Ui.java | A:ActionSheet | S:-
@@ -149,7 +149,7 @@ account.md[SI8T]: F:说明个人密钥授权、空间切换、请求汇总与扣
 frontend-handoff.md[SU7T]: F:界定移动 UI 交接文件与可复验交互路径 | R:code:docs/standards.md,code:shared/presentation.json | A:平台验收清单 | S:禁止以另一平台截图代验或在界面任务中更改授权
 round-030.md[SQ4T]: F:记录早期移动进场、阅读和历史恢复验收计划 | R:code:docs/verification.md | A:0.3.0 验收范围 | S:-
 standards.md[SQ7T]: F:规定双平台模块、数据边界、体积、兼容和交付要求 | R:code:docs/account.md,code:scripts/acceptance.mjs,code:docs/versioning.md | A:移动工程约定 | S:超限旧文件只允许持平或缩减，平台独立发版
-verification.md[SQ6L]: F:分版本记录原生验收、Compose 视觉审计、Build 14 真机反馈修复、三轮独立只读审查收敛（0 阻塞）与最新构建证据 | R:code:docs/compose-handoff.md,code:versions.json | A:- | S:严格区分宿主/离线已验项与真机/线上未验项，保留延迟非阻塞项清单且路径均采用可移植占位符
+verification.md[SQ6L]: F:分版本记录原生验收、Compose 视觉审计、三轮独立只读审查收敛（0 阻塞）、PJE110 真机 19/19 实测与 Build 15 Release 交付证据 | R:code:docs/compose-handoff.md,code:versions.json | A:- | S:严格区分已验与未验项，记录 R8 单 DEX 包体积/SHA-256/v2+v3 签名且路径均采用可移植占位符
 versioning.md[SV7T]: F:说明移动双平台版本分离和原生构建号的衔接与交付核验 | R:code:versions.json,code:scripts/version.mjs,code:CHANGELOG.md | A:交付操作、平台映射 | S:仅可在对应平台末尾追加交付，任务编号不触发产品升版
 mobile-core-090.md[SU7T]: F:定义移动核心构建十范围、两端调用方式、错误恢复和前端联调场景 | R:code:android/src/main/java/com/hlhaya/porta/AnswerActions.java,code:ios/Porta/ChatStore.swift,code:docs/verification.md | A:回答操作与草稿接口 | S:区分已验证的底层能力与未接线的入口。未完成回复只供临时复制，平台单独编号，版本切换不触发生成
 mobile-core-0100.md[SB7T]: F:交接移动端上下文、全部回答备份、请求结果与验收方法 | R:code:docs/mobile-core-090.md,code:shared/transfer.json,code:docs/account.md | A:移动核心构建十一 | S:扩展范围需用户选择，新增入口仍待前端接入。已知用量不能与官方账单相加
@@ -206,7 +206,7 @@ ReplyChecks.swift[TB7S]: F:在 macOS 离线验证上下文、用量、加密备�
 ic_launcher.xml[FU5T]: F:组合自适应图标的背景、前景和单色资源 | R:code:android/src/main/res/drawable/ic_launcher_fg.xml | A:- | S:-
 
 ===/<repository>/android/src/androidTest/java/com/hlhaya/porta/===
-PortaSmoke.kt[TQ8L]: F:端到端回归 Compose 首页、六类核心检查、账号边界、24 小时问候、官方脱敏、前台解耦、续期取消、错误映射与防误触规则 | R:code:android/src/main/kotlin/com/hlhaya/porta/ui/PortaApp.kt,code:android/src/main/java/com/hlhaya/porta/PortaController.java,code:android/src/main/kotlin/com/hlhaya/porta/ui/components/PortaGestures.kt | A:home,accountBoundary,resumeStateDecouplingAndLoginErrorHardening,swipeGestureAntiMisfireRules | S:仅限隔离 selftest 运行，断言快照不泄露原始密钥、非登录 401 保持 Denied、renewingForSend 可被 stop 取消且旧 epoch 不复活会话
+PortaSmoke.kt[TQ8L]: F:端到端回归 Compose 首页、六类核心检查、账号边界、24 小时问候、官方脱敏、前台解耦、续期取消、兑换码与防误触规则 | R:code:android/src/main/kotlin/com/hlhaya/porta/ui/PortaApp.kt,code:android/src/main/java/com/hlhaya/porta/PortaController.java,code:android/src/main/kotlin/com/hlhaya/porta/ui/components/PortaGestures.kt | A:home,accountBoundary,balanceRefreshPrecedenceAndConcurrentJwtGuard,resumeStateDecouplingAndLoginErrorHardening,swipeGestureAntiMisfireRules | S:仅限隔离 selftest 运行；全部 OfficialHttp.mapError 调用均直调 5 参数签名；真机 PJE110 实测 19/19 通过
 PortaUiAudit.kt[TU7L]: F:驱动 Compose 20 屏三态主题视觉审计与截屏采集（暖纸浅色、石墨暗色、终端黑夜与字体缩放） | R:code:android/src/androidTest/java/com/hlhaya/porta/PortaUiAuditFixtures.kt,code:android/src/main/kotlin/com/hlhaya/porta/ui/PortaApp.kt | A:PortaUiAudit | S:使用孤立虚构凭据与内存夹具注数，绝不触碰真实服务或生产账号
 PortaUiAuditFixtures.kt[TQ5T]: F:为 UI 视觉审计向 OfficialAccount 与 Spaces 注入已登录态虚构钱包、分组、趋势图与兑换记录 | R:code:android/src/androidTest/java/com/hlhaya/porta/PortaUiAudit.kt,code:android/src/main/java/com/hlhaya/porta/OfficialAccount.java | A:seedSignedInOfficialAuditState | S:仅限 androidTest 反射注数，不得进入正式 APK
 
