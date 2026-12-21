@@ -304,8 +304,8 @@ final class OfficialAccount {
         } catch (Exception ignored) { return false; }
     }
 
-    private interface JwtTask<T> { T run(String jwt) throws Exception; }
-    private <T> T withFreshJwt(JwtTask<T> task) throws Exception {
+    interface JwtTask<T> { T run(String jwt) throws Exception; }
+    <T> T withFreshJwt(JwtTask<T> task) throws Exception {
         String jwt;
         synchronized (this) { jwt = accessToken; }
         if (jwt.isEmpty()) throw new Relay.Denied();
@@ -392,6 +392,12 @@ final class OfficialAccount {
     }
 
     String redeemCode(String code) throws Exception {
+        if (OfficialCommerceOps.isCardCode(code)) {
+            JSONObject data = withFreshJwt(jwt -> OfficialCommerceOps.redeemCard(jwt, UUID.randomUUID().toString(), code));
+            JSONObject plan = data.optJSONObject("plan");
+            String name = plan != null ? plan.optString("name", "").trim() : "";
+            return name.isEmpty() ? "订阅卡已兑换，已显示原周期。" : "订阅卡兑换成功：" + name;
+        }
         OfficialAccountOps.RedeemResult res = withFreshJwt(jwt -> OfficialAccountOps.redeem(jwt, code));
         synchronized (this) {
             if (!accessToken.isEmpty()) {

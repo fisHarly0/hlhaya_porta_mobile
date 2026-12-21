@@ -17,17 +17,18 @@ import com.hlhaya.porta.ui.theme.PortaType
 @Composable
 fun RedeemCodeDialog(
     busy: Boolean,
+    initialCode: String = "",
     onRedeem: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
-    var code by remember { mutableStateOf("") }
+    var code by remember(initialCode) { mutableStateOf(initialCode) }
 
     StudioDialog(onDismiss = onDismiss) {
         Text("兑换码充值", color = colors.text, style = PortaType.title)
         Spacer(Modifier.height(6.dp))
         Text(
-            "输入 hlhaya 余额卡密、订阅兑换码或并发码，兑换成功后立即同步更新你的钱包余额。",
+            "仅支持通过兑换码充值：输入余额卡密、订阅兑换码、并发码或 CARD- 订阅卡码。",
             color = colors.subText,
             style = PortaType.caption,
         )

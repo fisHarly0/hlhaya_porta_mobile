@@ -62,11 +62,14 @@ fun PersonalScreen(
     val context = LocalContext.current
     val view = LocalView.current
 
-    var centerTab by remember(snapshot.account.signedIn) { mutableIntStateOf(if (snapshot.account.signedIn) 0 else 1) } // 0=站点用量, 1=本机统计
+    val accountKey = "${snapshot.account.signedIn}_${snapshot.account.email}_${snapshot.account.username}"
+    var centerTab by remember(accountKey) { mutableIntStateOf(if (snapshot.account.signedIn) 0 else 3) } // 0=订阅签到, 1=商店, 2=用量, 3=本机
     var windowDays by remember(snapshot.space) { mutableIntStateOf(90) }
     var selectedDate by remember(snapshot.space) { mutableStateOf<String?>(null) }
     var showBudgetDialog by remember(snapshot.space) { mutableStateOf(false) }
-    var showRedeemDialog by remember(snapshot.space) { mutableStateOf(false) }
+    var showRedeemDialog by remember(accountKey) { mutableStateOf(false) }
+    var redeemPrefill by remember(accountKey) { mutableStateOf("") }
+    var cardRedeemPrefill by remember(accountKey) { mutableStateOf("") }
 
     LaunchedEffect(snapshot.account.signedIn) {
         if (snapshot.account.signedIn) {
@@ -100,7 +103,7 @@ fun PersonalScreen(
             Column {
                 Text("个人中心", color = colors.text, style = PortaType.title)
                 Text(
-                    if (snapshot.account.signedIn) "账号钱包 · 站点用量与兑换" else "台北日历 · ${snapshot.activity.timezone}",
+                    if (snapshot.account.signedIn) "账号钱包 · 订阅签到 · 商店与兑换" else "台北日历 · ${snapshot.activity.timezone}",
                     color = colors.subText,
                     style = PortaType.caption,
                 )
@@ -131,7 +134,7 @@ fun PersonalScreen(
                             text = "兑换码充值",
                             primary = true,
                             modifier = Modifier.weight(1f),
-                            onClick = { showRedeemDialog = true },
+                            onClick = { redeemPrefill = ""; showRedeemDialog = true },
                         )
                         StudioTextButton(
                             text = if (snapshot.isOfficial) "模型与通道" else "进入广场",
@@ -156,7 +159,7 @@ fun PersonalScreen(
                 if (snapshot.account.signedIn) {
                     Spacer(Modifier.height(14.dp))
                     PortaSlidingSegment(
-                        options = listOf(0 to "站点用量图表", 1 to "本机 365 天统计"),
+                        options = listOf(0 to "订阅签到", 1 to "商店", 2 to "用量", 3 to "本机"),
                         selected = centerTab,
                         compact = true,
                         onSelect = { centerTab = it },
@@ -165,6 +168,31 @@ fun PersonalScreen(
                 }
 
                 if (snapshot.account.signedIn && centerTab == 0) {
+                    SubscriptionsTab(
+                        controller = controller,
+                        accountKey = accountKey,
+                        walletBalanceText = balLine,
+                        prefillCardCode = cardRedeemPrefill,
+                        onClearPrefillCardCode = { cardRedeemPrefill = "" },
+                        onOpenRedeemDialog = { code ->
+                            redeemPrefill = code
+                            showRedeemDialog = true
+                        },
+                    )
+                } else if (snapshot.account.signedIn && centerTab == 1) {
+                    ShopTab(
+                        controller = controller,
+                        accountKey = accountKey,
+                        onRedeemStandardCode = { code ->
+                            redeemPrefill = code
+                            showRedeemDialog = true
+                        },
+                        onRedeemCardCode = { code ->
+                            cardRedeemPrefill = code
+                            centerTab = 0
+                        },
+                    )
+                } else if (snapshot.account.signedIn && centerTab == 2) {
                     SiteUsageAnalyticsSection(
                         report = snapshot.account.siteUsage,
                         redeemHistory = snapshot.account.redeemHistory,
@@ -352,8 +380,9 @@ fun PersonalScreen(
     if (showRedeemDialog) {
         RedeemCodeDialog(
             busy = snapshot.busy,
+            initialCode = redeemPrefill,
             onRedeem = { controller.redeemCode(it) },
-            onDismiss = { showRedeemDialog = false },
+            onDismiss = { showRedeemDialog = false; redeemPrefill = "" },
         )
     }
 }

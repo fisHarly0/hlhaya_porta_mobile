@@ -1,0 +1,76 @@
+package com.hlhaya.porta
+
+import com.hlhaya.porta.ui.personal.formatCnyNullable
+import com.hlhaya.porta.ui.personal.parseShopBundle
+import com.hlhaya.porta.ui.personal.parseShopCheckout
+import com.hlhaya.porta.ui.personal.parseSubscriptionsBundle
+import com.hlhaya.porta.ui.personal.sortActiveCards
+import java.io.IOException
+import org.junit.Test
+
+/** Pure contract checks for group subscriptions, subscription/check-in cards, and limited shop. */
+class CommerceSmoke {
+    @Test fun fenFormattingAndCardCodeRouting() {
+        check(OfficialCommerceOps.formatFen(0L) == "¥0.00")
+        check(OfficialCommerceOps.formatFen(5L) == "¥0.05")
+        check(OfficialCommerceOps.formatFen(150L) == "¥1.50")
+        check(OfficialCommerceOps.formatFen(12345L) == "¥123.45")
+        check(OfficialCommerceOps.formatFen(-99L) == "-¥0.99")
+        check(OfficialCommerceOps.isCardCode(" \u200Bcard-abc-123 "))
+        check(!OfficialCommerceOps.isCardCode("BAL-123456"))
+    }
+
+    @Test fun safeHttpsCheckoutUrlValidation() {
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("https://pay.hlhaya.cn/order/123").startsWith("https://"))
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("http://pay.hlhaya.cn/order/123").isEmpty())
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("javascript:alert(1)").isEmpty())
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("intent://evil/#Intent;end").isEmpty())
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("https://localhost/pay").isEmpty())
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("https://127.0.0.1/pay").isEmpty())
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("https://192.168.1.5/pay").isEmpty())
+        check(OfficialCommerceOps.safeHttpsCheckoutUrl("https://user@pay.hlhaya.cn/pay").isEmpty())
+    }
+
+    @Test fun unknownWriteErrorClassification() {
+        check(OfficialCommerceOps.isUnknownWriteError(IOException("timeout")))
+        check(OfficialCommerceOps.isUnknownWriteError(OfficialCommerceOps.ApiError(503, "busy")))
+        check(OfficialCommerceOps.isUnknownWriteError(OfficialCommerceOps.ApiError(429, "limit")))
+        check(!OfficialCommerceOps.isUnknownWriteError(OfficialCommerceOps.ApiError(400, "bad")))
+        check(!OfficialCommerceOps.isUnknownWriteError(OfficialCommerceOps.ApiError(403, "denied")))
+        check(!OfficialCommerceOps.isUnknownWriteError(OfficialCommerceOps.ApiError(404, "missing")))
+        check(!OfficialCommerceOps.isUnknownWriteError(OfficialCommerceOps.ApiError(409, "conflict")))
+    }
+
+    @Test fun cardAndShopParsingContracts() {
+        val subRaw = """
+            {
+              "activeCardsStatus": 200,
+              "activeCards": {
+                "available_credit_cny": null,
+                "reserved_credit_cny": "1.20",
+                "unlimited": false,
+                "items": [
+                  {"id":1,"period_id":10,"status":"active","can_check_in":false,"check_in_reason":"not_checkin","remaining_claims":0,"plan":{"id":1,"name":"Pass","kind":"pass","days":30,"all_models":true}},
+                  {"id":2,"period_id":11,"status":"active","can_check_in":true,"check_in_reason":"active","remaining_claims":5,"plan":{"id":2,"name":"Checkin","kind":"checkin","days":7,"daily_credit_minor":200,"all_models":true}},
+                  {"id":3,"period_id":12,"status":"active","can_check_in":false,"check_in_reason":"not_checkin","remaining_claims":0,"plan":{"id":3,"name":"Monthly","kind":"monthly","days":30,"cycle_credit_minor":1000,"all_models":true}},
+                  {"id":4,"period_id":13,"status":"active","can_check_in":false,"check_in_reason":"not_checkin","remaining_claims":0,"plan":{"id":4,"name":"Unlimited","kind":"unlimited","days":30,"all_models":true}}
+                ]
+              }
+            }
+        """.trimIndent()
+        val cards = parseSubscriptionsBundle(subRaw).activeCards!!
+        check(cards.availableCreditCny == null && formatCnyNullable(cards.availableCreditCny) == "待确认")
+        check(sortActiveCards(cards.items).map { it.plan.kind } == listOf("unlimited", "monthly", "checkin", "pass"))
+        check(cards.items.first { it.plan.kind == "checkin" }.canCheckIn)
+
+        val shopRaw = """
+            {"catalogStatus":200,"catalog":{"checkout_enabled":true,"currency":"CNY","items":[{"id":7,"title":"月卡","price_minor":2990,"available":3,"revision":2,"kind":"card"}]},"ordersStatus":200,"orders":[]}
+        """.trimIndent()
+        val shop = parseShopBundle(shopRaw)
+        check(shop.catalog?.checkoutEnabled == true && shop.catalog?.items?.single()?.priceMinor == 2990L)
+
+        val badCheckout = """{"order":{"id":"o1","title":"月卡","state":"pending","price_minor":2990},"checkout_url":"http://evil.invalid/pay"}"""
+        val parsedCheckout = parseShopCheckout(badCheckout)!!
+        check(parsedCheckout.checkoutUrl.isEmpty()) { "non-HTTPS checkout_url must be rejected" }
+    }
+}

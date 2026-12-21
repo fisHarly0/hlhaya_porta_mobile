@@ -21,6 +21,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     private final OfficialAccess official;
     private final OfficialAccount account=new OfficialAccount();
     private final AccountFlow accountFlow;
+    private final OfficialCommerceClient commerce;
     private final DraftInputs inputs=new DraftInputs(this,io);
     private Spaces spaces;
     private ChatBook book,normal;
@@ -47,6 +48,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         vault=new Vault(this.context);
         official=new OfficialAccess(this,io,()->spaces,()->idle() && normal==null,this::persist,this::restore,this::logout);
         accountFlow=new AccountFlow(this.context,this,account,io,main);
+        commerce=new OfficialCommerceClient(account,io,main,()->closed,this::logout);
         vault.open(io,data->main.post(()->{
             if(closed) return;
             if(data==null){ toast("本机数据无法解密，请退出后重试。"); return; }
@@ -379,6 +381,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public void redeemCode(String code){act(()->{ regular(); accountFlow.redeem(code); });}
     public void loadSiteUsage(int days){ if(!closed && book!=null && normal==null) accountFlow.loadSiteUsage(days); }
     public void refreshAccount(){act(()->{ regular(); accountFlow.refreshAccount(()->{ if(spaces.linked() && !spaces.key().isEmpty()) fetchOfficialReport(spaces.key()); else publish(); }); });}
+    public OfficialCommerceClient commerce(){ return commerce; }
     public boolean isClosed(){ return closed; }
     public boolean isBusy(){ return !idle(); }
     public boolean isGenerating(){ return generating(); }
