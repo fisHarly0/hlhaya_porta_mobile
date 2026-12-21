@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-14T07:41:38Z",
-  "updated_at": "2026-12-21T02:33:16Z",
+  "updated_at": "2026-12-21T05:08:01Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -134,6 +134,12 @@
       "sha256": "6fa64e1c00b28fb05089f21432536d5b34bcbd29c6be47aa0be13f95b3aff656",
       "size": 190,
       "normalized_sha256": "0fd7759e8a1ef28e441c54095f8eef955c4e6d41a9b459d6feea98084a00dcb1"
+    },
+    "android/src/androidTest/java/com/hlhaya/porta/CommerceSmoke.kt": {
+      "role": "index",
+      "sha256": "67f52312b19a38deff0dd3b67c6d6c5314126a760eeedff1c26f9a08d79752d0",
+      "size": 4923,
+      "normalized_sha256": "67f52312b19a38deff0dd3b67c6d6c5314126a760eeedff1c26f9a08d79752d0"
     },
     "android/src/androidTest/java/com/hlhaya/porta/PortaSmoke.kt": {
       "role": "index",
@@ -365,15 +371,27 @@
     },
     "android/src/main/java/com/hlhaya/porta/OfficialAccount.java": {
       "role": "index",
-      "sha256": "b461a1e0246e7472f966a3cf2ae86787f8600f2ca9af6b4e2b1c19fb464278e3",
-      "size": 22495,
-      "normalized_sha256": "b461a1e0246e7472f966a3cf2ae86787f8600f2ca9af6b4e2b1c19fb464278e3"
+      "sha256": "95e381b24ed7c5fff844e477b13a7809d9282d84b50d86ff897c9f83f6831194",
+      "size": 22922,
+      "normalized_sha256": "95e381b24ed7c5fff844e477b13a7809d9282d84b50d86ff897c9f83f6831194"
     },
     "android/src/main/java/com/hlhaya/porta/OfficialAccountOps.java": {
       "role": "index",
       "sha256": "d0d15af2d9e344d66d6c945e54b3347c7c20e3d98a1c7e647b891efb3f913121",
       "size": 12002,
       "normalized_sha256": "d0d15af2d9e344d66d6c945e54b3347c7c20e3d98a1c7e647b891efb3f913121"
+    },
+    "android/src/main/java/com/hlhaya/porta/OfficialCommerceClient.java": {
+      "role": "index",
+      "sha256": "f9cadc4bab666c11397ac00f39e4805d80b1759d0f3f4c46ba31dabcebf6b3de",
+      "size": 8620,
+      "normalized_sha256": "f9cadc4bab666c11397ac00f39e4805d80b1759d0f3f4c46ba31dabcebf6b3de"
+    },
+    "android/src/main/java/com/hlhaya/porta/OfficialCommerceOps.java": {
+      "role": "index",
+      "sha256": "ad5b822940ca803cb61ae336b268cc4bd52fad3e67401ae0bd76d47ba1043747",
+      "size": 10375,
+      "normalized_sha256": "ad5b822940ca803cb61ae336b268cc4bd52fad3e67401ae0bd76d47ba1043747"
     },
     "android/src/main/java/com/hlhaya/porta/OfficialHttp.java": {
       "role": "index",
@@ -419,9 +437,9 @@
     },
     "android/src/main/java/com/hlhaya/porta/PortaController.java": {
       "role": "index",
-      "sha256": "58ab0cebdb88eafecffd962dee722a2120d532e5f303ef3d8acdcbf280eb16ab",
-      "size": 35412,
-      "normalized_sha256": "21c5e5274b8fba8cbff33edc0ace7954d0f5c1eff5c0dd04c405531dc7fce002"
+      "sha256": "5dacd18d78a158905bb8a73f990bad75dd100e653830aaadfb11926ea98479b5",
+      "size": 35617,
+      "normalized_sha256": "87e1d23b42877cb4bc28ff04b56125fecf7dda199f76a7de62a1760b0541ffed"
     },
     "android/src/main/java/com/hlhaya/porta/PortaDialog.java": {
       "role": "index",
@@ -741,11 +759,17 @@
       "size": 21685,
       "normalized_sha256": "a79ad257f95e5ebcd08be79ab21868bca0fc521efaffee261e15921c08a3cc3a"
     },
+    "android/src/main/kotlin/com/hlhaya/porta/ui/personal/CommerceModels.kt": {
+      "role": "index",
+      "sha256": "68fe84d961e9e599f9f36bd2a7d03e9fd62cb851d294d3e0bd9ca99651651690",
+      "size": 18910,
+      "normalized_sha256": "68fe84d961e9e599f9f36bd2a7d03e9fd62cb851d294d3e0bd9ca99651651690"
+    },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/PersonalScreen.kt": {
       "role": "index",
-      "sha256": "e80edc469798bc09754b33c98ab08fb634de7b55006d6c6649b56d6747e1229d",
-      "size": 18752,
-      "normalized_sha256": "e80edc469798bc09754b33c98ab08fb634de7b55006d6c6649b56d6747e1229d"
+      "sha256": "598974bf2ac8acb16055cd847e121e44c86149f5afae100b3b9ad2541a3640bd",
+      "size": 20286,
+      "normalized_sha256": "598974bf2ac8acb16055cd847e121e44c86149f5afae100b3b9ad2541a3640bd"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/PersonalWidgets.kt": {
       "role": "index",
@@ -755,15 +779,33 @@
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/RedeemDialog.kt": {
       "role": "index",
-      "sha256": "2957d198a53b0045b8e981cfaffe53614ecfbc7f8f402404bbbb2bbb46de7a27",
-      "size": 2111,
-      "normalized_sha256": "2957d198a53b0045b8e981cfaffe53614ecfbc7f8f402404bbbb2bbb46de7a27"
+      "sha256": "019d1c548fc5e586b4fd0e8b2f2477ad43fd970907a30d0b1876d29a6797099e",
+      "size": 2156,
+      "normalized_sha256": "019d1c548fc5e586b4fd0e8b2f2477ad43fd970907a30d0b1876d29a6797099e"
+    },
+    "android/src/main/kotlin/com/hlhaya/porta/ui/personal/ShopTab.kt": {
+      "role": "index",
+      "sha256": "7122103b093eaddbcf37c32945961bc1f92f4da2f397de7f40812b98baa3fb41",
+      "size": 24052,
+      "normalized_sha256": "7122103b093eaddbcf37c32945961bc1f92f4da2f397de7f40812b98baa3fb41"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/personal/SiteUsageCharts.kt": {
       "role": "index",
       "sha256": "29291a97cc86fc02454c36532a29e43f8b7782a3e9095b51a083e1a08264d4a7",
       "size": 22560,
       "normalized_sha256": "29291a97cc86fc02454c36532a29e43f8b7782a3e9095b51a083e1a08264d4a7"
+    },
+    "android/src/main/kotlin/com/hlhaya/porta/ui/personal/SubscriptionCardFace.kt": {
+      "role": "index",
+      "sha256": "1a8ab535405ec51a051192dd3ce0cf57accdce212da040cf448a57ef0da47e38",
+      "size": 20572,
+      "normalized_sha256": "1a8ab535405ec51a051192dd3ce0cf57accdce212da040cf448a57ef0da47e38"
+    },
+    "android/src/main/kotlin/com/hlhaya/porta/ui/personal/SubscriptionsTab.kt": {
+      "role": "index",
+      "sha256": "1cdecbf1a00dc3886f92c6895d005b7954a3d93c5a4691e056dfbf511b6d075f",
+      "size": 24412,
+      "normalized_sha256": "1cdecbf1a00dc3886f92c6895d005b7954a3d93c5a4691e056dfbf511b6d075f"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/plaza/AccountWalletCard.kt": {
       "role": "index",
@@ -1055,9 +1097,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "3d4458549c299edfc4f90f0b82e97f03fd3e785a3420672e6eaae3b31828d5b3",
-      "size": 72952,
-      "normalized_sha256": "3d4458549c299edfc4f90f0b82e97f03fd3e785a3420672e6eaae3b31828d5b3"
+      "sha256": "c24b87f8d24d04175d4aac19366c5aef48fddd234946449e56bcde24d6bed155",
+      "size": 76983,
+      "normalized_sha256": "c24b87f8d24d04175d4aac19366c5aef48fddd234946449e56bcde24d6bed155"
     },
     "aoci.meta.txt": {
       "role": "index",
