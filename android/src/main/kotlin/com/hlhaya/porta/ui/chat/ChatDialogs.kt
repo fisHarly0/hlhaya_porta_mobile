@@ -38,9 +38,11 @@ import com.hlhaya.porta.ui.theme.copyPlainText
 
 @Composable
 fun ChatToolsDialog(
-    isOfficial: Boolean,
+    canAttachPhoto: Boolean,
+    isPlaza: Boolean,
     isTemporary: Boolean,
     hasMessages: Boolean,
+    onCapturePhoto: () -> Unit,
     onPickPhoto: () -> Unit,
     onImportDoc: () -> Unit,
     onDictate: () -> Unit,
@@ -57,12 +59,23 @@ fun ChatToolsDialog(
         Spacer(Modifier.height(14.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolGridCard(Icons.Rounded.Image, "添加图片", !isOfficial, Modifier.weight(1f)) { onDismiss(); onPickPhoto() }
-                ToolGridCard(Icons.Rounded.Description, "导入文档", true, Modifier.weight(1f)) { onDismiss(); onImportDoc() }
-                ToolGridCard(Icons.Rounded.Mic, "语音听写", true, Modifier.weight(1f)) { onDismiss(); onDictate() }
+                ToolGridCard(Icons.Rounded.PhotoCamera, "拍照识图", canAttachPhoto, Modifier.weight(1f)) { onDismiss(); onCapturePhoto() }
+                ToolGridCard(Icons.Rounded.Image, "相册选图", canAttachPhoto, Modifier.weight(1f)) { onDismiss(); onPickPhoto() }
+            }
+            if (isPlaza) {
+                Text(
+                    "当前广场直连会话暂仅支持文字；如需识图，请在「账号与通道」切换到通道密钥。",
+                    color = colors.subText,
+                    style = PortaType.caption,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                )
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ToolGridCard(Icons.Rounded.Description, "导入文档", true, Modifier.weight(1f)) { onDismiss(); onImportDoc() }
+                ToolGridCard(Icons.Rounded.Mic, "语音听写", true, Modifier.weight(1f)) { onDismiss(); onDictate() }
                 ToolGridCard(Icons.Rounded.Tune, "上下文范围", true, Modifier.weight(1f)) { onDismiss(); onOpenContext() }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolGridCard(Icons.Rounded.AutoStories, "显式记忆", !isTemporary, Modifier.weight(1f)) { onDismiss(); onOpenMemories() }
                 ToolGridCard(
                     Icons.Rounded.VisibilityOff,

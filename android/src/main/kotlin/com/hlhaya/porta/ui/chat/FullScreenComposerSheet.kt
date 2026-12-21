@@ -43,6 +43,7 @@ import com.hlhaya.porta.ui.theme.tnum
 fun FullScreenComposerSheet(
     draft: String,
     onDraftChange: (String) -> Unit,
+    hasPhoto: Boolean = false,
     onImportDocument: () -> Unit,
     onDictate: () -> Unit,
     onSend: () -> Unit,
@@ -161,7 +162,7 @@ fun FullScreenComposerSheet(
                 }
                 StudioPillButton(
                     text = "发送",
-                    enabled = draft.isNotBlank(),
+                    enabled = draft.isNotBlank() || hasPhoto,
                     onClick = {
                         onDismiss()
                         onSend()

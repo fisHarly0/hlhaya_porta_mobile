@@ -7,6 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -190,8 +191,12 @@ fun ChatScreen(
                 .align(Alignment.BottomEnd)
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(end = 16.dp, bottom = if (snapshot.hasPhoto || snapshot.extended || snapshot.extract) 156.dp else 128.dp),
+                .padding(end = 16.dp, bottom = if (snapshot.hasPhoto) 186.dp else if (snapshot.extended || snapshot.extract) 156.dp else 128.dp),
         )
+
+        val composerPhotoPreview = remember(snapshot.photoSeq, snapshot.hasPhoto) {
+            if (snapshot.hasPhoto) controller.photoPreview()?.asImageBitmap() else null
+        }
 
         // Floating frosted 2-tier composer
         FloatingComposer(
@@ -200,6 +205,7 @@ fun ChatScreen(
             hint = "给 Porta 发消息",
             generating = snapshot.generating,
             hasPhoto = snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty(),
+            photoPreview = composerPhotoPreview,
             reasoningEffort = snapshot.reasoningEffort,
             extended = snapshot.extended,
             extract = snapshot.extract,
@@ -225,9 +231,11 @@ fun ChatScreen(
 
     if (showTools) {
         ChatToolsDialog(
-            isOfficial = snapshot.isOfficial,
+            canAttachPhoto = !snapshot.isPlaza,
+            isPlaza = snapshot.isPlaza,
             isTemporary = snapshot.isTemporary,
             hasMessages = snapshot.messages.isNotEmpty(),
+            onCapturePhoto = { controller.capturePhoto() },
             onPickPhoto = { controller.pickPhoto() },
             onImportDoc = { controller.document() },
             onDictate = { controller.dictate() },
@@ -279,6 +287,7 @@ fun ChatScreen(
         FullScreenComposerSheet(
             draft = localDraft,
             onDraftChange = ::updateDraft,
+            hasPhoto = snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty(),
             onImportDocument = { controller.document() },
             onDictate = { controller.dictate() },
             onSend = {
