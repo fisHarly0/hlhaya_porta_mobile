@@ -1,5 +1,16 @@
 ﻿# 移动端验收记录
 
+## 2026-12-22 · Build 16（`0.15.0-dev.5`）：订阅签到与固定厚度叠卡、GPT 风格商店、官方通道多模态识图与已发图片展示
+
+基线为 `feat/android-compose-ui@64552de`。合入以下本地提交：`b002ad9` / `cc47ae0`（订阅签到、650ms 扫光卡面、限量商店，钱包充值严格仅保留兑换码）、`a56fa0a`（钱包叠卡）、`7e3c89b`（O(1) 固定厚度叠卡 + GPT 风格商店方案卡）、`61b8859`（叠卡丝滑展开/收起过渡）、`faeb8df`（放开官方通道密钥多模态识图、零权限系统拍照、缩略图预览与纯图片发送）、`051a634`（已发图片在消息流内直接展示并支持点击放大，临时对话仅存内存绝不落盘）。
+
+- **真机 `OnePlus PJE110` 仪器测试**：`faeb8df` 阶段完成 `VisionSmoke` 2/2（0.036s）+ `CommerceSmoke` 6/6（0.054s）+ `PortaSmoke` 19/19（22.364s），合计 **27/27 通过**；覆盖安装后冷启动 `COLD` 855ms、热恢复 `HOT` 68ms、`logcat` 零报错。
+- **未在真机复跑项**：最终 `051a634`（已发图片消息流展示 + `PhotoStore`）因收尾时无 `adb` 连接，已完成离线门禁、`VisionSmoke`（3 项）编译与三包构建，真机复测与真实拍照/识图联调待用户升级后验证；广场直连后端 `/api/v1/porta/chat/completions` 当前仅支持纯文本，界面已显式提示切至通道密钥使用识图。
+- **Build 16 Release 交付包（`<mobile-build-root>/Porta-standard-release.apk`，未入库）**：
+  - `versionCode=16`，`versionName=0.15.0-dev.5`，R8 单 DEX 混淆压缩后 **`1,797,938` 字节**（1.71 MB）
+  - SHA-256：`de59ea33ea6d1285f44b212d6f63fa95df833096c7c3b1471b5bd9b17ac775a1`
+  - `apksigner`：v2/v3 通过，与 Build 15 同证书 `e696543ebf4839e0bd434f7429891147fc16f7dbaca30ecda49dacb521bbced4`（支持端内无损自动更新）；`DEX_COUNT=1`，零测试/自测符号混入。
+
 ## 2026-12-20 · 真机反馈收口：重登录加固、切回后台假红停止键修复、DS/ChatGPT 对话流与防误触滑动交互（`feat/android-compose-ui`）
 
 基线为 `feat/android-compose-ui@83543d4`。针对真实用户反馈的四项问题完成洁净室原创改造（新增 `EmptyHomeStage.kt`、`PortaGestures.kt`、`SwipeToQuote.kt`，更新 `AccountSessionVault.java`、`OfficialHttp.java`、`OfficialAccountOps.java`、`OfficialAccount.java`、`AccountFlow.java`、`PortaController.java`、`PortaSnapshot.kt`、`PortaApp.kt`、`ChatScreen.kt`、`FloatingComposer.kt`、`TranscriptList.kt`、`TranscriptWidgets.kt`、`WorkspaceDrawer.kt`、`PlazaAccountViews.kt`、`PlazaSheet.kt` 及 `PortaSmoke.kt`，全部修改/新增文件严格 `<= 500` 行）。
