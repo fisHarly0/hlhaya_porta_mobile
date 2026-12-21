@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,8 +26,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -38,6 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.StudioDialog
+import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
@@ -269,8 +274,44 @@ internal fun ReplyActionChip(
     }
 }
 
+/** Strips the redundant `[图片] ` history prefix once the image itself is rendered above the caption. */
+fun formatUserBubbleText(rawContent: String, hasDisplayedPhoto: Boolean): String {
+    if (!hasDisplayedPhoto) return rawContent
+    if (rawContent == "[图片] 识别图片") return ""
+    return if (rawContent.startsWith("[图片] ")) rawContent.removePrefix("[图片] ").trim() else rawContent
+}
+
 @Composable
-internal fun PendingUserTurnBubble(content: String) {
+internal fun SentPhotoPreviewDialog(
+    bitmap: ImageBitmap,
+    onDismiss: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    StudioDialog(onDismiss = onDismiss) {
+        Text("图片预览", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 140.dp, max = 420.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(colors.surfaceSunken),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = "已发送图片大图预览",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        StudioPillButton("关闭", primary = true, modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
+    }
+}
+
+@Composable
+internal fun PendingUserTurnBubble(content: String, photo: ImageBitmap? = null) {
     val colors = LocalPortaColors.current
     val motion = LocalPortaMotion.current
     val density = LocalDensity.current
@@ -304,19 +345,46 @@ internal fun PendingUserTurnBubble(content: String) {
             },
         horizontalAlignment = Alignment.End,
     ) {
-        Box(
-            modifier = Modifier
-                .widthIn(max = 310.dp)
-                .clip(bubbleShape)
-                .background(colors.panelHi)
-                .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
-                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-        ) {
-            Text(
-                text = content,
-                color = colors.text,
-                style = PortaType.body,
+        if (photo != null) {
+            val caption = formatUserBubbleText(content, true)
+            Image(
+                bitmap = photo,
+                contentDescription = "正在发送的图片",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .widthIn(max = 220.dp)
+                    .heightIn(min = 96.dp, max = 220.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(PortaSpacing.hairline, colors.hairline, RoundedCornerShape(14.dp)),
             )
+            if (caption.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 310.dp)
+                        .clip(bubbleShape)
+                        .background(colors.panelHi)
+                        .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+                ) {
+                    Text(text = caption, color = colors.text, style = PortaType.body)
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 310.dp)
+                    .clip(bubbleShape)
+                    .background(colors.panelHi)
+                    .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            ) {
+                Text(
+                    text = content,
+                    color = colors.text,
+                    style = PortaType.body,
+                )
+            }
         }
     }
 }

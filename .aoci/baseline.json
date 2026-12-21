@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-12-14T07:41:38Z",
-  "updated_at": "2026-12-21T13:05:24Z",
+  "updated_at": "2026-12-21T16:08:01Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -161,9 +161,9 @@
     },
     "android/src/androidTest/java/com/hlhaya/porta/VisionSmoke.kt": {
       "role": "index",
-      "sha256": "fcfed054379ef92ca42394427d6489c267d152faf8b553e870c8ce419740095f",
-      "size": 1740,
-      "normalized_sha256": "fcfed054379ef92ca42394427d6489c267d152faf8b553e870c8ce419740095f"
+      "sha256": "af499d6e088136c8a69e03b50aa3d03a4f97fb13db46fb824a92f022f44453a1",
+      "size": 3700,
+      "normalized_sha256": "af499d6e088136c8a69e03b50aa3d03a4f97fb13db46fb824a92f022f44453a1"
     },
     "android/src/main/AndroidManifest.xml": {
       "role": "index",
@@ -233,9 +233,9 @@
     },
     "android/src/main/java/com/hlhaya/porta/ChatBook.java": {
       "role": "index",
-      "sha256": "b6ea2c9b5a96952e272e3d1424831627e3862dd2467a564f910cd62dc1e41dbc",
-      "size": 12877,
-      "normalized_sha256": "b6ea2c9b5a96952e272e3d1424831627e3862dd2467a564f910cd62dc1e41dbc"
+      "sha256": "45bb4439f0b78919a2e75837e9f758513951f80e343cd0227406f94cfc7578ad",
+      "size": 13118,
+      "normalized_sha256": "45bb4439f0b78919a2e75837e9f758513951f80e343cd0227406f94cfc7578ad"
     },
     "android/src/main/java/com/hlhaya/porta/ChatContext.java": {
       "role": "index",
@@ -431,9 +431,15 @@
     },
     "android/src/main/java/com/hlhaya/porta/PhotoData.java": {
       "role": "index",
-      "sha256": "f8a279507fa2521810023ab4896b8fdeea6038a6e599e619157b2bfb8299ceb9",
-      "size": 3518,
-      "normalized_sha256": "2fe4544bce8b1d86dae1524d36ee0f0bdc5c579b8066da98191575d1eda7f8ca"
+      "sha256": "7bed59b42042d24c3793305081879cd825dac256b9c273dfee75be9194d959ca",
+      "size": 3567,
+      "normalized_sha256": "fe5d4c1dfc2bf8b6dcd962c8144d6c5e54417f22f25fbdebbd9298a2f3f3a73b"
+    },
+    "android/src/main/java/com/hlhaya/porta/PhotoStore.java": {
+      "role": "index",
+      "sha256": "96a3b97a446a493871fd9700a65dc1958917fc5d8ce6848a9268bd15bcba75f7",
+      "size": 4065,
+      "normalized_sha256": "96a3b97a446a493871fd9700a65dc1958917fc5d8ce6848a9268bd15bcba75f7"
     },
     "android/src/main/java/com/hlhaya/porta/Plaza.java": {
       "role": "index",
@@ -449,9 +455,9 @@
     },
     "android/src/main/java/com/hlhaya/porta/PortaController.java": {
       "role": "index",
-      "sha256": "e30f0d145036670aecf74e55a7a8c5f909b436b640db27d4f7732c880eebe389",
-      "size": 37079,
-      "normalized_sha256": "75995fb0994b9af6c8d87a29dca41edc906f1092635a6eacfcc5321d54207559"
+      "sha256": "477078a12f779cc85028505b1160e2c0ba527d18c7db202ad0c5345c01f4439f",
+      "size": 37359,
+      "normalized_sha256": "5204ae5b645192d4446cb9bbc1e8bd9c93635ae71513f2cb1f82440b11696940"
     },
     "android/src/main/java/com/hlhaya/porta/PortaDialog.java": {
       "role": "index",
@@ -605,9 +611,9 @@
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/ChatScreen.kt": {
       "role": "index",
-      "sha256": "39b1cfb3f77885b3c5d3907c8a8df300c3ff84dab8c590a0bce33ade85fad24e",
-      "size": 14741,
-      "normalized_sha256": "39b1cfb3f77885b3c5d3907c8a8df300c3ff84dab8c590a0bce33ade85fad24e"
+      "sha256": "055a23c032e83d0a00eb6f93fd91259194a463eddf7fe08bb46e86407aaf2106",
+      "size": 14891,
+      "normalized_sha256": "055a23c032e83d0a00eb6f93fd91259194a463eddf7fe08bb46e86407aaf2106"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/MainActivity.kt": {
       "role": "index",
@@ -701,15 +707,15 @@
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/chat/TranscriptList.kt": {
       "role": "index",
-      "sha256": "cb39ea40fdda084f93f0cece100c6cfe3a54c6dbce9e5512e90aabd8f6bc1843",
-      "size": 15388,
-      "normalized_sha256": "cb39ea40fdda084f93f0cece100c6cfe3a54c6dbce9e5512e90aabd8f6bc1843"
+      "sha256": "4e1f0574d8c6c22cd9938b75d6261900aa4be962209949db2cd42143b2babf06",
+      "size": 18111,
+      "normalized_sha256": "4e1f0574d8c6c22cd9938b75d6261900aa4be962209949db2cd42143b2babf06"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/chat/TranscriptWidgets.kt": {
       "role": "index",
-      "sha256": "67bec67293edfab2861d2ada198c8de69ebf75364474a30c6aa493e70daa145b",
-      "size": 15261,
-      "normalized_sha256": "67bec67293edfab2861d2ada198c8de69ebf75364474a30c6aa493e70daa145b"
+      "sha256": "6ea0396775c2a3c228229bb18e15b563a33ce6652999b267e458fe324fd1cbc6",
+      "size": 18239,
+      "normalized_sha256": "6ea0396775c2a3c228229bb18e15b563a33ce6652999b267e458fe324fd1cbc6"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/components/BrandMarks.kt": {
       "role": "index",
@@ -929,9 +935,9 @@
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/theme/PortaSnapshot.kt": {
       "role": "index",
-      "sha256": "beef33a373f8840a2a731c56d087080546de5fd25fb390d00941935d75d6b498",
-      "size": 15855,
-      "normalized_sha256": "beef33a373f8840a2a731c56d087080546de5fd25fb390d00941935d75d6b498"
+      "sha256": "e26d63dec50acb7b4cd366e4147152a4f21df6efd89346a6261103fee82cc10e",
+      "size": 15945,
+      "normalized_sha256": "e26d63dec50acb7b4cd366e4147152a4f21df6efd89346a6261103fee82cc10e"
     },
     "android/src/main/kotlin/com/hlhaya/porta/ui/theme/PortaSnapshotParsers.kt": {
       "role": "index",
@@ -1121,9 +1127,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "85750f77cbfec80b3fa89631847f8fcde2becfc82adb3122255a6b4883cd54cc",
-      "size": 80401,
-      "normalized_sha256": "85750f77cbfec80b3fa89631847f8fcde2becfc82adb3122255a6b4883cd54cc"
+      "sha256": "8ffe26887ea0bb20cac62a55497fb5c13c4fef36f37bacee0b81746207c6f874",
+      "size": 81158,
+      "normalized_sha256": "8ffe26887ea0bb20cac62a55497fb5c13c4fef36f37bacee0b81746207c6f874"
     },
     "aoci.meta.txt": {
       "role": "index",

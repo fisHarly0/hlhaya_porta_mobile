@@ -22,7 +22,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     private final OfficialAccess official;
     private final OfficialAccount account=new OfficialAccount();
     private final AccountFlow accountFlow;
-    private final OfficialCommerceClient commerce;
+    private final OfficialCommerceClient commerce; private final PhotoStore photoStore;
     private final DraftInputs inputs=new DraftInputs(this,io);
     private Spaces spaces;
     private ChatBook book,normal;
@@ -51,7 +51,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         vault=new Vault(this.context);
         official=new OfficialAccess(this,io,()->spaces,()->idle() && normal==null,this::persist,this::restore,this::logout);
         accountFlow=new AccountFlow(this.context,this,account,io,main);
-        commerce=new OfficialCommerceClient(account,io,main,()->closed,this::logout);
+        commerce=new OfficialCommerceClient(account,io,main,()->closed,this::logout); photoStore=new PhotoStore(this.context);
         vault.open(io,data->main.post(()->{
             if(closed) return;
             if(data==null){ toast("本机数据无法解密，请退出后重试。"); return; }
@@ -157,7 +157,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public void temporary(boolean enable){act(()->{
         if(enable==(normal!=null)) return;
         if(enable){persist(); normal=book; book=new ChatBook(new JSONObject()); ChatBook.put(book.state,"profiles",spaces.active.optJSONObject("profiles"));move(0);}
-        else {book=normal; normal=null; move(book.active());}
+        else {photoStore.clearTemp(); book=normal; normal=null; move(book.active());}
     });}
     public void newChat(){if(idle()) openChat(book.size());}
     public void openChat(int i){act(()->{regular();if(i<0 || i>book.size() || (i<book.size() && book.trash(i))) return;move(i);persist();});}
@@ -231,7 +231,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
         JSONObject body=plan.payload(s.optBoolean("stream",true),photo==null?null:photo.url);
         String effort=ChatPlan.cleanEffort(s.optString("reasoningEffort",""));
         if(!effort.isEmpty() && spaces.plaza==null) body.put("reasoning_effort",effort);
-        final int ticket=epoch, targetIndex=index;
+        final int ticket=epoch, targetIndex=index; final PhotoData sentPhoto=photo;
         final ChatBook targetBook=book; final JSONObject targetSpace=spaces.active; final boolean wasTemp=normal!=null;
         Relay call=new Relay(wasTemp?null:spaces,this::persist).bind(spaces);
         request=call; pendingPrompt=shown; pendingHasPhoto=photo!=null; stream=thought=event="";persist();
@@ -253,7 +253,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
                 }
                 call.log.finish(RequestLog.Outcome.COMPLETED);
                 try {
-                    targetBook.complete(targetIndex,shown,Relay.answer(data),Thought.read(Relay.responseMessage(data)));
+                    targetBook.complete(targetIndex,shown,Relay.answer(data),Thought.read(Relay.responseMessage(data)),sentPhoto==null?null:photoStore.save(sentPhoto,wasTemp));
                     photo=null; photoSeq++; pendingPrompt=""; pendingHasPhoto=false; stream=thought="";
                     if(normal==null) spaces.record(data);
                 } catch(Exception invalid){ pendingPrompt=""; pendingHasPhoto=false; stream=thought=""; event="回复处理异常，请核对用量。"; }
@@ -458,7 +458,7 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
     public void document(){act(()->inputs.document(target(),listener));}
     public void dictate(){act(()->inputs.dictate(target(),listener));}
     public void insert(int page,int start,int end){act(()->{if(preview!=null && preview.insert(page,start,end)) preview=null;});}
-    public Bitmap photoPreview(){ return photo==null?null:photo.preview; }
+    public Bitmap photoPreview(){ return photo==null?null:photo.preview; } public Bitmap sentPhoto(String id){ return photoStore.load(id); }
     public void pickPhoto(){act(()->{if(spaces.plaza!=null){toast(PhotoCapture.PLAZA_TEXT_ONLY_MSG);return;}startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE),78);});}
     public void capturePhoto(){act(()->{if(spaces.plaza!=null){toast(PhotoCapture.PLAZA_TEXT_ONLY_MSG);return;}PhotoCapture.deleteQuietly(pendingCameraFile);pendingCameraFile=null;File f=PhotoCapture.createTempFile(context);pendingCameraFile=f;try{startActivityForResult(PhotoCapture.createCameraIntent(context,f),81);}catch(ActivityNotFoundException e){PhotoCapture.deleteQuietly(f);pendingCameraFile=null;toast("未找到可用的系统相机应用。");}});}
     public void removePhoto(){act(()->{photo=null;photoSeq++;});}
@@ -496,5 +496,5 @@ public final class PortaController implements OfficialAccess.Host,DraftInputs.Ho
             });
         });
     }
-    public void close(){observer=null;pause();closed=true;epoch++;PhotoCapture.deleteQuietly(pendingCameraFile);pendingCameraFile=null;renewingForSend=false;sendRenewTicket++;accountFlow.close();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(null);io.shutdown();}
+    public void close(){observer=null;pause();closed=true;epoch++;photoStore.clearTemp();PhotoCapture.deleteQuietly(pendingCameraFile);pendingCameraFile=null;renewingForSend=false;sendRenewTicket++;accountFlow.close();accountBusy=false;cancelBackgroundRequests();stopChat(false);official.cancel();account.logout(null);io.shutdown();}
 }

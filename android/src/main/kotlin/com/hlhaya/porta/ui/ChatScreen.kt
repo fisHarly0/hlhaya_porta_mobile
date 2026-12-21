@@ -117,6 +117,9 @@ fun ChatScreen(
 
     val activeHaze = if (hasConversation && !openingActive) hazeState else null
 
+    val activePhotoPreview = remember(snapshot.photoSeq, snapshot.hasPhoto) {
+        if (snapshot.hasPhoto) controller.photoPreview()?.asImageBitmap() else null
+    }
     Box(modifier = modifier.fillMaxSize().background(colors.bg)) {
         // Only engage Haze offscreen source capture when messages actually scroll under frosted islands
         Box(modifier = Modifier.fillMaxSize().then(if (activeHaze != null) Modifier.hazeSource(activeHaze) else Modifier)) {
@@ -137,6 +140,8 @@ fun ChatScreen(
                         top = if (snapshot.currentProject != null) 144.dp else 104.dp,
                         bottom = 176.dp,
                     ),
+                    pendingPhoto = if (snapshot.pendingHasPhoto) activePhotoPreview else null,
+                    loadSentPhoto = { id -> controller.sentPhoto(id) },
                     onOpenCodeViewer = { lang, code -> codeViewer = lang to code },
                     onSelectText = { selectTextContent = it },
                     onSaveMemory = { onOpenMemories(it) },
@@ -194,10 +199,6 @@ fun ChatScreen(
                 .padding(end = 16.dp, bottom = if (snapshot.hasPhoto) 186.dp else if (snapshot.extended || snapshot.extract) 156.dp else 128.dp),
         )
 
-        val composerPhotoPreview = remember(snapshot.photoSeq, snapshot.hasPhoto) {
-            if (snapshot.hasPhoto) controller.photoPreview()?.asImageBitmap() else null
-        }
-
         // Floating frosted 2-tier composer
         FloatingComposer(
             draft = composerDraft,
@@ -205,7 +206,7 @@ fun ChatScreen(
             hint = "给 Porta 发消息",
             generating = snapshot.generating,
             hasPhoto = snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty(),
-            photoPreview = composerPhotoPreview,
+            photoPreview = activePhotoPreview,
             reasoningEffort = snapshot.reasoningEffort,
             extended = snapshot.extended,
             extract = snapshot.extract,

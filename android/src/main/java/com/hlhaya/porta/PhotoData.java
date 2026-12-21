@@ -10,12 +10,14 @@ import java.util.Base64;
 /** 只保留一张处理后的图片。原始文件和 EXIF 都不进入请求或聊天库。 */
 final class PhotoData {
     final Bitmap preview;
+    final byte[] jpeg;
     final String url;
 
     private PhotoData(Bitmap bitmap,byte[] jpeg) {
         int edge=Math.max(bitmap.getWidth(),bitmap.getHeight());
         float scale=Math.min(1f,360f/edge);
         preview=resize(bitmap,scale);
+        this.jpeg=jpeg;
         url="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(jpeg);
     }
     private static Bitmap resize(Bitmap b,float factor) {

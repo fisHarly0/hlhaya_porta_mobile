@@ -21,6 +21,7 @@ data class ChatMsg(
     val content: String,
     val reasoningSummary: String = "",
     val reasoningContent: String = "",
+    val photoId: String = "",
 )
 
 data class VersionMeta(val line: Int, val count: Int, val selected: Int)
@@ -294,6 +295,7 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
                     content = row.optString("content", ""),
                     reasoningSummary = row.optString("reasoning_summary", ""),
                     reasoningContent = row.optString("reasoning_content", ""),
+                    photoId = row.optString("photoId", ""),
                 )
             )
         }

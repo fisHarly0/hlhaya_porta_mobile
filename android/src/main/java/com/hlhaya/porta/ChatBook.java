@@ -180,10 +180,14 @@ final class ChatBook {
         }
     }
     void complete(int i,String prompt,String reply) throws JSONException {
-        complete(i,prompt,reply,null);
+        complete(i,prompt,reply,null,null);
     }
     void complete(int i,String prompt,String reply,Thought thought) throws JSONException {
+        complete(i,prompt,reply,thought,null);
+    }
+    void complete(int i,String prompt,String reply,Thought thought,String photoId) throws JSONException {
         JSONObject user=Relay.message("user",prompt), assistant=Relay.message("assistant",reply);
+        if(photoId!=null && !photoId.isEmpty()) user.put("photoId",photoId);
         if(thought!=null) thought.save(assistant);
         if(i==size()) {
             draft(i,"");

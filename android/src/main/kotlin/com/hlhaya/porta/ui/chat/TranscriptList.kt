@@ -6,7 +6,9 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +28,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -46,8 +51,10 @@ import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.VersionMeta
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.theme.tnum
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Editorial borderless conversation stream with smart auto-follow, collapsible thinking,
@@ -58,6 +65,8 @@ fun TranscriptList(
     snapshot: PortaSnapshot,
     listState: LazyListState,
     topPadding: PaddingValues,
+    pendingPhoto: ImageBitmap? = null,
+    loadSentPhoto: (String) -> Bitmap? = { null },
     onOpenCodeViewer: (String, String) -> Unit,
     onSelectText: (String) -> Unit,
     onSaveMemory: (String) -> Unit,
@@ -75,6 +84,7 @@ fun TranscriptList(
 
     var userMenuMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
     var editMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
+    var zoomedPhoto by remember(snapshot.space, snapshot.index) { mutableStateOf<ImageBitmap?>(null) }
     var autoFollow by remember(snapshot.space, snapshot.index) { mutableStateOf(true) }
 
     LaunchedEffect(listState) {
@@ -132,6 +142,8 @@ fun TranscriptList(
                     UserTurnBubble(
                         msg = msg,
                         turnMark = turnMark,
+                        loadSentPhoto = loadSentPhoto,
+                        onZoomPhoto = { zoomedPhoto = it },
                         onLongPress = {
                             PortaHaptics.hold(view)
                             userMenuMsg = msg
@@ -167,7 +179,7 @@ fun TranscriptList(
 
         if (showPendingUser) {
             item(key = "pending_user_${snapshot.space}_${snapshot.index}") {
-                PendingUserTurnBubble(content = snapshot.pendingPrompt)
+                PendingUserTurnBubble(content = snapshot.pendingPrompt, photo = pendingPhoto)
             }
         }
 
@@ -210,6 +222,10 @@ fun TranscriptList(
             onDismiss = { editMsg = null },
         )
     }
+
+    zoomedPhoto?.let { bmp ->
+        SentPhotoPreviewDialog(bitmap = bmp, onDismiss = { zoomedPhoto = null })
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -217,9 +233,16 @@ fun TranscriptList(
 private fun UserTurnBubble(
     msg: ChatMsg,
     turnMark: String,
+    loadSentPhoto: (String) -> Bitmap?,
+    onZoomPhoto: (ImageBitmap) -> Unit,
     onLongPress: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val photoBmp by produceState<ImageBitmap?>(initialValue = null, key1 = msg.photoId) {
+        value = if (msg.photoId.isNotEmpty()) {
+            withContext(Dispatchers.IO) { loadSentPhoto(msg.photoId)?.asImageBitmap() }
+        } else null
+    }
     Column(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4),
         horizontalAlignment = Alignment.End,
@@ -238,20 +261,54 @@ private fun UserTurnBubble(
             bottomStart = PortaSpacing.radiusL,
             bottomEnd = PortaSpacing.space1,
         )
-        Box(
-            modifier = Modifier
-                .widthIn(max = 310.dp)
-                .clip(bubbleShape)
-                .background(if (turnMark == "EXCLUDE") colors.surfaceSunken else colors.panelHi)
-                .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
-                .combinedClickable(onClick = {}, onLongClick = onLongPress)
-                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-        ) {
-            Text(
-                text = msg.content,
-                color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
-                style = PortaType.body,
+        val bmp = photoBmp
+        if (bmp != null) {
+            Image(
+                bitmap = bmp,
+                contentDescription = "已发送图片",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .widthIn(max = 220.dp)
+                    .heightIn(min = 96.dp, max = 220.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(PortaSpacing.hairline, colors.hairline, RoundedCornerShape(14.dp))
+                    .combinedClickable(onClick = { onZoomPhoto(bmp) }, onLongClick = onLongPress),
             )
+            val caption = formatUserBubbleText(msg.content, true)
+            if (caption.isNotBlank()) {
+                Spacer(Modifier.height(6.dp))
+                Box(
+                    modifier = Modifier
+                        .widthIn(max = 310.dp)
+                        .clip(bubbleShape)
+                        .background(if (turnMark == "EXCLUDE") colors.surfaceSunken else colors.panelHi)
+                        .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                        .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+                ) {
+                    Text(
+                        text = caption,
+                        color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
+                        style = PortaType.body,
+                    )
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .widthIn(max = 310.dp)
+                    .clip(bubbleShape)
+                    .background(if (turnMark == "EXCLUDE") colors.surfaceSunken else colors.panelHi)
+                    .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                    .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            ) {
+                Text(
+                    text = msg.content,
+                    color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
+                    style = PortaType.body,
+                )
+            }
         }
     }
 }
