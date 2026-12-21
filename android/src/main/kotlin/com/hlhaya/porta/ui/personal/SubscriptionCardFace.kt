@@ -46,6 +46,34 @@ import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 import kotlinx.coroutines.launch
 
+internal fun cardAccentColor(kind: String, isDark: Boolean): Color = when (kind) {
+    "checkin" -> if (isDark) Color(0xFF67E8F9) else Color(0xFF0E7490)
+    "monthly" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
+    "unlimited" -> if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+    else -> if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857) // pass
+}
+
+internal fun cardBorderBrush(kind: String, isDark: Boolean, accent: Color): Brush =
+    if (kind == "unlimited") {
+        val gold1 = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+        val gold2 = if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
+        val gold3 = if (isDark) Color(0xFFB45309) else Color(0xFF92400E)
+        Brush.linearGradient(listOf(gold1, gold3, gold1, gold3, gold2))
+    } else {
+        Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), accent.copy(alpha = 0.28f)))
+    }
+
+internal fun cardSurfaceBrush(kind: String, isDark: Boolean, panel: Color, bg: Color): Brush =
+    if (kind == "unlimited") {
+        if (isDark) {
+            Brush.linearGradient(listOf(Color(0xFF2B1C06), panel, bg))
+        } else {
+            Brush.linearGradient(listOf(Color(0xFFFFF8E6), panel, panel))
+        }
+    } else {
+        Brush.linearGradient(listOf(panel, panel))
+    }
+
 /**
  * Clean-room Jetpack Compose credential card matching live harly-api subscription-card.css:
  * - Sharp rectangular frame with 4-corner 14dp reticle marks and subtle vertical grid lines
@@ -66,15 +94,8 @@ fun SubscriptionCardFace(
     val isUnlimited = plan.kind == "unlimited"
     val isActive = period.status == "active"
 
-    val accent = when (plan.kind) {
-        "checkin" -> if (isDark) Color(0xFF67E8F9) else Color(0xFF0E7490)
-        "monthly" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
-        "unlimited" -> if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
-        else -> if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857) // pass
-    }
+    val accent = cardAccentColor(plan.kind, isDark)
     val gold1 = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
-    val gold2 = if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
-    val gold3 = if (isDark) Color(0xFFB45309) else Color(0xFF92400E)
 
     // Unlimited card low-frequency animations matching CSS: 12s sheen + 6s title glint
     val unlimitedSheen = if (isUnlimited && isActive && motion.enabled) {
@@ -112,20 +133,8 @@ fun SubscriptionCardFace(
     }
 
     val cardAlpha = if (period.status in listOf("scheduled", "expired", "revoked")) 0.64f else 1f
-    val borderBrush = if (isUnlimited) {
-        Brush.linearGradient(listOf(gold1, gold3, gold1, gold3, gold2))
-    } else {
-        Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), accent.copy(alpha = 0.28f)))
-    }
-    val surfaceBrush = if (isUnlimited) {
-        if (isDark) {
-            Brush.linearGradient(listOf(Color(0xFF2B1C06), colors.panel, colors.bg))
-        } else {
-            Brush.linearGradient(listOf(Color(0xFFFFF8E6), colors.panel, colors.panel))
-        }
-    } else {
-        Brush.linearGradient(listOf(colors.panel, colors.panel))
-    }
+    val borderBrush = cardBorderBrush(plan.kind, isDark, accent)
+    val surfaceBrush = cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg)
     val serial = remember(plan.id, period.periodId) {
         "${plan.id.toString().padStart(4, '0')}-${period.periodId.toString().padStart(6, '0')}"
     }

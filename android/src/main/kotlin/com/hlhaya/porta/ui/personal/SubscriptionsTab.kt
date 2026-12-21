@@ -275,40 +275,15 @@ fun SubscriptionsTab(
         if (sorted.isEmpty()) {
             Text("当前没有生效中的订阅卡。", color = colors.subText, style = PortaType.caption, modifier = Modifier.padding(vertical = 6.dp))
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                sorted.forEach { period ->
-                    val amountJust = justClaimedMap[period.periodId] ?: period.todayClaim?.amountMinor
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        SubscriptionCardFace(
-                            period = period,
-                            justCheckedInAmountMinor = if (period.plan.kind == "checkin" && (justClaimedMap.containsKey(period.periodId) || period.todayClaim != null)) amountJust else null,
-                            celebrationSeq = if (justClaimedMap.containsKey(period.periodId)) celebrationSeq else 0,
-                        )
-                        if (period.plan.kind == "checkin") {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            ) {
-                                if (period.canCheckIn) {
-                                    StudioPillButton(
-                                        text = if (checkingInId == period.contractId) "签到中…" else "今日签到",
-                                        enabled = checkingInId == null && !redeemBusy,
-                                        primary = true,
-                                        onClick = { performCheckIn(period) },
-                                    )
-                                } else {
-                                    Text(checkInReasonLabel(period.checkInReason), color = colors.subText, style = PortaType.caption)
-                                }
-                                Text("本周期剩 ${period.remainingClaims} 次", color = colors.subText, style = PortaType.caption.tnum())
-                            }
-                            if (!period.plan.stackable) {
-                                Text("此卡不与其他签到卡同日叠加。", color = colors.subText, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
+            SubscriptionCardDeck(
+                items = sorted,
+                accountKey = accountKey,
+                checkingInId = checkingInId,
+                redeemBusy = redeemBusy,
+                justClaimedMap = justClaimedMap,
+                celebrationSeq = celebrationSeq,
+                onCheckIn = { period -> performCheckIn(period) },
+            )
         }
         if (activeState.serverTime.isNotBlank() || activeState.today.isNotBlank()) {
             Spacer(Modifier.height(6.dp))

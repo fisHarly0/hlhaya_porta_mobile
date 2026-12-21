@@ -1,9 +1,12 @@
 package com.hlhaya.porta
 
+import com.hlhaya.porta.ui.personal.CardPeriodItem
+import com.hlhaya.porta.ui.personal.CardPlanItem
 import com.hlhaya.porta.ui.personal.formatCnyNullable
 import com.hlhaya.porta.ui.personal.parseShopBundle
 import com.hlhaya.porta.ui.personal.parseShopCheckout
 import com.hlhaya.porta.ui.personal.parseSubscriptionsBundle
+import com.hlhaya.porta.ui.personal.selectDeckFrontPeriodId
 import com.hlhaya.porta.ui.personal.sortActiveCards
 import java.io.IOException
 import org.junit.Test
@@ -67,10 +70,34 @@ class CommerceSmoke {
             {"catalogStatus":200,"catalog":{"checkout_enabled":true,"currency":"CNY","items":[{"id":7,"title":"月卡","price_minor":2990,"available":3,"revision":2,"kind":"card"}]},"ordersStatus":200,"orders":[]}
         """.trimIndent()
         val shop = parseShopBundle(shopRaw)
-        check(shop.catalog?.checkoutEnabled == true && shop.catalog?.items?.single()?.priceMinor == 2990L)
+        val catalog = shop.catalog!!
+        check(catalog.checkoutEnabled && catalog.items.single().priceMinor == 2990L)
 
         val badCheckout = """{"order":{"id":"o1","title":"月卡","state":"pending","price_minor":2990},"checkout_url":"http://evil.invalid/pay"}"""
         val parsedCheckout = parseShopCheckout(badCheckout)!!
         check(parsedCheckout.checkoutUrl.isEmpty()) { "non-HTTPS checkout_url must be rejected" }
+    }
+
+    @Test fun deckFrontSelectionContract() {
+        fun stub(periodId: Long, kind: String, canCheckIn: Boolean) = CardPeriodItem(
+            contractId = periodId,
+            periodId = periodId,
+            plan = CardPlanItem(periodId, 1L, kind, kind, 7, null, true, null, 0L, 0L, 7, false, true),
+            startsAt = "2026-12-01",
+            expiresAt = "2026-12-31",
+            revokedAt = null,
+            status = "active",
+            todayClaim = null,
+            remainingClaims = if (canCheckIn) 3 else 0,
+            canCheckIn = canCheckIn,
+            checkInReason = if (canCheckIn) "active" else "not_checkin",
+        )
+        check(selectDeckFrontPeriodId(emptyList(), null) == null)
+        val withCheckIn = listOf(stub(13L, "unlimited", false), stub(12L, "monthly", false), stub(11L, "checkin", true))
+        check(selectDeckFrontPeriodId(withCheckIn, null) == 11L)
+        check(selectDeckFrontPeriodId(withCheckIn, 12L) == 12L)
+        check(selectDeckFrontPeriodId(withCheckIn, 999L) == 11L)
+        val withoutCheckIn = listOf(stub(13L, "unlimited", false), stub(12L, "monthly", false))
+        check(selectDeckFrontPeriodId(withoutCheckIn, null) == 13L)
     }
 }
