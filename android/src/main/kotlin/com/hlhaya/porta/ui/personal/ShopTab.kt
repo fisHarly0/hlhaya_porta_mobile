@@ -4,8 +4,13 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -13,24 +18,25 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.OfficialCommerceOps
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.GroupSectionHeader
-import com.hlhaya.porta.ui.components.PortaSlidingSegment
+import com.hlhaya.porta.ui.components.PortaButton
+import com.hlhaya.porta.ui.components.PortaButtonVariant
+import com.hlhaya.porta.ui.components.PortaEmptyState
+import com.hlhaya.porta.ui.components.PortaListSkeleton
+import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
-import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
-import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
 import com.hlhaya.porta.ui.theme.tnum
@@ -59,10 +65,13 @@ fun ShopTab(
     accountKey: String,
     onRedeemStandardCode: (String) -> Unit,
     onRedeemCardCode: (String) -> Unit,
+    onGoToSubscriptions: () -> Unit = {},
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val context = LocalContext.current
     val view = LocalView.current
+    val fontScale = LocalDensity.current.fontScale
 
     var loading by remember(accountKey) { mutableStateOf(true) }
     var bundle by remember(accountKey) { mutableStateOf(ShopBundle()) }
@@ -79,7 +88,7 @@ fun ShopTab(
     var claimedCodes by remember(accountKey) { mutableStateOf<List<ShopDeliveryCodeItem>>(emptyList()) }
     var noticeText by remember(accountKey) { mutableStateOf("") }
     var errorText by remember(accountKey) { mutableStateOf("") }
-    var shopSection by remember(accountKey) { mutableIntStateOf(0) } // 0=在售商品, 1=我的订单
+    var ordersExpanded by remember(accountKey) { mutableStateOf(false) }
     var selectedCategory by remember(accountKey) { mutableStateOf("ALL") }
 
     fun reloadShop() {
@@ -143,9 +152,10 @@ fun ShopTab(
                 pendingCheckout = null
                 val msg = when (res.status) {
                     400 -> if (op.couponInMemory.isNotEmpty()) "优惠码无效、已用完或不适用于该商品，未创建订单。" else "下单参数无效，请刷新商品后重试。"
-                    403 -> "暂时不能购买：可能已达限购、待付款订单过多或账号受限。"
+                    402 -> "主钱包可用余额不足，未创建订单也未扣款。"
+                    403 -> "暂时不能购买：可能缺少购买资格券、已达限购或待付款订单过多。"
                     409 -> "商品价格、库存或状态已变化，请刷新后重新确认。"
-                    503 -> "在线付款尚未开放。"
+                    503 -> "当前未开放在线或余额结账。"
                     else -> res.error.ifBlank { "下单失败，请稍后重试。" }
                 }
                 if (buyingProduct != null) checkoutError = msg else errorText = msg
@@ -159,23 +169,18 @@ fun ShopTab(
     // Pending unknown checkout recovery banner
     pendingCheckout?.let { op ->
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(PortaSpacing.shapeM)
-                .background(colors.panelHi)
-                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f), PortaSpacing.shapeM)
-                .padding(12.dp),
+            modifier = Modifier.fillMaxWidth().clip(shapes.m).background(colors.warningContainer).border(1.dp, colors.warning, shapes.m).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("「${op.title}」下单结果未知", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
-            Text("网络中断或无响应，订单可能已创建。请先按原编号重试或刷新订单核对。", color = colors.subText, style = PortaType.caption)
-            Text("请求编号：${op.operationId}", color = colors.subText, style = PortaType.monoMicro)
+            Text("「${op.title}」下单结果未知", color = colors.text, style = PortaType.titleMedium)
+            Text("网络中断或无响应，订单可能已创建。请先按原编号重试或刷新订单核对。", color = colors.textSecondary, style = PortaType.bodyMedium)
+            Text("请求编号：${op.operationId}", color = colors.textSecondary, style = PortaType.bodySmall.tnum())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioPillButton(if (checkoutBusy) "重试中…" else "原编号重试", primary = true, enabled = !checkoutBusy) {
+                PortaButton("原编号重试", loading = checkoutBusy, enabled = !checkoutBusy, variant = PortaButtonVariant.TONAL, onClick = {
                     val tempProduct = ShopProductItem(op.productId, op.title, "", "", 0L, "CNY", 0L, 1L, 0L, op.revision, "")
                     submitOrder(tempProduct, op.couponInMemory, op.operationId)
-                }
-                StudioPillButton("核对订单", primary = false) { reloadShop() }
+                })
+                PortaButton("核对订单", variant = PortaButtonVariant.OUTLINED, onClick = { reloadShop() })
                 StudioTextButton("放弃") { pendingCheckout = null }
             }
         }
@@ -185,158 +190,219 @@ fun ShopTab(
     if (errorText.isNotBlank()) { StatusBanner(text = errorText, isError = true); Spacer(Modifier.height(8.dp)) }
     if (noticeText.isNotBlank()) { StatusBanner(text = noticeText, isError = false); Spacer(Modifier.height(8.dp)) }
 
-    // Last checkout banner with safe HTTPS link
+    // Last checkout banner with direct-delivery / wallet-paid / safe HTTPS link states
     lastCheckout?.let { created ->
+        val isPaid = created.order.state == "paid"
+        val isDirect = created.order.isDirectEntitlement
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(PortaSpacing.shapeM)
-                .background(colors.accent.copy(alpha = 0.08f))
-                .border(1.dp, colors.accent.copy(alpha = 0.45f), PortaSpacing.shapeM)
-                .padding(12.dp),
+            modifier = Modifier.fillMaxWidth().clip(shapes.m).background(colors.primaryContainer).padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("订单已创建：${created.order.title}", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
-            Text("本单实付 ${formatFen(created.order.priceMinor)} · ${shopOrderStateLabel(created.order.state)}", color = colors.accent, style = PortaType.caption.tnum())
-            if (created.checkoutUrl.isNotEmpty() && created.order.state == "pending") {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    StudioPillButton("去付款", primary = true) { openSafePaymentUrl(created.checkoutUrl) }
-                    StudioTextButton("查看订单") { shopSection = 1 }
+            val headTitle = when {
+                isPaid && isDirect -> "已扣款并直接生效：${created.order.title}"
+                isPaid -> "订单已付款：${created.order.title}"
+                else -> "订单已创建：${created.order.title}"
+            }
+            Text(headTitle, color = colors.onPrimaryContainer, style = PortaType.titleMedium)
+            Text("实付 ${formatFen(created.order.priceMinor)} · ${shopOrderStateLabel(created.order.state)}", color = colors.money, style = PortaType.bodyMedium.tnum())
+            if (isPaid && isDirect) {
+                Text("订阅或权益已直接发放到账，无需手动输入兑换码。", color = colors.textSecondary, style = PortaType.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PortaButton("前往卡包查看", variant = PortaButtonVariant.TONAL, onClick = onGoToSubscriptions)
+                    StudioTextButton("查看订单") { ordersExpanded = true }
                 }
-                Text("付款链接仅留存在当前页面内存中；离开后如需付款请取消重下。", color = colors.subText, fontSize = 11.sp)
+            } else if (isPaid) {
+                Text("已从主钱包完成扣款，可在下方订单列表领取或前往卡包激活。", color = colors.textSecondary, style = PortaType.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PortaButton("查看我的订单", variant = PortaButtonVariant.TONAL) { ordersExpanded = true }
+                    StudioTextButton("前往卡包", onClick = onGoToSubscriptions)
+                }
+            } else if (created.checkoutUrl.isNotEmpty() && created.order.state == "pending") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PortaButton("去付款", variant = PortaButtonVariant.TONAL, onClick = { openSafePaymentUrl(created.checkoutUrl) })
+                    StudioTextButton("查看订单") { ordersExpanded = true }
+                }
+                Text("付款链接仅留存在当前页面内存中；离开后如需付款请取消重下。", color = colors.textSecondary, style = PortaType.bodySmall)
             } else if (created.order.state == "pending") {
-                Text("未获取到付款链接，请取消后重新下单。", color = colors.subText, style = PortaType.caption)
-                StudioTextButton("查看订单") { shopSection = 1 }
+                Text("未获取到付款链接，请取消后重新下单。", color = colors.textSecondary, style = PortaType.bodyMedium)
+                StudioTextButton("查看订单") { ordersExpanded = true }
             }
         }
         Spacer(Modifier.height(10.dp))
     }
 
-    val ordersTabLabel = if (bundle.orders.isNotEmpty()) "我的订单 (${bundle.orders.size})" else "我的订单"
-    PortaSlidingSegment(
-        options = listOf(0 to "在售商品", 1 to ordersTabLabel),
-        selected = shopSection,
-        compact = true,
-        onSelect = { shopSection = it },
-        modifier = Modifier.fillMaxWidth(),
-    )
-    Spacer(Modifier.height(6.dp))
+    // 2-column shop product catalog + collapsible bottom orders section (DESIGN.md §7.6)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        GroupSectionHeader("在售商品", topPadding = 12.dp)
+        StudioTextButton(if (loading) "刷新中" else "刷新") { reloadShop() }
+    }
 
-    if (shopSection == 0) {
-        // Catalog Section (ChatGPT pricing-plan layout)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            GroupSectionHeader("选择方案", terminalTag = "SHOP CATALOG")
-            StudioTextButton(if (loading) "刷新中…" else "刷新") { reloadShop() }
+    val catalog = bundle.catalog
+    if (loading && catalog == null && bundle.catalogStatus == 0) {
+        PortaListSkeleton(rows = 2)
+    } else if (bundle.catalogStatus != 200) {
+        StatusBanner(text = bundle.catalogError.ifBlank { "读取商店商品失败，请稍后重试。" }, isError = true)
+    } else if (catalog != null) {
+        if (!catalog.isAnyCheckoutOpen) {
+            StatusBanner(text = "商店结账暂未开放，商品仅供浏览。", isError = false)
+            Spacer(Modifier.height(8.dp))
+        } else if (catalog.isWalletOnlyCheckout) {
+            StatusBanner(text = "当前支持主钱包余额直购：订阅直发即刻生效，签到卡与工具卡自动入卡包。", isError = false)
+            Spacer(Modifier.height(8.dp))
         }
-
-        val catalog = bundle.catalog
-        if (loading && catalog == null && bundle.catalogStatus == 0) {
-            Text("正在读取商品列表…", color = colors.subText, style = PortaType.caption)
-        } else if (bundle.catalogStatus != 200) {
-            StatusBanner(text = bundle.catalogError.ifBlank { "读取商店商品失败，请稍后重试。" }, isError = true)
-        } else if (catalog != null) {
-            if (!catalog.checkoutEnabled) {
-                StatusBanner(text = "在线付款尚未开放：商品可浏览，开放后恢复下单按钮。", isError = false)
-                Spacer(Modifier.height(8.dp))
-            }
-            val categoryTabs = remember(catalog.items) { buildShopCategoryTabs(catalog.items) }
-            val activeCategory = if (selectedCategory == "ALL" || categoryTabs.any { it.first == selectedCategory }) selectedCategory else "ALL"
-            if (categoryTabs.isNotEmpty()) {
-                ShopCategoryFilterRow(
-                    tabs = categoryTabs,
-                    selectedKey = activeCategory,
-                    onSelect = { selectedCategory = it },
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-            val filteredItems = remember(catalog.items, activeCategory) {
-                if (activeCategory == "ALL") catalog.items
-                else catalog.items.filter { productCategoryKey(it) == activeCategory }
-            }
-            if (filteredItems.isEmpty()) {
-                Text("暂时没有在售商品。", color = colors.subText, style = PortaType.caption)
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    filteredItems.forEach { p ->
-                        val canBuy = catalog.checkoutEnabled && p.available > 0 && pendingCheckout == null && !checkoutBusy
-                        ShopPlanCard(
-                            product = p,
-                            checkoutEnabled = catalog.checkoutEnabled,
-                            canBuy = canBuy,
-                            onBuy = {
-                                buyingProduct = p
-                                couponInput = ""
-                                checkoutError = ""
-                            },
-                        )
+        val categoryTabs = remember(catalog.items) { buildShopCategoryTabs(catalog.items) }
+        val activeCategory = if (selectedCategory == "ALL" || categoryTabs.any { it.first == selectedCategory }) selectedCategory else "ALL"
+        if (categoryTabs.isNotEmpty()) {
+            ShopCategoryFilterRow(
+                tabs = categoryTabs,
+                selectedKey = activeCategory,
+                onSelect = { selectedCategory = it },
+            )
+            Spacer(Modifier.height(12.dp))
+        }
+        val filteredItems = remember(catalog.items, activeCategory) {
+            if (activeCategory == "ALL") catalog.items
+            else catalog.items.filter { productCategoryKey(it) == activeCategory }
+        }
+        if (filteredItems.isEmpty()) {
+            PortaEmptyState(title = "暂无在售商品", description = "稍后刷新可查看最新上架商品")
+        } else {
+            BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                val cols = if (maxWidth >= 330.dp && fontScale < 1.25f) 2 else 1
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    filteredItems.chunked(cols).forEach { rowItems ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            rowItems.forEach { p ->
+                                val canBuy = catalog.isAnyCheckoutOpen && p.available > 0 && p.qualificationAllowed && pendingCheckout == null && !checkoutBusy
+                                ShopPlanCard(
+                                    product = p,
+                                    checkoutEnabled = catalog.isAnyCheckoutOpen,
+                                    canBuy = canBuy,
+                                    onBuy = { buyingProduct = p; couponInput = ""; checkoutError = "" },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (cols == 2 && rowItems.size == 1) Spacer(Modifier.weight(1f))
+                        }
                     }
                 }
             }
         }
-    } else {
-        // Orders Section
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            GroupSectionHeader("我的商店订单", terminalTag = "ORDERS")
-            StudioTextButton(if (loading) "刷新中…" else "刷新") { reloadShop() }
+    }
+
+    // Collapsible Orders section at the bottom of the Shop page (DESIGN.md §7.6)
+    Spacer(Modifier.height(24.dp))
+    val hasPendingOrders = bundle.orders.any { it.state == "pending" || it.state == "paid" }
+    LaunchedEffect(hasPendingOrders) {
+        if (hasPendingOrders) ordersExpanded = true
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shapes.m)
+            .background(colors.surface)
+            .then(if (colors.groupBorder != Color.Transparent) Modifier.border(1.dp, colors.groupBorder, shapes.m) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { ordersExpanded = !ordersExpanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = if (bundle.orders.isNotEmpty()) "我的订单（${bundle.orders.size}）" else "我的订单",
+                color = colors.text,
+                style = PortaType.titleMedium,
+            )
+            Icon(
+                if (ordersExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(20.dp),
+            )
         }
-        if (bundle.ordersStatus != 200 && bundle.ordersStatus != 0) {
-            StatusBanner(text = bundle.ordersError.ifBlank { "读取订单失败。" }, isError = true)
-        } else if (bundle.orders.isEmpty()) {
-            Text("还没有商店订单。", color = colors.subText, style = PortaType.caption)
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                bundle.orders.forEach { o ->
-                    val overdue = isOverdue(o)
-                    val link = payLinks[o.id].orEmpty()
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(PortaSpacing.shapeM)
-                            .background(colors.panel)
-                            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeM)
-                            .padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text(o.title, color = colors.text, style = PortaType.label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Text("[${shopOrderStateLabel(o.state)}]", color = if (o.state == "paid") colors.accent else colors.subText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                        Text(
-                            "${formatFen(o.priceMinor)}" +
-                                (o.listPriceMinor?.takeIf { it > 0 && it != o.priceMinor }?.let { "（原价 ${formatFen(it)}）" } ?: "") +
-                                " · ${o.createdAt.take(16).replace('T', ' ')}",
-                            color = colors.subText,
-                            fontSize = 11.sp,
-                            style = PortaType.monoMicro.tnum(),
-                        )
-                        Text(if (overdue) "已过付款截止时间，刷新后将过期，请勿再付款。" else shopOrderStateHint(o.state), color = colors.subText, fontSize = 11.sp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (o.state == "pending" && !overdue && link.isNotEmpty()) {
-                                StudioPillButton("去付款", primary = true) { openSafePaymentUrl(link) }
+        if (ordersExpanded) {
+            Spacer(Modifier.height(10.dp))
+            if (bundle.ordersStatus != 200 && bundle.ordersStatus != 0) {
+                StatusBanner(text = bundle.ordersError.ifBlank { "读取订单失败。" }, isError = true)
+            } else if (bundle.orders.isEmpty()) {
+                Text("暂无商店订单", color = colors.textSecondary, style = PortaType.bodyMedium)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    bundle.orders.forEach { o ->
+                        val overdue = isOverdue(o)
+                        val link = payLinks[o.id].orEmpty()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shapes.s)
+                                .background(colors.surfaceContainer)
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                Text(o.title, color = colors.text, style = PortaType.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 8.dp))
+                                StudioBadge(
+                                    text = shopOrderStateLabel(o.state),
+                                    fg = if (o.state == "paid") colors.onPrimaryContainer else colors.textSecondary,
+                                    bg = if (o.state == "paid") colors.primaryContainer else colors.surface,
+                                )
                             }
-                            if (o.state == "pending") {
-                                StudioTextButton(if (busyOrderId == o.id) "处理中…" else "取消订单") {
-                                    if (busyOrderId.isEmpty()) cancelTarget = o
+                            Text(
+                                "${formatFen(o.priceMinor)}" +
+                                    (o.listPriceMinor?.takeIf { it > 0 && it != o.priceMinor }?.let { "（原价 ${formatFen(it)}）" } ?: "") +
+                                    " · ${o.createdAt.take(16).replace('T', ' ')}",
+                                color = colors.money,
+                                style = PortaType.bodySmall.tnum(),
+                            )
+                            Text(
+                                if (overdue) "已过付款截止时间，刷新后将过期，请勿再付款。" else shopOrderStateHint(o.state, o.fulfillmentMode),
+                                color = colors.textSecondary,
+                                style = PortaType.bodySmall,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (o.state == "pending" && !overdue && link.isNotEmpty()) {
+                                    PortaButton("去付款", variant = PortaButtonVariant.TONAL, onClick = { openSafePaymentUrl(link) })
                                 }
-                            }
-                            if (o.state == "paid") {
-                                StudioPillButton(if (busyOrderId == o.id) "领取中…" else "领取兑换码", primary = true, enabled = busyOrderId.isEmpty()) {
-                                    busyOrderId = o.id
-                                    errorText = ""
-                                    controller.commerce().claimShopDelivery(o.id) { res ->
-                                        busyOrderId = ""
-                                        if (res.ok) {
-                                            val codes = parseShopDeliveryCodes(res.json)
-                                            if (codes.isNotEmpty()) claimedCodes = codes
-                                            else errorText = "暂未查到可领取的兑换码，请稍后再试。"
-                                        } else {
-                                            errorText = if (res.status == 409) "订单当前不能领取（可能正在退款或核对），请刷新查看状态。" else res.error.ifBlank { "领取失败。" }
-                                            if (res.status == 409) reloadShop()
-                                        }
+                                if (o.state == "pending") {
+                                    StudioTextButton(if (busyOrderId == o.id) "处理中…" else "取消订单") {
+                                        if (busyOrderId.isEmpty()) cancelTarget = o
                                     }
+                                }
+                                if (o.state == "paid" && o.isDirectEntitlement) {
+                                    PortaButton(
+                                        text = "前往卡包查看",
+                                        variant = PortaButtonVariant.TONAL,
+                                        onClick = onGoToSubscriptions,
+                                    )
+                                } else if (o.state == "paid") {
+                                    PortaButton(
+                                        text = "领取交付",
+                                        loading = busyOrderId == o.id,
+                                        enabled = busyOrderId.isEmpty(),
+                                        variant = PortaButtonVariant.TONAL,
+                                        onClick = {
+                                            busyOrderId = o.id
+                                            errorText = ""
+                                            controller.commerce().claimShopDelivery(o.id) { res ->
+                                                busyOrderId = ""
+                                                if (res.ok) {
+                                                    val codes = parseShopDeliveryCodes(res.json)
+                                                    if (codes.any { it.fulfillmentMode == "direct_entitlement" } && codes.none { it.code.isNotBlank() }) {
+                                                        controller.toast("该订单权益已直接发放到账")
+                                                        onGoToSubscriptions()
+                                                    } else if (codes.any { it.code.isNotBlank() }) {
+                                                        claimedCodes = codes
+                                                    } else {
+                                                        noticeText = "该订单已直接入卡包，可在「卡包」页查看或激活。"
+                                                    }
+                                                } else {
+                                                    errorText = if (res.status == 409) "订单当前不能领取（可能正在退款或核对），请刷新查看状态。" else res.error.ifBlank { "领取失败。" }
+                                                    if (res.status == 409) reloadShop()
+                                                }
+                                            }
+                                        },
+                                    )
                                 }
                             }
                         }
@@ -349,31 +415,35 @@ fun ShopTab(
     // Checkout Confirm Dialog (coupon kept strictly in memory)
     buyingProduct?.let { p ->
         StudioDialog(onDismiss = { if (!checkoutBusy) buyingProduct = null }) {
-            Text("确认下单", color = colors.text, style = PortaType.title)
+            Text("确认下单", color = colors.text, style = PortaType.titleMedium)
             Spacer(Modifier.height(6.dp))
-            Text(p.title, color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
-            Text("商品价 ${formatFen(p.priceMinor)} · ${shopKindLabel(p.kind)}", color = colors.subText, style = PortaType.caption.tnum())
+            Text(p.title, color = colors.text, style = PortaType.bodyLarge)
+            Text("价格 ${formatFen(p.priceMinor)} · ${shopKindLabel(p.kind)}", color = colors.money, style = PortaType.bodyMedium.tnum())
             Spacer(Modifier.height(12.dp))
             StudioTextField(
                 value = couponInput,
                 onValueChange = { couponInput = it.take(120) },
-                placeholder = "优惠码（可选，仅本次内存发送）",
+                label = "优惠码（可选）",
+                placeholder = "仅本次内存发送，不落盘",
+                errorText = checkoutError,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             )
             Spacer(Modifier.height(6.dp))
-            Text("优惠码不落盘、不写入日志；无效或不适用将直接拒绝。实付金额以服务端返回为准。", color = colors.subText, fontSize = 11.sp)
-            if (checkoutError.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
-                Text(checkoutError, color = colors.error, style = PortaType.caption)
+            val checkoutNote = when {
+                catalog?.isWalletOnlyCheckout == true && p.isDirectEntitlement -> "确认后立即从主钱包余额扣款并直接生效，无需兑换码。"
+                catalog?.isWalletOnlyCheckout == true -> "确认后立即从主钱包余额扣款并发放入卡包。"
+                else -> "实付金额以服务端返回为准。"
             }
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioPillButton("取消", primary = false, enabled = !checkoutBusy, modifier = Modifier.weight(1f)) { buyingProduct = null }
-                StudioPillButton(
-                    text = if (checkoutBusy) "下单中…" else "确认下单",
+            Text(checkoutNote, color = colors.textSecondary, style = PortaType.bodySmall)
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                StudioTextButton("取消", enabled = !checkoutBusy) { buyingProduct = null }
+                PortaButton(
+                    text = "提交订单",
+                    loading = checkoutBusy,
                     enabled = !checkoutBusy,
-                    modifier = Modifier.weight(1.3f),
-                ) { submitOrder(p, couponInput) }
+                    onClick = { submitOrder(p, couponInput) },
+                )
             }
         }
     }
@@ -381,13 +451,13 @@ fun ShopTab(
     // Cancel Order Confirm Dialog
     cancelTarget?.let { target ->
         StudioDialog(onDismiss = { cancelTarget = null }) {
-            Text("取消订单", color = colors.text, style = PortaType.title)
+            Text("取消订单？", color = colors.text, style = PortaType.titleMedium)
             Spacer(Modifier.height(8.dp))
-            Text("确定取消「${target.title}」？预留库存和优惠码次数会释放。", color = colors.subText, style = PortaType.caption)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioPillButton("关闭", primary = false, modifier = Modifier.weight(1f)) { cancelTarget = null }
-                StudioPillButton("确认取消", primary = true, modifier = Modifier.weight(1.2f)) {
+            Text("取消「${target.title}」后，预留库存与优惠码次数将立即释放。", color = colors.textSecondary, style = PortaType.bodyMedium)
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                StudioTextButton("返回") { cancelTarget = null }
+                PortaButton("取消订单", variant = PortaButtonVariant.DANGER, onClick = {
                     val o = target
                     cancelTarget = null
                     busyOrderId = o.id
@@ -402,51 +472,19 @@ fun ShopTab(
                         }
                         reloadShop()
                     }
-                }
+                })
             }
         }
     }
 
     // Claimed Delivery Codes Dialog (strictly in-memory; wiped on dismiss)
     if (claimedCodes.isNotEmpty()) {
-        StudioDialog(onDismiss = { claimedCodes = emptyList() }) {
-            Text("领取兑换码", color = colors.text, style = PortaType.title)
-            Spacer(Modifier.height(6.dp))
-            Text("请立即复制保存或前往兑换。关闭弹窗后本机不保留明文。", color = colors.subText, style = PortaType.caption)
-            Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                claimedCodes.forEach { c ->
-                    Column(
-                        modifier = Modifier.fillMaxWidth().clip(PortaSpacing.shapeM).background(colors.panelHi).padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        Text("${shopKindLabel(c.kind)} · ${shopKindUsage(c.kind)}", color = colors.subText, fontSize = 11.sp)
-                        Text(c.code, color = colors.text, fontFamily = FontFamily.Monospace, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StudioTextButton("复制") {
-                                copyPlainText(context, c.code)
-                                PortaHaptics.confirm(view)
-                                controller.toast("已复制兑换码")
-                            }
-                            if (c.kind == "card" || OfficialCommerceOps.isCardCode(c.code)) {
-                                StudioTextButton("去订阅卡兑换") {
-                                    val code = c.code
-                                    claimedCodes = emptyList()
-                                    onRedeemCardCode(code)
-                                }
-                            } else if (c.kind in listOf("balance", "subscription", "membership")) {
-                                StudioTextButton("去兑换") {
-                                    val code = c.code
-                                    claimedCodes = emptyList()
-                                    onRedeemStandardCode(code)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Spacer(Modifier.height(12.dp))
-            StudioPillButton("我已保存", primary = true, modifier = Modifier.fillMaxWidth()) { claimedCodes = emptyList() }
-        }
+        ClaimedDeliveryCodesDialog(
+            claimedCodes = claimedCodes,
+            controller = controller,
+            onDismiss = { claimedCodes = emptyList() },
+            onRedeemStandardCode = onRedeemStandardCode,
+            onRedeemCardCode = onRedeemCardCode,
+        )
     }
 }

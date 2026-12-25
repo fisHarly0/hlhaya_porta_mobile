@@ -38,7 +38,15 @@ for (const filename of ['PortaApp.swift','ChatStore.swift','Opening.swift','Rich
 }
 assert.ok(!read('android/build.ps1').includes('..\\..\\artwork'))
 const manifestPermissions = [...read('android/src/main/AndroidManifest.xml').matchAll(/<uses-permission\s+android:name="([^"]+)"/g)].map(m => m[1]).sort()
-assert.deepEqual(manifestPermissions, ['android.permission.INTERNET', 'android.permission.REQUEST_INSTALL_PACKAGES'], 'unexpected Android permission')
+assert.deepEqual(manifestPermissions, [
+  'android.permission.FOREGROUND_SERVICE',
+  'android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION',
+  'android.permission.FOREGROUND_SERVICE_SPECIAL_USE',
+  'android.permission.INTERNET',
+  'android.permission.POST_NOTIFICATIONS',
+  'android.permission.REQUEST_INSTALL_PACKAGES',
+  'android.permission.SYSTEM_ALERT_WINDOW',
+], 'unexpected Android permission')
 
 // 折面须和原始图标一致。首页和开场复用同一绘制器，防止切换时标志突然变形。
 const drawing = read('artwork/06-p01.svg')

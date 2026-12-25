@@ -23,12 +23,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.GroupSectionHeader
-import com.hlhaya.porta.ui.components.StudioPillButton
+import com.hlhaya.porta.ui.components.PortaButton
+import com.hlhaya.porta.ui.components.PortaButtonVariant
+import com.hlhaya.porta.ui.components.PortaEmptyState
+import com.hlhaya.porta.ui.components.PortaListSkeleton
 import com.hlhaya.porta.ui.components.StudioTextButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
-import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 import java.util.UUID
@@ -58,9 +61,11 @@ fun SubscriptionsTab(
     onOpenRedeemDialog: (String) -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val view = LocalView.current
 
     var loading by remember(accountKey) { mutableStateOf(true) }
+    var historyExpanded by remember(accountKey) { mutableStateOf(false) }
     var bundle by remember(accountKey) { mutableStateOf(SubscriptionsBundle()) }
     var historyItems by remember(accountKey) { mutableStateOf<List<CardPeriodItem>>(emptyList()) }
     var historyHasMore by remember(accountKey) { mutableStateOf(false) }
@@ -76,6 +81,8 @@ fun SubscriptionsTab(
     var cardCode by remember(accountKey) { mutableStateOf("") }
     var redeemBusy by remember(accountKey) { mutableStateOf(false) }
     var pendingOp by remember(accountKey) { mutableStateOf<PendingCardOp?>(null) }
+    var extras by remember(accountKey) { mutableStateOf(WalletExtrasState()) }
+    var activatingKey by remember(accountKey) { mutableStateOf<String?>(null) }
     var noticeText by remember(accountKey) { mutableStateOf("") }
     var errorText by remember(accountKey) { mutableStateOf("") }
     var justClaimedMap by remember(accountKey) { mutableStateOf<Map<Long, Long>>(emptyMap()) }
@@ -95,6 +102,7 @@ fun SubscriptionsTab(
             if (res.ok) {
                 val parsed = parseSubscriptionsBundle(res.json)
                 bundle = parsed
+                extras = parseWalletExtras(res.json)
                 historyItems = parsed.historyCards
                 historyHasMore = parsed.historyHasMore
             } else if (res.error.isNotBlank()) {
@@ -118,10 +126,12 @@ fun SubscriptionsTab(
                 pendingOp = null
                 val claim = runCatching { parseCardClaim(JSONObject(res.json)) }.getOrNull()
                 val amount = claim?.amountMinor ?: period.plan.dailyCreditMinor
+                val (mainReceipt, bonusReceipt) = formatCheckInReceipt(period, claim)
                 justClaimedMap = justClaimedMap + (period.periodId to amount)
                 celebrationSeq++
                 PortaHaptics.confirm(view)
-                noticeText = "已签到，领取 ${formatFen(amount)}" + (claim?.day?.takeIf { it.isNotBlank() }?.let { "（$it）" } ?: "")
+                noticeText = mainReceipt + (claim?.day?.takeIf { it.isNotBlank() }?.let { "（$it）" } ?: "") +
+                    if (bonusReceipt.isNotBlank()) " · $bonusReceipt" else ""
                 reloadAll()
             } else if (res.unknown) {
                 pendingOp = op
@@ -208,23 +218,17 @@ fun SubscriptionsTab(
 
     Spacer(Modifier.height(10.dp))
 
-    // Pending unknown-result recovery banner
     pendingOp?.let { op ->
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(PortaSpacing.shapeM)
-                .background(colors.panelHi)
-                .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f), PortaSpacing.shapeM)
-                .padding(12.dp),
+            modifier = Modifier.fillMaxWidth().clip(shapes.m).background(colors.warningContainer).border(1.dp, colors.warning, shapes.m).padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Text("有未确认结果的${if (op.action == "check-in") "签到" else "兑换"}操作", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
-            Text("操作编号：${op.operationId}", color = colors.subText, style = PortaType.monoMicro)
+            Text("有未确认结果的${if (op.action == "check-in") "签到" else "兑换"}操作", color = colors.text, style = PortaType.titleMedium)
+            Text("操作编号：${op.operationId}", color = colors.textSecondary, style = PortaType.bodySmall.tnum())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StudioPillButton("查询原操作", primary = true, onClick = { resolvePending(op) })
+                PortaButton("查询原操作", onClick = { resolvePending(op) }, variant = PortaButtonVariant.TONAL)
                 if (op.action == "redeem" && cardCode.trim().isNotEmpty()) {
-                    StudioPillButton("原编号重试", primary = false, onClick = { performRedeemCard(cardCode, op.operationId) })
+                    PortaButton("原编号重试", onClick = { performRedeemCard(cardCode, op.operationId) }, variant = PortaButtonVariant.OUTLINED)
                 }
                 StudioTextButton("忽略") { pendingOp = null }
             }
@@ -241,15 +245,25 @@ fun SubscriptionsTab(
         Spacer(Modifier.height(8.dp))
     }
 
+    // Pending unactivated cards across all 4 backend sources
+    WalletPendingAndBenefitSection(
+        controller = controller,
+        extras = extras,
+        activatingKey = activatingKey,
+        onActivatingKeyChange = { activatingKey = it },
+        onResult = { notice, err -> noticeText = notice; errorText = err },
+        onReload = { reloadAll() },
+    )
+
     // Active Subscription & Check-in Cards
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        GroupSectionHeader("当前有效权益", terminalTag = "CARDS & CHECK-IN")
-        StudioTextButton(if (loading) "刷新中…" else "刷新") { reloadAll() }
+        GroupSectionHeader("生效中卡片", topPadding = 16.dp)
+        StudioTextButton(if (loading) "刷新中" else "刷新") { reloadAll() }
     }
 
     val activeState = bundle.activeCards
     if (loading && activeState == null && bundle.activeCardsStatus == 0) {
-        Text("正在读取订阅卡与签到状态…", color = colors.subText, style = PortaType.caption, modifier = Modifier.padding(vertical = 8.dp))
+        PortaListSkeleton(rows = 2)
     } else if (bundle.activeCardsStatus != 200) {
         val msg = if (bundle.activeCardsStatus == 404 || bundle.activeCardsStatus == 503) {
             "订阅卡暂不可用（服务尚未开通或维护中），不代表没有订阅卡。"
@@ -262,18 +276,21 @@ fun SubscriptionsTab(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color(0xFFF59E0B).copy(alpha = 0.10f))
-                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.45f), RoundedCornerShape(2.dp))
+                    .clip(shapes.m)
+                    .background(colors.warningContainer)
+                    .border(1.dp, colors.warning, shapes.m)
                     .padding(12.dp),
             ) {
-                Text("畅用中：当前已开放授权模型由畅用卡覆盖；模型单价不变，并发与站点开关照常生效。", color = colors.text, style = PortaType.caption)
+                Text("畅用生效中：当前已开放授权模型由畅用卡覆盖；模型单价不变，并发与站点开关照常生效。", color = colors.text, style = PortaType.bodyMedium)
             }
             Spacer(Modifier.height(10.dp))
         }
         val sorted = remember(activeState.items) { sortActiveCards(activeState.items) }
         if (sorted.isEmpty()) {
-            Text("当前没有生效中的订阅卡。", color = colors.subText, style = PortaType.caption, modifier = Modifier.padding(vertical = 6.dp))
+            PortaEmptyState(
+                title = "暂无生效中的订阅卡",
+                description = "可在下方输入 CARD- 订阅卡码或使用兑换码开通",
+            )
         } else {
             SubscriptionCardDeck(
                 items = sorted,
@@ -295,49 +312,18 @@ fun SubscriptionsTab(
         }
 
         // Card Credit Ledger (strictly separate from cash wallet balance)
-        Spacer(Modifier.height(14.dp))
-        GroupSectionHeader("卡内额度（与充值余额分账）", terminalTag = "CARD CREDIT")
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(PortaSpacing.shapeL)
-                .background(colors.panel)
-                .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LedgerStat("充值余额", walletBalanceText.removePrefix("钱包余额").trim().ifBlank { "—" }, Modifier.weight(1f))
-                LedgerStat("卡内可用", formatCnyNullable(activeState.availableCreditCny), Modifier.weight(1f))
-                LedgerStat("卡内预占", formatCnyNullable(activeState.reservedCreditCny), Modifier.weight(1f))
-            }
-            Text("卡内额度不可提现，多袋按各自分组与模型范围使用，不等于任意模型通用余额。", color = colors.subText, fontSize = 11.sp)
-            if (activeState.creditLots.isNotEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { lotsExpanded = !lotsExpanded }.padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text("最近 ${activeState.creditLots.size} 批额度明细", color = colors.text, style = PortaType.caption, fontWeight = FontWeight.Medium)
-                    Icon(if (lotsExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = colors.subText, modifier = Modifier.size(18.dp))
-                }
-                if (lotsExpanded) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        activeState.creditLots.take(20).forEach { lot ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("#${lot.id} · ${formatCnyNullable(lot.remainingCny)} / ${formatCnyNullable(lot.originalCny)}", color = colors.text, fontSize = 11.sp, style = PortaType.monoMicro.tnum())
-                                Text("至 ${lot.expiresAt.take(10)}${if (lot.revoked) " (已撤销)" else ""}", color = if (lot.revoked) colors.error else colors.subText, fontSize = 11.sp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        GroupSectionHeader("卡内额度与余额结构")
+        CardCreditLedgerCard(
+            walletBalanceText = walletBalanceText,
+            activeState = activeState,
+            balanceSummary = bundle.balanceSummary,
+            lotsExpanded = lotsExpanded,
+            onToggleLots = { lotsExpanded = !lotsExpanded },
+        )
     }
 
     // Redeem CARD- subscription card code
-    Spacer(Modifier.height(14.dp))
-    GroupSectionHeader("兑换订阅卡码（CARD-）", terminalTag = "REDEEM CARD")
+    GroupSectionHeader("兑换订阅卡码")
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -347,26 +333,26 @@ fun SubscriptionsTab(
             StudioTextField(
                 value = cardCode,
                 onValueChange = { cardCode = it.take(96) },
-                placeholder = "CARD-…",
+                placeholder = "输入 CARD- 订阅卡码",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             )
         }
-        StudioPillButton(
-            text = if (redeemBusy) "兑换中" else "兑换",
+        PortaButton(
+            text = "兑换",
             enabled = cardCode.trim().isNotEmpty() && !redeemBusy && checkingInId == null,
-            primary = true,
+            loading = redeemBusy,
+            variant = PortaButtonVariant.TONAL,
             onClick = { performRedeemCard(cardCode) },
         )
     }
 
     // Traditional Group Subscriptions (/api/v1/subscriptions)
-    Spacer(Modifier.height(14.dp))
-    GroupSectionHeader("分组订阅", terminalTag = "SUBSCRIPTIONS")
+    GroupSectionHeader("分组订阅")
     if (bundle.subscriptionsStatus != 200) {
-        Text(bundle.subscriptionsError.ifBlank { "分组订阅暂不可用。" }, color = colors.subText, style = PortaType.caption)
+        Text(bundle.subscriptionsError.ifBlank { "分组订阅暂不可用。" }, color = colors.textSecondary, style = PortaType.bodyMedium)
     } else if (bundle.subscriptions.isEmpty()) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("当前没有分组订阅。", color = colors.subText, style = PortaType.caption)
+            Text("当前没有分组订阅", color = colors.textSecondary, style = PortaType.bodyMedium)
             StudioTextButton("兑换码开通") { onOpenRedeemDialog("") }
         }
     } else {
@@ -377,38 +363,62 @@ fun SubscriptionsTab(
         }
     }
 
-    // Scheduled & History Card Periods
-    Spacer(Modifier.height(14.dp))
-    GroupSectionHeader("待开始与历史周期", terminalTag = "HISTORY")
-    if (historyItems.isEmpty()) {
-        Text(if (bundle.historyCardsStatus == 200) "还没有订阅卡记录。" else "历史读取失败。", color = colors.subText, style = PortaType.caption)
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            historyItems.forEach { p ->
-                Row(
-                    modifier = Modifier.fillMaxWidth().clip(PortaSpacing.shapeM).background(colors.panel).padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${p.plan.name} · ${cardKindLabel(p.plan.kind)}", color = colors.text, style = PortaType.caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("${p.startsAt.take(10)} → ${p.expiresAt.take(10)}", color = colors.subText, style = PortaType.monoMicro.tnum())
+    // Collapsible Scheduled & History Card Periods (DESIGN.md §7.6 "历史（折叠）")
+    Spacer(Modifier.height(20.dp))
+    Column(
+        modifier = Modifier.fillMaxWidth().clip(shapes.m).background(colors.surface)
+            .then(if (colors.groupBorder != Color.Transparent) Modifier.border(1.dp, colors.groupBorder, shapes.m) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { historyExpanded = !historyExpanded },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = if (historyItems.isEmpty()) "历史与待开始周期" else "历史与待开始周期（${historyItems.size}）",
+                color = colors.text,
+                style = PortaType.titleMedium,
+            )
+            Icon(if (historyExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = colors.textSecondary, modifier = Modifier.size(20.dp))
+        }
+        if (historyExpanded) {
+            Spacer(Modifier.height(10.dp))
+            if (historyItems.isEmpty()) {
+                Text(if (bundle.historyCardsStatus == 200) "暂无历史订阅卡记录" else "历史记录读取失败", color = colors.textSecondary, style = PortaType.bodyMedium)
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    historyItems.forEach { p ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(shapes.s)
+                                .background(colors.surfaceContainer)
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("${p.plan.name} · ${cardKindLabel(p.plan.kind)}", color = colors.text, style = PortaType.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("${p.startsAt.take(10)} → ${p.expiresAt.take(10)}", color = colors.textSecondary, style = PortaType.bodySmall.tnum())
+                            }
+                            Text(cardStatusLabel(p.status), color = if (p.status == "active") colors.primary else colors.textSecondary, style = PortaType.labelMedium)
+                        }
                     }
-                    Text(cardStatusLabel(p.status), color = if (p.status == "active") colors.accent else colors.subText, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            if (historyHasMore) {
-                StudioTextButton(if (loadingMoreHistory) "加载中…" else "加载更多历史") {
-                    val before = historyItems.lastOrNull()?.periodId ?: 0L
-                    if (!loadingMoreHistory && before > 0L) {
-                        loadingMoreHistory = true
-                        controller.commerce().loadMoreCardHistory(before) { res ->
-                            loadingMoreHistory = false
-                            if (res.ok) {
-                                val next = parseMyCardsState(runCatching { JSONObject(res.json) }.getOrNull())
-                                if (next != null) {
-                                    historyItems = historyItems + next.items.filter { n -> historyItems.none { it.periodId == n.periodId } }
-                                    historyHasMore = next.hasMore
+                    if (historyHasMore) {
+                        StudioTextButton(if (loadingMoreHistory) "加载中…" else "加载更多历史") {
+                            val before = historyItems.lastOrNull()?.periodId ?: 0L
+                            if (!loadingMoreHistory && before > 0L) {
+                                loadingMoreHistory = true
+                                controller.commerce().loadMoreCardHistory(before) { res ->
+                                    loadingMoreHistory = false
+                                    if (res.ok) {
+                                        val next = parseMyCardsState(runCatching { JSONObject(res.json) }.getOrNull())
+                                        if (next != null) {
+                                            historyItems = historyItems + next.items.filter { n -> historyItems.none { it.periodId == n.periodId } }
+                                            historyHasMore = next.hasMore
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -419,23 +429,26 @@ fun SubscriptionsTab(
     }
 
     // On-demand card-funded usage log
-    Spacer(Modifier.height(14.dp))
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-        GroupSectionHeader("卡内支付记录", terminalTag = "CARD USAGE")
+        GroupSectionHeader("卡内支付记录")
         StudioTextButton(if (usageLoading) "读取中…" else if (usageLoaded) "刷新记录" else "查看记录") { loadUsage(true) }
     }
-    if (usageError.isNotBlank()) Text(usageError, color = colors.error, style = PortaType.caption)
+    if (usageError.isNotBlank()) Text(usageError, color = colors.danger, style = PortaType.bodyMedium)
     if (usageLoaded && usageItems.isEmpty() && usageError.isEmpty()) {
-        Text("暂无卡内支付记录（仅列发生过卡内预占的请求）。", color = colors.subText, style = PortaType.caption)
+        Text("暂无卡内支付记录（仅展示发生过卡内预占的请求）", color = colors.textSecondary, style = PortaType.bodyMedium)
     } else if (usageItems.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             usageItems.forEach { u ->
                 Column(
-                    modifier = Modifier.fillMaxWidth().clip(PortaSpacing.shapeM).background(colors.panel).padding(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(shapes.m)
+                        .background(colors.surface)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
-                    Text(u.model.ifBlank { u.referenceId }, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("覆盖 ${formatCnyNullable(u.cardCoveredCny)} · 余额实扣 ${formatCnyNullable(u.balanceChargedCny)} · 状态 ${u.state}", color = colors.subText, fontSize = 11.sp, style = PortaType.micro.tnum())
+                    Text(u.model.ifBlank { u.referenceId }, color = colors.text, style = PortaType.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text("覆盖 ${formatCnyNullable(u.cardCoveredCny)} · 余额实扣 ${formatCnyNullable(u.balanceChargedCny)} · ${u.state}", color = colors.textSecondary, style = PortaType.bodySmall.tnum())
                 }
             }
             if (usageHasMore) StudioTextButton("加载更多记录") { loadUsage(false) }

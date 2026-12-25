@@ -80,6 +80,7 @@ final class Plaza {
     private volatile String token;
     private final String subject;
     private volatile long deadline;
+    private volatile long wallDeadlineMs;
     private volatile JSONArray groups=new JSONArray();
     JSONObject report;
     static Plaza exchange(Transport transport,String form) throws Exception {
@@ -100,9 +101,9 @@ final class Plaza {
                 !"Bearer".equals(grant.opt("token_type")) || !SCOPE.equals(grant.opt("scope")) || ttl>3600)
             throw new Relay.Denied();
         deadline=start+ttl*1000000000L;
+        wallDeadlineMs=System.currentTimeMillis()+ttl*1000L;
     }
     synchronized void replaceGrant(JSONObject grant,long start) throws Exception {
-        if(token.isEmpty()) throw new Relay.Denied();
         String nextToken=field(grant,"access_token");
         String nextSub=field(grant,"sub");
         long ttl=positive(grant,"expires_in");
@@ -111,6 +112,7 @@ final class Plaza {
             throw new Relay.Denied();
         token=nextToken;
         deadline=start+ttl*1000000000L;
+        wallDeadlineMs=System.currentTimeMillis()+ttl*1000L;
     }
     private static String field(JSONObject data,String key) throws Exception {
         if(!(data.opt(key) instanceof String)) throw new Relay.Denied();
@@ -156,8 +158,13 @@ final class Plaza {
             if(Double.isFinite(n) && n>=0) target.put(key,n);
         }
     }
-    String token() { return System.nanoTime()-deadline>=0?"":token; }
-    long remaining() { return Math.max(0,(deadline-System.nanoTime())/1000000L); }
+    String token() { return remaining()<=0L?"":token; }
+    long remaining() {
+        if(token.isEmpty()) return 0L;
+        long monoLeft=Math.max(0L,(deadline-System.nanoTime())/1000000L);
+        long wallLeft=Math.max(0L,wallDeadlineMs-System.currentTimeMillis());
+        return Math.min(monoLeft,wallLeft);
+    }
     long renewDelayMs() { long left=remaining(); return left<=60000L?0L:left-60000L; }
     boolean needsRenew() { return remaining()<=60000L; }
     String subject() { return subject; }
@@ -223,8 +230,21 @@ final class Plaza {
         }
         throw new Relay.Problem("请重新选择分组和模型。");
     }
+    String firstModelInGroup(long group) {
+        JSONArray rows=groups;
+        for(int i=0;i<rows.length();i++) {
+            JSONObject row=rows.optJSONObject(i);
+            if(row==null || row.optLong("id")!=group) continue;
+            JSONArray a=row.optJSONArray("models");
+            if(a!=null && a.length()>0) {
+                JSONObject first=a.optJSONObject(0);
+                if(first!=null) return first.optString("name","");
+            }
+        }
+        return "";
+    }
     void revoke() {
-        String old=token; token=""; groups=new JSONArray(); report=null;
+        String old=token; token=""; deadline=0L; wallDeadlineMs=0L; groups=new JSONArray(); report=null;
         if(!old.isEmpty()) try { transport.send("/oauth/revoke","client_id="+CLIENT+"&token="+esc(old),null); }
         catch(Exception ignored) { /* Local logout wins even if the site is offline. */ }
     }

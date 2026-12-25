@@ -83,7 +83,8 @@ fun OpeningOverlay(
         }
     }
 
-    LaunchedEffect(activeFull, motion.activeSpeed) {
+    // Keyed only on the ceremony variant: a late appearance/motion change must never restart the clock.
+    LaunchedEffect(activeFull) {
         if (!ValueAnimator.areAnimatorsEnabled() || !motion.enabled) {
             finishNow()
             return@LaunchedEffect

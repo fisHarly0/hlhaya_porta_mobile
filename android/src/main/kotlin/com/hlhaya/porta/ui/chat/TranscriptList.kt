@@ -1,11 +1,5 @@
 package com.hlhaya.porta.ui.chat
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -18,7 +12,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.*
@@ -28,22 +21,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
-import com.hlhaya.porta.ui.PortaMarkStatic
-import com.hlhaya.porta.ui.components.CursorMark
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.SwipeToQuoteContainer
 import com.hlhaya.porta.ui.theme.ChatMsg
-import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaSpacing
@@ -57,8 +47,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Editorial borderless conversation stream with smart auto-follow, collapsible thinking,
- * inline turn pin/exclude badges, version pagination, and long-press actions.
+ * Conversation transcript stream (DESIGN.md §7.2):
+ * - User turn: right-aligned `surfaceContainer` bubble, `l` radius (6dp bottom-end), 14x10dp padding, max 80% width; image above bubble (`s` radius, max 220dp).
+ * - Assistant turn: full-width borderless `bodyLarge`, zero repeated `PORTA · modelName` header.
+ * - Action row: 4 crisp 20dp icons (Copy, Regenerate, Share, More) + version switcher `‹ 2/3 ›` on the right; hidden while generating.
  */
 @Composable
 fun TranscriptList(
@@ -78,6 +70,8 @@ fun TranscriptList(
     onBranchTurn: (Int) -> Unit,
     onMarkTurn: (Int, String) -> Unit,
     onCopyFeedback: (String) -> Unit,
+    onContinueInterrupted: () -> Unit = {},
+    onDismissInterrupted: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
@@ -86,14 +80,22 @@ fun TranscriptList(
     var editMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
     var zoomedPhoto by remember(snapshot.space, snapshot.index) { mutableStateOf<ImageBitmap?>(null) }
     var autoFollow by remember(snapshot.space, snapshot.index) { mutableStateOf(true) }
+    var userDragging by remember(listState) { mutableStateOf(false) }
 
     LaunchedEffect(listState) {
         launch {
             listState.interactionSource.interactions.collect { interaction ->
-                if (interaction is DragInteraction.Start) {
-                    autoFollow = false
+                when (interaction) {
+                    is DragInteraction.Start -> { autoFollow = false; userDragging = true }
+                    is DragInteraction.Stop, is DragInteraction.Cancel -> userDragging = false
                 }
             }
+        }
+        launch {
+            snapshotFlow { listState.canScrollBackward to listState.canScrollForward }
+                .collect { (back, fwd) ->
+                    if (userDragging && (!back || !fwd)) PortaHaptics.tick(view)
+                }
         }
         snapshotFlow { listState.canScrollForward }
             .collect { canForward ->
@@ -103,11 +105,28 @@ fun TranscriptList(
             }
     }
 
+    val motion = LocalPortaMotion.current
     val showPendingUser = snapshot.pendingPrompt.isNotBlank()
-    val showLiveAssistant = snapshot.generating || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty() || showPendingUser
-    val bottomAnchorIndex = snapshot.messages.size + (if (showPendingUser) 1 else 0) + (if (showLiveAssistant) 1 else 0)
+    var revealedPrompt by remember(snapshot.space, snapshot.index) { mutableStateOf("") }
+    LaunchedEffect(snapshot.pendingPrompt, motion.enabled, motion.speed) {
+        val current = snapshot.pendingPrompt
+        if (current.isBlank()) {
+            revealedPrompt = ""
+        } else if (revealedPrompt != current) {
+            val leadMs = if (!motion.enabled) 0L else (LIVE_REVEAL_DELAY_MS / motion.speed.encoded.coerceIn(0.5, 2.0)).toLong()
+            if (leadMs > 0L) delay(leadMs)
+            revealedPrompt = current
+        }
+    }
+    val userBubbleLanded = !showPendingUser || !motion.enabled || revealedPrompt == snapshot.pendingPrompt
+    val liveActive = snapshot.generating || snapshot.stream.isNotEmpty() || snapshot.thought.isNotEmpty() || showPendingUser
+    val showLiveAssistant = liveActive && userBubbleLanded
+    val interrupted = if (!showLiveAssistant) snapshot.runtime.interrupted else null
+    val bottomAnchorIndex = snapshot.messages.size +
+        (if (showPendingUser) 1 else 0) +
+        (if (showLiveAssistant) 1 else 0) +
+        (if (interrupted != null) 1 else 0)
 
-    // Immediately bring newly sent user bubble + thinking block into view (DeepSeek / ChatGPT pattern)
     LaunchedEffect(snapshot.pendingPrompt) {
         if (snapshot.pendingPrompt.isNotBlank()) {
             autoFollow = true
@@ -115,7 +134,6 @@ fun TranscriptList(
         }
     }
 
-    // Scroll to the 1dp bottom anchor so tall streaming responses never yank back to their top edge
     LaunchedEffect(snapshot.messages.size, snapshot.stream.length, snapshot.thought.length, showLiveAssistant) {
         if (autoFollow && !listState.isScrollInProgress) {
             runCatching { listState.scrollToItem(bottomAnchorIndex.coerceAtLeast(0)) }
@@ -125,7 +143,7 @@ fun TranscriptList(
     LazyColumn(
         state = listState,
         contentPadding = topPadding,
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
         modifier = modifier.fillMaxSize().imePadding(),
     ) {
         items(snapshot.messages, key = { "${snapshot.space}_${snapshot.index}_${it.line}_${it.role}" }) { msg ->
@@ -160,7 +178,7 @@ fun TranscriptList(
                 ) {
                     AssistantTurnBlock(
                         msg = msg,
-                        modelName = ModelCatalog.shortName(snapshot.model),
+                        modelName = snapshot.model,
                         version = snapshot.versions[msg.line],
                         busy = snapshot.generating,
                         onOpenCodeViewer = onOpenCodeViewer,
@@ -185,12 +203,27 @@ fun TranscriptList(
 
         if (showLiveAssistant) {
             item(key = "live_stream_${snapshot.space}_${snapshot.index}") {
-                LiveAssistantBlock(
-                    turnKey = snapshot.messages.size,
-                    modelName = ModelCatalog.shortName(snapshot.model),
-                    thought = snapshot.thought,
-                    stream = snapshot.stream,
-                    onOpenCodeViewer = onOpenCodeViewer,
+                LiveAssistantEntrance {
+                    LiveAssistantBlock(
+                        turnKey = snapshot.messages.size,
+                        modelName = snapshot.model,
+                        thought = snapshot.thought,
+                        stream = snapshot.stream,
+                        turnStartedMs = snapshot.runtime.turnStartedMs,
+                        onOpenCodeViewer = onOpenCodeViewer,
+                        onCopyFeedback = onCopyFeedback,
+                    )
+                }
+            }
+        }
+
+        if (interrupted != null) {
+            item(key = "interrupted_${snapshot.space}_${snapshot.index}") {
+                InterruptedTurnCard(
+                    turn = interrupted,
+                    busy = snapshot.generating,
+                    onContinue = onContinueInterrupted,
+                    onDismiss = onDismissInterrupted,
                     onCopyFeedback = onCopyFeedback,
                 )
             }
@@ -238,76 +271,79 @@ private fun UserTurnBubble(
     onLongPress: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val hasBorder = colors.primaryFillBorder != Color.Transparent
     val photoBmp by produceState<ImageBitmap?>(initialValue = null, key1 = msg.photoId) {
         value = if (msg.photoId.isNotEmpty()) {
             withContext(Dispatchers.IO) { loadSentPhoto(msg.photoId)?.asImageBitmap() }
         } else null
     }
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4),
-        horizontalAlignment = Alignment.End,
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.gutter),
+        contentAlignment = Alignment.CenterEnd,
     ) {
-        if (turnMark == "PIN" || turnMark == "EXCLUDE") {
-            StudioBadge(
-                text = if (turnMark == "PIN") "已固定上下文" else "已排除 · 不发送",
-                fg = if (turnMark == "PIN") colors.accent else colors.subText,
-                bg = if (turnMark == "PIN") colors.accentSoft else colors.panelHi,
-                modifier = Modifier.padding(bottom = 5.dp),
-            )
-        }
-        val bubbleShape = RoundedCornerShape(
-            topStart = PortaSpacing.radiusL,
-            topEnd = PortaSpacing.radiusL,
-            bottomStart = PortaSpacing.radiusL,
-            bottomEnd = PortaSpacing.space1,
-        )
-        val bmp = photoBmp
-        if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = "已发送图片",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .widthIn(max = 220.dp)
-                    .heightIn(min = 96.dp, max = 220.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(PortaSpacing.hairline, colors.hairline, RoundedCornerShape(14.dp))
-                    .combinedClickable(onClick = { onZoomPhoto(bmp) }, onLongClick = onLongPress),
-            )
-            val caption = formatUserBubbleText(msg.content, true)
-            if (caption.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
+        val maxBubbleWidth = maxWidth * 0.80f
+        Column(horizontalAlignment = Alignment.End) {
+            if (turnMark == "PIN" || turnMark == "EXCLUDE") {
+                StudioBadge(
+                    text = if (turnMark == "PIN") "已固定上下文" else "已排除上下文",
+                    fg = if (turnMark == "PIN") colors.onPrimaryContainer else colors.textSecondary,
+                    bg = if (turnMark == "PIN") colors.primaryContainer else colors.surfaceContainer,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+            val bmp = photoBmp
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp,
+                    contentDescription = "已发送图片",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .widthIn(max = 220.dp)
+                        .heightIn(min = 96.dp, max = 220.dp)
+                        .clip(shapes.s)
+                        .border(1.dp, colors.outline, shapes.s)
+                        .combinedClickable(onClick = { onZoomPhoto(bmp) }, onLongClick = onLongPress),
+                )
+                val caption = formatUserBubbleText(msg.content, true)
+                if (caption.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = maxBubbleWidth)
+                            .clip(shapes.userBubble)
+                            .background(colors.surfaceContainer)
+                            .then(
+                                if (hasBorder) Modifier.border(1.dp, colors.outline, shapes.userBubble) else Modifier
+                            )
+                            .combinedClickable(onClick = {}, onLongClick = onLongPress)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(
+                            text = caption,
+                            color = if (turnMark == "EXCLUDE") colors.textSecondary else colors.text,
+                            style = PortaType.bodyLarge,
+                        )
+                    }
+                }
+            } else {
                 Box(
                     modifier = Modifier
-                        .widthIn(max = 310.dp)
-                        .clip(bubbleShape)
-                        .background(if (turnMark == "EXCLUDE") colors.surfaceSunken else colors.panelHi)
-                        .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
+                        .widthIn(max = maxBubbleWidth)
+                        .clip(shapes.userBubble)
+                        .background(colors.surfaceContainer)
+                        .then(
+                            if (hasBorder) Modifier.border(1.dp, colors.outline, shapes.userBubble) else Modifier
+                        )
                         .combinedClickable(onClick = {}, onLongClick = onLongPress)
-                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Text(
-                        text = caption,
-                        color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
-                        style = PortaType.body,
+                        text = msg.content,
+                        color = if (turnMark == "EXCLUDE") colors.textSecondary else colors.text,
+                        style = PortaType.bodyLarge,
                     )
                 }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .widthIn(max = 310.dp)
-                    .clip(bubbleShape)
-                    .background(if (turnMark == "EXCLUDE") colors.surfaceSunken else colors.panelHi)
-                    .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
-                    .combinedClickable(onClick = {}, onLongClick = onLongPress)
-                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-            ) {
-                Text(
-                    text = msg.content,
-                    color = if (turnMark == "EXCLUDE") colors.subText else colors.text,
-                    style = PortaType.body,
-                )
             }
         }
     }
@@ -330,31 +366,17 @@ private fun AssistantTurnBlock(
     onCopyFeedback: (String) -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val context = LocalContext.current
     val view = LocalView.current
+    val hasBorder = colors.primaryFillBorder != Color.Transparent
     var showMoreActions by remember { mutableStateOf(false) }
 
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.gutter),
     ) {
-        // Minimal editorial author header
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-            modifier = Modifier.padding(bottom = 8.dp),
-        ) {
-            PortaMarkStatic(modifier = Modifier.size(16.dp))
-            Text(
-                text = "PORTA",
-                color = colors.subText,
-                style = PortaType.monoMicro,
-            )
-            if (modelName.isNotBlank()) {
-                Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
-            }
-        }
+        AssistantModelHeader(modelName = modelName)
 
-        // Collapsible thinking note (receive-only display)
         val thoughtText = msg.reasoningContent.ifBlank { msg.reasoningSummary }
         if (thoughtText.isNotBlank()) {
             ThoughtCard(
@@ -372,58 +394,68 @@ private fun AssistantTurnBlock(
             onCopyFeedback = onCopyFeedback,
         )
 
-        Spacer(Modifier.height(10.dp))
-
-        // Subtle reply action row + version pagination
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            if (version != null && version.count > 1) {
+        if (!busy) {
+            Spacer(Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(colors.panel)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Icon(
-                        Icons.Rounded.ChevronLeft,
-                        "上一版本",
-                        tint = if (version.selected > 0 && !busy) colors.text else colors.subText.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp).clickable(enabled = version.selected > 0 && !busy) {
-                            PortaHaptics.tick(view)
-                            onSelectVersion(version.selected - 1)
-                        },
-                    )
-                    Text(
-                        text = "${version.selected + 1}/${version.count}",
-                        color = colors.subText,
-                        style = PortaType.micro.tnum(),
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                    Icon(
-                        Icons.Rounded.ChevronRight,
-                        "下一版本",
-                        tint = if (version.selected < version.count - 1 && !busy) colors.text else colors.subText.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp).clickable(enabled = version.selected < version.count - 1 && !busy) {
-                            PortaHaptics.tick(view)
-                            onSelectVersion(version.selected + 1)
-                        },
-                    )
+                    ReplyActionChip(Icons.Rounded.ContentCopy, "复制回复", label = "复制") {
+                        copyPlainText(context, msg.content)
+                        PortaHaptics.confirm(view)
+                        onCopyFeedback("已复制回复")
+                    }
+                    ReplyActionChip(Icons.Rounded.Refresh, "重新生成", label = "重试") { onRegenerate() }
+                    ReplyActionChip(Icons.AutoMirrored.Rounded.CallSplit, "从这里分叉", label = "分叉") { onBranch() }
+                    ReplyActionChip(Icons.Rounded.MoreHoriz, "更多操作") { showMoreActions = true }
                 }
-                Spacer(Modifier.width(4.dp))
-            }
 
-            ReplyActionChip(Icons.Rounded.ContentCopy, "复制回复") {
-                copyPlainText(context, msg.content)
-                PortaHaptics.confirm(view)
-                onCopyFeedback("已复制回复")
+                if (version != null && version.count > 1) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .heightIn(min = 34.dp)
+                            .clip(shapes.button)
+                            .background(colors.surface)
+                            .then(if (hasBorder) Modifier.border(1.dp, colors.outline, shapes.button) else Modifier)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                    ) {
+                        Icon(
+                            Icons.Rounded.ChevronLeft,
+                            contentDescription = "上一版本",
+                            tint = if (version.selected > 0) colors.text else colors.textTertiary.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable(enabled = version.selected > 0) {
+                                    PortaHaptics.tick(view)
+                                    onSelectVersion(version.selected - 1)
+                                },
+                        )
+                        Text(
+                            text = "${version.selected + 1}/${version.count}",
+                            color = colors.textSecondary,
+                            style = PortaType.labelMedium.tnum(),
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "下一版本",
+                            tint = if (version.selected < version.count - 1) colors.text else colors.textTertiary.copy(alpha = 0.45f),
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clickable(enabled = version.selected < version.count - 1) {
+                                    PortaHaptics.tick(view)
+                                    onSelectVersion(version.selected + 1)
+                                },
+                        )
+                    }
+                }
             }
-            ReplyActionChip(Icons.Rounded.Refresh, "重新生成", enabled = !busy) { onRegenerate() }
-            ReplyActionChip(Icons.AutoMirrored.Rounded.CallSplit, "从这里分叉", enabled = !busy) { onBranch() }
-            ReplyActionChip(Icons.Rounded.MoreHoriz, "更多回复操作") { showMoreActions = true }
         }
     }
 
@@ -431,6 +463,7 @@ private fun AssistantTurnBlock(
         ReplyMoreActionsDialog(
             onQuote = onQuote,
             onSelectText = onSelectText,
+            onBranch = onBranch,
             onShare = onShare,
             onSaveMemory = onSaveMemory,
             onDismiss = { showMoreActions = false },

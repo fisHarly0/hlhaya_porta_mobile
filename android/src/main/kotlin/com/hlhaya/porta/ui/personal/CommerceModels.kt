@@ -8,7 +8,7 @@ data class CardPlanItem(
     val id: Long,
     val revision: Long,
     val name: String,
-    val kind: String, // checkin | monthly | pass | unlimited
+    val kind: String, // checkin | monthly | pass | unlimited | timed_unlimited | reward_credit
     val days: Int,
     val groupIds: List<Long>?,
     val allModels: Boolean,
@@ -18,6 +18,11 @@ data class CardPlanItem(
     val creditValidDays: Int,
     val stackable: Boolean,
     val enabled: Boolean,
+    val durationSeconds: Long = 0L,
+    val payoutTarget: String = "",
+    val walletBonusMinor: Long = 0L,
+    val drawTicketCount: Int = 0,
+    val drawTicketPools: List<String> = emptyList(),
 )
 
 data class CardClaimItem(
@@ -26,6 +31,11 @@ data class CardClaimItem(
     val periodId: Long,
     val day: String,
     val amountMinor: Long,
+    val payoutTarget: String = "",
+    val walletBonusMinor: Long = 0L,
+    val drawTicketCount: Int = 0,
+    val windowResetCount: Int = 0,
+    val hasEligibilityBonus: Boolean = false,
 )
 
 data class CardPeriodItem(
@@ -106,6 +116,24 @@ data class GroupSubscriptionItem(
     val monthlyLimit: Double?,
 )
 
+data class BalanceSummaryState(
+    val permanentBalanceCny: String = "0",
+    val generalTempCny: String = "0",
+    val generalLotteryTempCny: String? = null,
+    val generalPermanentCreditCny: String? = null,
+    val generalAvailableCny: String = "0",
+    val scopedCreditsTotalCny: String = "0",
+    val generalTempEarliestExpiresAt: String? = null,
+)
+
+data class PendingBenefitIssueItem(
+    val id: Long,
+    val kind: String,
+    val title: String,
+    val summary: String,
+    val claimDeadline: String?,
+)
+
 data class SubscriptionsBundle(
     val activeCards: MyCardsState? = null,
     val activeCardsStatus: Int = 0,
@@ -117,56 +145,8 @@ data class SubscriptionsBundle(
     val subscriptions: List<GroupSubscriptionItem> = emptyList(),
     val subscriptionsStatus: Int = 0,
     val subscriptionsError: String = "",
-)
-
-data class ShopProductItem(
-    val id: Long,
-    val title: String,
-    val description: String,
-    val category: String,
-    val priceMinor: Long,
-    val currency: String,
-    val stockTotal: Long,
-    val available: Long,
-    val perUserLimit: Long,
-    val revision: Long,
-    val kind: String,
-)
-
-data class ShopCatalogState(
-    val items: List<ShopProductItem> = emptyList(),
-    val currency: String = "CNY",
-    val checkoutEnabled: Boolean = false,
-)
-
-data class ShopOrderItem(
-    val id: String,
-    val title: String,
-    val state: String,
-    val priceMinor: Long,
-    val listPriceMinor: Long?,
-    val createdAt: String,
-    val expiresAt: String,
-)
-
-data class ShopCheckoutResult(
-    val order: ShopOrderItem,
-    val checkoutUrl: String,
-)
-
-data class ShopDeliveryCodeItem(
-    val id: String,
-    val kind: String,
-    val code: String,
-)
-
-data class ShopBundle(
-    val catalog: ShopCatalogState? = null,
-    val catalogStatus: Int = 0,
-    val catalogError: String = "",
-    val orders: List<ShopOrderItem> = emptyList(),
-    val ordersStatus: Int = 0,
-    val ordersError: String = "",
+    val balanceSummary: BalanceSummaryState? = null,
+    val balanceSummaryStatus: Int = 0,
 )
 
 fun formatFen(minor: Long): String = OfficialCommerceOps.formatFen(minor)
@@ -174,7 +154,14 @@ fun formatFen(minor: Long): String = OfficialCommerceOps.formatFen(minor)
 fun formatCnyNullable(raw: String?): String =
     if (raw.isNullOrBlank()) "待确认" else "¥${raw.trim().removePrefix("¥")}"
 
-private val KIND_ORDER = mapOf("unlimited" to 0, "monthly" to 1, "checkin" to 2, "pass" to 3)
+private val KIND_ORDER = mapOf(
+    "unlimited" to 0,
+    "timed_unlimited" to 0,
+    "reward_credit" to 1,
+    "monthly" to 1,
+    "checkin" to 2,
+    "pass" to 3,
+)
 
 fun sortActiveCards(items: List<CardPeriodItem>): List<CardPeriodItem> =
     items.sortedWith(compareBy({ KIND_ORDER[it.plan.kind] ?: 9 }, { it.periodId }))
@@ -182,8 +169,10 @@ fun sortActiveCards(items: List<CardPeriodItem>): List<CardPeriodItem> =
 fun cardKindLabel(kind: String): String = when (kind) {
     "checkin" -> "签到卡"
     "monthly" -> "额度包"
+    "reward_credit" -> "调用额度"
     "pass" -> "通行卡"
     "unlimited" -> "畅用卡"
+    "timed_unlimited" -> "限时畅用"
     else -> kind.ifBlank { "订阅卡" }
 }
 
@@ -193,6 +182,28 @@ fun cardStatusLabel(status: String): String = when (status) {
     "expired" -> "已到期"
     "revoked" -> "已撤销"
     else -> status.ifBlank { "未知" }
+}
+
+fun walletCardKindLabel(kind: String): String = when (kind.trim()) {
+    "subscription" -> "订阅卡"
+    "reset" -> "重置卡"
+    "discount" -> "折扣卡"
+    "balance" -> "余额卡"
+    "identity" -> "身份卡"
+    "bundle" -> "组合卡"
+    else -> "福利卡"
+}
+
+fun walletCardStateLabel(state: String): String = when (state.trim()) {
+    "pending" -> "待激活"
+    "activation_review" -> "待审核"
+    "active" -> "生效中"
+    "used" -> "已使用"
+    "expired" -> "已过期"
+    "revoked" -> "已撤回"
+    "refund_hold" -> "退款冻结"
+    "disabled" -> "已停用"
+    else -> state.ifBlank { "未知" }
 }
 
 fun checkInReasonLabel(reason: String): String = when (reason) {
@@ -208,63 +219,35 @@ fun checkInReasonLabel(reason: String): String = when (reason) {
 }
 
 fun cardBenefitText(plan: CardPlanItem): String = when (plan.kind) {
-    "checkin" -> "每天签到领 ${formatFen(plan.dailyCreditMinor)}，共 ${plan.days} 天，漏签不补"
+    "checkin" -> buildString {
+        val dest = if (plan.payoutTarget == "wallet") "至永久余额" else ""
+        append("每天签到领 ${formatFen(plan.dailyCreditMinor)}$dest，共 ${plan.days} 天，漏签不补")
+        if (plan.walletBonusMinor > 0L) append(" · 全勤赠 ${formatFen(plan.walletBonusMinor)}")
+        if (plan.drawTicketCount > 0) {
+            val scope = if (plan.drawTicketPools.isEmpty()) "通用" else "指定池"
+            append(" · 全勤赠 ${plan.drawTicketCount} 张${scope}抽奖券")
+        }
+    }
     "monthly" -> "周期发 ${formatFen(plan.cycleCreditMinor)} 额度，周期 ${plan.days} 天"
+    "reward_credit" -> {
+        val validity = when {
+            plan.durationSeconds > 0L -> "${plan.durationSeconds} 秒有效"
+            plan.days > 0 -> "${plan.days} 天有效"
+            plan.creditValidDays > 0 -> "${plan.creditValidDays} 天有效"
+            else -> "永久有效"
+        }
+        "调用额度 ${formatFen(plan.cycleCreditMinor)}，$validity"
+    }
     "pass" -> "${plan.days} 天专属分组权限，调用照常计费"
     "unlimited" -> "${plan.days} 天内当前已开放全部模型，不设卡内额度"
-    else -> "有效周期 ${plan.days} 天"
+    "timed_unlimited" -> "限时畅用当前已开放全部模型，不设卡内额度"
+    else -> if (plan.days > 0) "有效周期 ${plan.days} 天" else "永久有效"
 }
 
 fun cardScopeText(allModels: Boolean, groupIds: List<Long>?, modelNames: List<String>?): String {
     val g = if (allModels) "范围：全部已开放模型" else "范围：${groupIds?.size ?: 0} 个指定分组"
     val m = if (!modelNames.isNullOrEmpty()) " · 限 ${modelNames.size} 个模型" else ""
     return g + m
-}
-
-fun shopKindLabel(kind: String): String = when (kind) {
-    "balance" -> "余额兑换码"
-    "subscription" -> "订阅兑换码"
-    "membership" -> "身份码"
-    "invitation" -> "注册邀请码"
-    "coupon" -> "商店优惠码"
-    "card" -> "订阅卡码"
-    else -> kind.ifBlank { "兑换码" }
-}
-
-fun shopKindUsage(kind: String): String = when (kind) {
-    "balance" -> "兑换为账户余额"
-    "subscription" -> "兑换为分组订阅"
-    "membership" -> "兑换为会员身份"
-    "invitation" -> "注册新账号时填写"
-    "coupon" -> "在本商店下单时填写"
-    "card" -> "在订阅签到页兑换"
-    else -> "按商品说明使用"
-}
-
-fun shopOrderStateLabel(state: String): String = when (state) {
-    "pending" -> "待付款"
-    "paid" -> "已付款"
-    "expired" -> "已过期"
-    "canceled" -> "已取消"
-    "payment_review" -> "付款核对中"
-    "fulfillment_review" -> "发货处理中"
-    "refund_pending" -> "退款处理中"
-    "refund_review" -> "退款审核中"
-    "refunded" -> "已退款"
-    else -> state.ifBlank { "未知" }
-}
-
-fun shopOrderStateHint(state: String): String = when (state) {
-    "pending" -> "库存已预留，请在截止时间前完成付款。"
-    "paid" -> "付款已确认，点击领取查看兑换码。"
-    "expired" -> "超时未付款，预留库存已释放。"
-    "canceled" -> "订单已取消，未发生付款。"
-    "payment_review" -> "付款信息人工核对中，请勿重复付款。"
-    "fulfillment_review" -> "已收到付款，兑换码处理中，请勿重复付款。"
-    "refund_pending" -> "退款处理中，暂不可领取兑换码。"
-    "refund_review" -> "退款人工审核中，暂不可领取兑换码。"
-    "refunded" -> "退款已确认。"
-    else -> "未识别状态，请刷新确认。"
 }
 
 private fun JSONObject.optNullableString(key: String): String? =
@@ -286,30 +269,46 @@ fun parseCardClaim(obj: JSONObject?): CardClaimItem? {
     if (obj == null) return null
     val id = obj.optLong("id", 0L)
     if (id <= 0L && !obj.has("amount_minor")) return null
+    val bonus = obj.optJSONObject("full_attendance_bonus")
+        ?: obj.optJSONObject("bonus_receipt")
+        ?: obj.optJSONObject("bonus")
     return CardClaimItem(
         id = id,
         contractId = obj.optLong("contract_id", 0L),
         periodId = obj.optLong("period_id", 0L),
         day = obj.optString("day", ""),
         amountMinor = obj.optLong("amount_minor", 0L),
+        payoutTarget = obj.optString("payout_target", ""),
+        walletBonusMinor = bonus?.optLong("wallet_bonus_minor", 0L) ?: 0L,
+        drawTicketCount = bonus?.optInt("draw_ticket_count", 0) ?: obj.optInt("draw_ticket_count", 0),
+        windowResetCount = bonus?.optJSONArray("window_reset_issue_ids")?.length() ?: 0,
+        hasEligibilityBonus = (bonus?.optLong("eligibility_issue_id", 0L) ?: 0L) > 0L,
     )
 }
 
-private fun parseCardPlan(obj: JSONObject): CardPlanItem = CardPlanItem(
-    id = obj.optLong("id", 0L),
-    revision = obj.optLong("revision", 0L),
-    name = obj.optString("name", "订阅卡"),
-    kind = obj.optString("kind", "pass"),
-    days = obj.optInt("days", 0),
-    groupIds = obj.optLongList("group_ids"),
-    allModels = obj.optBoolean("all_models", false),
-    modelNames = obj.optStringList("model_names"),
-    dailyCreditMinor = obj.optLong("daily_credit_minor", 0L),
-    cycleCreditMinor = obj.optLong("cycle_credit_minor", 0L),
-    creditValidDays = obj.optInt("credit_valid_days", 0),
-    stackable = obj.optBoolean("stackable", false),
-    enabled = obj.optBoolean("enabled", true),
-)
+internal fun parseCardPlan(obj: JSONObject): CardPlanItem {
+    val bonus = obj.optJSONObject("full_attendance_bonus")
+    return CardPlanItem(
+        id = obj.optLong("id", 0L),
+        revision = obj.optLong("revision", 0L),
+        name = obj.optString("name", "订阅卡"),
+        kind = obj.optString("kind", "pass"),
+        days = obj.optInt("days", 0),
+        groupIds = obj.optLongList("group_ids"),
+        allModels = obj.optBoolean("all_models", false),
+        modelNames = obj.optStringList("model_names"),
+        dailyCreditMinor = obj.optLong("daily_credit_minor", 0L),
+        cycleCreditMinor = obj.optLong("cycle_credit_minor", 0L),
+        creditValidDays = obj.optInt("credit_valid_days", 0),
+        stackable = obj.optBoolean("stackable", false),
+        enabled = obj.optBoolean("enabled", true),
+        durationSeconds = obj.optLong("duration_seconds", 0L),
+        payoutTarget = obj.optString("payout_target", ""),
+        walletBonusMinor = bonus?.optLong("wallet_bonus_minor", 0L) ?: 0L,
+        drawTicketCount = bonus?.optInt("draw_ticket_count", 0) ?: 0,
+        drawTicketPools = bonus?.optStringList("draw_ticket_pools").orEmpty(),
+    )
+}
 
 private fun parseCardPeriod(obj: JSONObject): CardPeriodItem = CardPeriodItem(
     contractId = obj.optLong("id", 0L),
@@ -383,10 +382,74 @@ fun parseCardUsagePage(rawJson: String): CardUsagePage = runCatching {
     )
 }.getOrDefault(CardUsagePage())
 
+fun parseBalanceSummary(obj: JSONObject?): BalanceSummaryState? {
+    if (obj == null) return null
+    return BalanceSummaryState(
+        permanentBalanceCny = obj.optString("permanent_balance_cny", "0"),
+        generalTempCny = obj.optString("general_temp_cny", "0"),
+        generalLotteryTempCny = obj.optNullableString("general_lottery_temp_cny"),
+        generalPermanentCreditCny = obj.optNullableString("general_permanent_credit_cny"),
+        generalAvailableCny = obj.optString("general_available_cny", "0"),
+        scopedCreditsTotalCny = obj.optString("scoped_credits_total_cny", "0"),
+        generalTempEarliestExpiresAt = obj.optNullableString("general_temp_earliest_expires_at"),
+    )
+}
+
+private val WINDOW_TOOL_KINDS = setOf("subscription_period_reset", "subscription_window_reset", "subscription_window_lift")
+
+fun benefitIssueKindLabel(kind: String): String = when (kind.trim()) {
+    "purchase_eligibility" -> "隐藏商品购买资格券"
+    "call_credit" -> "调用额度权益"
+    "balance" -> "余额赠礼"
+    "draw_ticket" -> "抽卡免费券"
+    "subscription_card" -> "订阅卡权益"
+    "subscription" -> "分组订阅权益"
+    "concurrency", "concurrency_bonus" -> "并发加成权益"
+    "identity" -> "身份权益"
+    "vip" -> "会员等级权益"
+    else -> "待激活权益"
+}
+
+fun parsePendingBenefitIssues(arr: JSONArray?): List<PendingBenefitIssueItem> {
+    if (arr == null) return emptyList()
+    return (0 until arr.length()).mapNotNull { idx ->
+        val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+        val id = o.optLong("id", 0L).takeIf { it > 0L } ?: return@mapNotNull null
+        if (o.optString("state", "").trim() != "pending") return@mapNotNull null
+        val spec = o.optJSONObject("spec") ?: JSONObject()
+        val kind = spec.optString("kind", "").trim()
+        if (kind in WINDOW_TOOL_KINDS) return@mapNotNull null
+        val count = if (spec.has("count") && !spec.isNull("count")) spec.optInt("count", 0) else 0
+        val dur = if (spec.has("duration_seconds") && !spec.isNull("duration_seconds")) spec.optLong("duration_seconds", 0L) else 0L
+        val creditMinor = spec.optJSONObject("credit")?.optLong("amount_minor", 0L) ?: 0L
+        val amtCny = spec.optNullableString("amount_cny")
+        val validPart = when {
+            dur >= 86_400L -> "${Math.round(dur / 86_400.0)} 天有效"
+            dur > 0L -> "${maxOf(1L, Math.round(dur / 3_600.0))} 小时有效"
+            else -> "永久有效"
+        }
+        val valuePart = when {
+            creditMinor > 0L -> formatFen(creditMinor)
+            !amtCny.isNullOrBlank() -> "¥${amtCny.removePrefix("¥")}"
+            kind == "purchase_eligibility" -> if (count > 0) "可购 $count 次" else "有效期内不限次"
+            count > 0 -> "$count 份"
+            else -> null
+        }
+        PendingBenefitIssueItem(
+            id = id,
+            kind = kind,
+            title = benefitIssueKindLabel(kind),
+            summary = listOfNotNull(valuePart, validPart).joinToString(" · "),
+            claimDeadline = o.optNullableString("claim_deadline"),
+        )
+    }
+}
+
 fun parseSubscriptionsBundle(rawJson: String): SubscriptionsBundle = runCatching {
     val root = JSONObject(rawJson)
     val active = if (root.optInt("activeCardsStatus") == 200) parseMyCardsState(root.optJSONObject("activeCards")) else null
     val hist = if (root.optInt("historyCardsStatus") == 200) parseMyCardsState(root.optJSONObject("historyCards")) else null
+    val balSum = if (root.optInt("balanceSummaryStatus") == 200) parseBalanceSummary(root.optJSONObject("balanceSummary")) else null
     val subsArr = if (root.optInt("subscriptionsStatus") == 200) root.optJSONArray("subscriptions") else null
     val subs = if (subsArr == null) emptyList() else List(subsArr.length()) { idx ->
         val s = subsArr.getJSONObject(idx)
@@ -394,7 +457,7 @@ fun parseSubscriptionsBundle(rawJson: String): SubscriptionsBundle = runCatching
         GroupSubscriptionItem(
             id = s.optLong("id", 0L),
             groupId = s.optLong("group_id", 0L),
-            groupName = g?.optString("name", "").orEmpty().ifBlank { "Group #${s.optLong("group_id", 0L)}" },
+            groupName = g?.optString("name", "").orEmpty().ifBlank { "分组 #${s.optLong("group_id", 0L)}" },
             platform = g?.optString("platform", "").orEmpty(),
             description = g?.optString("description", "").orEmpty(),
             status = s.optString("status", "active"),
@@ -419,74 +482,7 @@ fun parseSubscriptionsBundle(rawJson: String): SubscriptionsBundle = runCatching
         subscriptions = subs,
         subscriptionsStatus = root.optInt("subscriptionsStatus", 0),
         subscriptionsError = root.optString("subscriptionsError", ""),
+        balanceSummary = balSum,
+        balanceSummaryStatus = root.optInt("balanceSummaryStatus", 0),
     )
 }.getOrDefault(SubscriptionsBundle())
-
-private fun parseShopOrder(o: JSONObject): ShopOrderItem = ShopOrderItem(
-    id = o.optString("id", ""),
-    title = o.optString("title", "商店订单"),
-    state = o.optString("state", ""),
-    priceMinor = o.optLong("price_minor", 0L),
-    listPriceMinor = if (o.has("list_price_minor") && !o.isNull("list_price_minor")) o.optLong("list_price_minor") else null,
-    createdAt = o.optString("created_at", ""),
-    expiresAt = o.optString("expires_at", ""),
-)
-
-fun parseShopBundle(rawJson: String): ShopBundle = runCatching {
-    val root = JSONObject(rawJson)
-    val catObj = if (root.optInt("catalogStatus") == 200) root.optJSONObject("catalog") else null
-    val catalog = catObj?.let { c ->
-        val arr = c.optJSONArray("items") ?: JSONArray()
-        ShopCatalogState(
-            items = List(arr.length()) { idx ->
-                val p = arr.getJSONObject(idx)
-                ShopProductItem(
-                    id = p.optLong("id", 0L),
-                    title = p.optString("title", ""),
-                    description = p.optString("description", ""),
-                    category = p.optString("category", ""),
-                    priceMinor = p.optLong("price_minor", 0L),
-                    currency = p.optString("currency", "CNY"),
-                    stockTotal = p.optLong("stock_total", 0L),
-                    available = p.optLong("available", 0L),
-                    perUserLimit = p.optLong("per_user_limit", 0L),
-                    revision = p.optLong("revision", 0L),
-                    kind = p.optString("kind", ""),
-                )
-            },
-            currency = c.optString("currency", "CNY"),
-            checkoutEnabled = c.optBoolean("checkout_enabled", false),
-        )
-    }
-    val ordersArr = if (root.optInt("ordersStatus") == 200) root.optJSONArray("orders") else null
-    val orders = if (ordersArr == null) emptyList() else List(ordersArr.length()) { parseShopOrder(ordersArr.getJSONObject(it)) }
-    ShopBundle(
-        catalog = catalog,
-        catalogStatus = root.optInt("catalogStatus", 0),
-        catalogError = root.optString("catalogError", ""),
-        orders = orders,
-        ordersStatus = root.optInt("ordersStatus", 0),
-        ordersError = root.optString("ordersError", ""),
-    )
-}.getOrDefault(ShopBundle())
-
-fun parseShopCheckout(rawJson: String): ShopCheckoutResult? = runCatching {
-    val obj = JSONObject(rawJson)
-    val orderObj = obj.optJSONObject("order") ?: return null
-    ShopCheckoutResult(
-        order = parseShopOrder(orderObj),
-        checkoutUrl = OfficialCommerceOps.safeHttpsCheckoutUrl(obj.optString("checkout_url", "")),
-    )
-}.getOrNull()
-
-fun parseShopDeliveryCodes(rawJson: String): List<ShopDeliveryCodeItem> = runCatching {
-    val arr = JSONObject(rawJson).optJSONArray("items") ?: JSONArray()
-    List(arr.length()) { idx ->
-        val c = arr.getJSONObject(idx)
-        ShopDeliveryCodeItem(
-            id = c.optString("id", "$idx"),
-            kind = c.optString("kind", ""),
-            code = c.optString("code", ""),
-        )
-    }.filter { it.code.isNotBlank() }
-}.getOrDefault(emptyList())

@@ -5,12 +5,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material3.Icon
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.hlhaya.porta.ui.components.PortaEmptyState
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
+import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.PlazaGroup
 import com.hlhaya.porta.ui.theme.PlazaModel
 import com.hlhaya.porta.ui.theme.PortaSnapshot
@@ -21,6 +28,7 @@ internal fun PlazaGroupsPickerBody(
     snapshot: PortaSnapshot,
     onPickModel: (PlazaGroup, PlazaModel) -> Unit,
 ) {
+    val colors = LocalPortaColors.current
     var mode by remember { mutableIntStateOf(0) } // 0=按分组浏览, 1=跨组倍率对比
     var pickedGroupId by remember(snapshot.groups, snapshot.groupId) {
         mutableLongStateOf(snapshot.groupId.takeIf { id -> snapshot.groups.any { it.id == id } } ?: snapshot.groups.firstOrNull()?.id ?: 0L)
@@ -50,7 +58,12 @@ internal fun PlazaGroupsPickerBody(
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(10.dp))
-            StudioTextField(value = query, onValueChange = { query = it }, placeholder = "搜索广场模型…")
+            StudioTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = "搜索广场模型…",
+                leading = { Icon(Icons.Rounded.Search, null, tint = colors.textTertiary, modifier = Modifier.size(18.dp)) },
+            )
             Spacer(Modifier.height(10.dp))
         }
 
@@ -58,7 +71,7 @@ internal fun PlazaGroupsPickerBody(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 260.dp)
+                    .heightIn(max = 320.dp)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp),
             ) {
@@ -84,7 +97,11 @@ internal fun PlazaGroupsPickerBody(
                     if (slice.isEmpty()) null else v to slice
                 }
             }
-            if (activeGroup != null) {
+            if (activeGroup != null && sections.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PortaEmptyState(icon = Icons.Rounded.SearchOff, title = "当前分组下没有匹配模型")
+                }
+            } else if (activeGroup != null) {
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
@@ -103,7 +120,7 @@ internal fun PlazaGroupsPickerBody(
                                 shape = linkedCardShape(idx, slice.size),
                                 onClick = { onPickModel(activeGroup, model) },
                             )
-                            if (idx < slice.lastIndex) Spacer(Modifier.height(3.dp))
+                            if (idx < slice.lastIndex) Spacer(Modifier.height(2.dp))
                         }
                     }
                 }
@@ -115,20 +132,26 @@ internal fun PlazaGroupsPickerBody(
                     .filter { q.isEmpty() || it.second.name.contains(q, ignoreCase = true) || it.third.displayName.contains(q, ignoreCase = true) }
                     .sortedBy { it.second.name }
             }
-            LazyColumn(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
-            ) {
-                itemsIndexed(pairs, key = { _, t -> "cmp_${t.first.id}_${t.second.name}" }) { idx, (g, m, meta) ->
-                    PlazaRateModelRow(
-                        meta = meta,
-                        subtitle = "${g.name} · ${formatModelRateNote(g, m)}",
-                        rateBadge = formatGroupRateShort(g),
-                        active = snapshot.groupId == g.id && snapshot.model == m.name,
-                        shape = linkedCardShape(idx, pairs.size),
-                        onClick = { onPickModel(g, m) },
-                    )
-                    if (idx < pairs.lastIndex) Spacer(Modifier.height(3.dp))
+            if (pairs.isEmpty()) {
+                Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    PortaEmptyState(icon = Icons.Rounded.SearchOff, title = "没有找到匹配的模型")
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
+                ) {
+                    itemsIndexed(pairs, key = { _, t -> "cmp_${t.first.id}_${t.second.name}" }) { idx, (g, m, meta) ->
+                        PlazaRateModelRow(
+                            meta = meta,
+                            subtitle = "${g.name} · ${formatModelRateNote(g, m)}",
+                            rateBadge = formatGroupRateShort(g),
+                            active = snapshot.groupId == g.id && snapshot.model == m.name,
+                            shape = linkedCardShape(idx, pairs.size),
+                            onClick = { onPickModel(g, m) },
+                        )
+                        if (idx < pairs.lastIndex) Spacer(Modifier.height(2.dp))
+                    }
                 }
             }
         }

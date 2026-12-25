@@ -6,12 +6,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AddComment
@@ -19,6 +18,7 @@ import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,36 +26,40 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.plaza.ModelCatalog
-import com.hlhaya.porta.ui.plaza.VendorMark
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaGlass
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
+import com.hlhaya.porta.ui.theme.LocalPortaThemeSpec
+import com.hlhaya.porta.ui.theme.PortaGlass
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
-import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
-import com.hlhaya.porta.ui.theme.portaGlassSurface
 import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeEffect
 
 /**
- * Floating frosted top island bar with soft status-bar fade scrim, drawer trigger,
- * interactive model/space capsule, new-chat trigger, and optional floating project badge.
+ * Clean 56dp conversation top bar (DESIGN.md §6.1):
+ * - Left: menu icon button (48dp touch target)
+ * - Center: borderless model title + chevron (opens model/channel bottom sheet)
+ * - Right: up to 2 icon buttons (branch graph when forks exist, new chat)
+ * - Frosted Haze applies strictly when scrolled conversation content passes underneath.
  */
 @Composable
 fun ChatFloatingTopBar(
@@ -70,243 +74,221 @@ fun ChatFloatingTopBar(
     onOpenProject: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalPortaColors.current
+    val spec = LocalPortaThemeSpec.current
+    val colors = spec.colors
+    val shapes = spec.shapes
     val view = LocalView.current
-    val topScrim = remember(colors.bg) {
-        Brush.verticalGradient(
-            0.00f to colors.bg,
-            0.62f to colors.bg.copy(alpha = 0.94f),
-            0.86f to colors.bg.copy(alpha = 0.6f),
-            1.00f to Color.Transparent,
-        )
-    }
+    val useGlass = LocalPortaGlass.current && spec.allowBlur && hazeState != null
+    val hasForks = snapshot.branches.size > 1 || snapshot.versions.values.any { it.count > 1 }
 
-    Box(modifier = modifier.fillMaxWidth()) {
-        // Soft top scrim prevents scrolled text from colliding directly with status bar clock
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(topScrim)
-                .statusBarsPadding()
-                .height(if (snapshot.currentProject != null) 120.dp else 84.dp),
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()
-                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space2),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                FloatingTopCircle(
-                    icon = Icons.Rounded.Menu,
-                    desc = "打开历史对话侧栏",
-                    hazeState = hazeState,
-                    onClick = onOpenDrawer,
-                )
-
-                val pillSrc = remember { MutableInteractionSource() }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .padding(horizontal = 10.dp)
-                        .portaPressScale(pillSrc, 0.97f)
-                        .portaGlassSurface(
-                            shape = RoundedCornerShape(22.dp),
-                            hazeState = hazeState,
-                            alpha = 0.86f,
-                            elevation = 8.dp,
-                            surfaceOverride = if (snapshot.isTemporary) colors.copperSoft else colors.panel,
-                        )
-                        .clickable(interactionSource = pillSrc, indication = PortaLiquidIndication(colors.isDark)) {
-                            PortaHaptics.tick(view)
-                            onTapModelPill()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                ) {
-                    if (hasConversation) {
-                        PortaMarkStatic(
-                            modifier = Modifier
-                                .size(16.dp)
-                                .testTag(PortaTags.HOME)
-                                .onGloballyPositioned { onAnchorBounds(it.boundsInRoot()) },
-                        )
-                    } else if (!snapshot.isTemporary && snapshot.model.isNotBlank()) {
-                        VendorMark(
-                            vendor = ModelCatalog.inferVendor(snapshot.model),
-                            size = 15.dp,
-                            badgeStyle = false,
-                        )
-                    } else {
-                        Box(
-                            Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (snapshot.isTemporary) colors.copper else colors.subText.copy(alpha = 0.45f)
-                                )
-                        )
-                    }
-                    val cleanModel = ModelCatalog.shortName(snapshot.model)
-                    Text(
-                        text = when {
-                            snapshot.isTemporary -> "临时对话 · 点此退出"
-                            snapshot.isOfficial -> snapshot.currentGroup?.let { "${it.name} · ${cleanModel.ifBlank { snapshot.model }}" }
-                                ?: cleanModel.ifBlank { "选择模型" }
-                            else -> cleanModel.ifBlank { "Porta" }
-                        },
-                        color = if (snapshot.isTemporary) colors.copperText else colors.text,
-                        style = PortaType.label,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                when {
+                    useGlass -> Modifier.hazeEffect(
+                        state = hazeState,
+                        style = PortaGlass.style(alpha = 0.86f, surface = colors.bg),
                     )
-                    Icon(
-                        Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = null,
-                        tint = if (snapshot.isTemporary) colors.copper else colors.subText,
-                        modifier = Modifier.size(16.dp),
+                    hasConversation -> Modifier.background(colors.bg.copy(alpha = 0.96f))
+                    else -> Modifier
+                }
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StudioIconButton(
+                icon = Icons.Rounded.Menu,
+                contentDescription = "打开侧栏",
+                tint = colors.text,
+                onClick = onOpenDrawer,
+            )
+
+            // Borderless center model selector
+            val titleSrc = remember { MutableInteractionSource() }
+            val cleanModel = ModelCatalog.shortName(snapshot.model)
+            val titleText = when {
+                snapshot.isTemporary -> "临时对话"
+                snapshot.isOfficial -> cleanModel.ifBlank {
+                    snapshot.currentGroup?.name ?: "选择模型"
+                }
+                else -> cleanModel.ifBlank { "Porta" }
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .heightIn(min = 48.dp)
+                    .portaPressScale(titleSrc, 0.97f)
+                    .clip(shapes.m)
+                    .clickable(
+                        interactionSource = titleSrc,
+                        indication = PortaLiquidIndication(colors.isDark, colors.pressOverlay),
+                        role = Role.Button,
+                    ) {
+                        PortaHaptics.tick(view)
+                        onTapModelPill()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                if (hasConversation) {
+                    PortaMarkStatic(
+                        modifier = Modifier
+                            .size(18.dp)
+                            .testTag(PortaTags.HOME)
+                            .onGloballyPositioned { onAnchorBounds(it.boundsInRoot()) },
                     )
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    if (hasConversation && !snapshot.isTemporary) {
-                        val hasForks = snapshot.branches.size > 1 || snapshot.versions.values.any { it.count > 1 }
-                        FloatingTopCircle(
-                            icon = Icons.Rounded.AccountTree,
-                            desc = "打开分支图谱",
-                            hazeState = hazeState,
-                            accentDot = hasForks,
-                            onClick = onOpenBranches,
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            text = titleText,
+                            color = if (snapshot.isTemporary) colors.warning else colors.text,
+                            style = PortaType.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Icon(
+                            Icons.Rounded.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = if (snapshot.isTemporary) colors.warning else colors.textSecondary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
-                    FloatingTopCircle(
-                        icon = Icons.Rounded.AddComment,
-                        desc = "新建对话",
-                        hazeState = hazeState,
-                        onClick = onNewChat,
-                    )
+                    val proj = snapshot.currentProject
+                    if (hasConversation && proj != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.clickable {
+                                PortaHaptics.tick(view)
+                                onOpenProject(proj.id)
+                            },
+                        ) {
+                            Icon(
+                                Icons.Rounded.FolderOpen,
+                                contentDescription = null,
+                                tint = colors.textSecondary,
+                                modifier = Modifier.size(12.dp),
+                            )
+                            Text(
+                                text = proj.name,
+                                color = colors.textSecondary,
+                                style = PortaType.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
 
-            snapshot.currentProject?.let { proj ->
-                Spacer(Modifier.height(6.dp))
-                val pSrc = remember { MutableInteractionSource() }
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier
-                        .portaPressScale(pSrc, 0.97f)
-                        .portaGlassSurface(RoundedCornerShape(14.dp), hazeState, alpha = 0.86f, elevation = 4.dp)
-                        .clickable(interactionSource = pSrc, indication = PortaLiquidIndication(colors.isDark)) {
-                            PortaHaptics.tick(view)
-                            onOpenProject(proj.id)
-                        }
-                        .padding(horizontal = 11.dp, vertical = 5.dp),
-                ) {
-                    Icon(Icons.Rounded.FolderOpen, null, tint = colors.copper, modifier = Modifier.size(13.dp))
-                    Text(
-                        text = "项目 · ${proj.name}",
-                        color = colors.text,
-                        style = PortaType.caption,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (hasConversation && !snapshot.isTemporary && hasForks) {
+                    StudioIconButton(
+                        icon = Icons.Rounded.AccountTree,
+                        contentDescription = "分支图谱",
+                        tint = colors.primary,
+                        onClick = onOpenBranches,
                     )
                 }
+                StudioIconButton(
+                    icon = Icons.Rounded.AddComment,
+                    contentDescription = "新建对话",
+                    tint = colors.text,
+                    onClick = onNewChat,
+                )
             }
         }
-    }
-}
-
-@Composable
-private fun FloatingTopCircle(
-    icon: ImageVector,
-    desc: String,
-    hazeState: HazeState?,
-    accentDot: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val colors = LocalPortaColors.current
-    val view = LocalView.current
-    val src = remember { MutableInteractionSource() }
-    Box(
-        modifier = Modifier
-            .size(PortaSpacing.touchTarget)
-            .clickable(interactionSource = src, indication = null, role = Role.Button) {
-                PortaHaptics.tick(view)
-                onClick()
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .portaPressScale(src, 0.93f)
-                .portaGlassSurface(CircleShape, hazeState, alpha = 0.86f, elevation = 8.dp)
-                .indication(src, PortaLiquidIndication(colors.isDark)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(icon, contentDescription = desc, tint = if (accentDot) colors.accent else colors.icon, modifier = Modifier.size(20.dp))
-            if (accentDot) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 7.dp, end = 7.dp)
-                        .size(6.dp)
-                        .clip(CircleShape)
-                        .background(colors.copper),
-                )
-            }
+        if (hasConversation) {
+            HorizontalDivider(thickness = 1.dp, color = colors.outline.copy(alpha = 0.65f))
         }
     }
 }
 
 /**
- * Floating frosted "Jump to latest" pill rendered OUTSIDE hazeSource to avoid recursive self-blur.
+ * 40dp circular "Jump to latest" button centered 12dp above the floating composer (DESIGN.md §7.2).
  */
 @Composable
 fun JumpToLatestPill(
     visible: Boolean,
-    hazeState: HazeState?,
+    @Suppress("UNUSED_PARAMETER") hazeState: HazeState?,
     onClick: () -> Unit,
+    hasUnread: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalPortaColors.current
+    val spec = LocalPortaThemeSpec.current
+    val colors = spec.colors
     val motion = LocalPortaMotion.current
     val view = LocalView.current
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(motion.enterSpring()) + scaleIn(initialScale = 0.85f, animationSpec = motion.enterSpring()),
-        exit = fadeOut(motion.exitTween()) + scaleOut(targetScale = 0.85f, animationSpec = motion.exitTween()),
+        enter = fadeIn(motion.enterSpring()) + scaleIn(initialScale = 0.88f, animationSpec = motion.enterSpring()),
+        exit = fadeOut(motion.exitTween()) + scaleOut(targetScale = 0.88f, animationSpec = motion.exitTween()),
         modifier = modifier,
     ) {
         val src = remember { MutableInteractionSource() }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        Box(
             modifier = Modifier
-                .portaPressScale(src, 0.95f)
-                .portaGlassSurface(RoundedCornerShape(20.dp), hazeState, alpha = 0.88f, elevation = 10.dp)
-                .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark)) {
+                .size(48.dp)
+                .clickable(interactionSource = src, indication = null, role = Role.Button) {
                     PortaHaptics.tick(view)
                     onClick()
-                }
-                .padding(horizontal = 13.dp, vertical = 8.dp),
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(Icons.Rounded.ArrowDownward, "回到最新", tint = colors.accent, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(5.dp))
-            Text("回到最新", color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .portaPressScale(src, 0.95f)
+                    .then(
+                        if (spec.allowShadow) {
+                            Modifier.shadow(
+                                elevation = 6.dp,
+                                shape = CircleShape,
+                                spotColor = Color.Black.copy(alpha = 0.12f),
+                                ambientColor = Color.Black.copy(alpha = 0.06f),
+                            )
+                        } else {
+                            Modifier
+                        }
+                    )
+                    .clip(CircleShape)
+                    .background(colors.surface)
+                    .border(1.dp, colors.outline, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.ArrowDownward,
+                    contentDescription = "回到最新",
+                    tint = colors.text,
+                    modifier = Modifier.size(18.dp),
+                )
+                if (hasUnread) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 7.dp, end = 7.dp)
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(colors.primary),
+                    )
+                }
+            }
         }
     }
 }

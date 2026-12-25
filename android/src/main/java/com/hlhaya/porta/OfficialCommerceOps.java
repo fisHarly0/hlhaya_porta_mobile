@@ -95,11 +95,11 @@ public final class OfficialCommerceOps {
         return false;
     }
 
-    private static String encodeSegment(String raw) {
+    static String encodeSegment(String raw) {
         return URLEncoder.encode(raw == null ? "" : raw, StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    private static Object sendAuthedData(String method, String path, JSONObject body, String jwt) throws Exception {
+    static Object sendAuthedData(String method, String path, JSONObject body, String jwt) throws Exception {
         OfficialHttp.RawResponse res = OfficialHttp.sendHttp(method, path, body, jwt, null, null);
         if (res.status == 401) throw new Relay.Denied();
         if (res.status < 200 || res.status >= 300) {
@@ -134,6 +134,11 @@ public final class OfficialCommerceOps {
         long safeBefore = Math.max(0L, before);
         String path = "/api/v1/subscription-cards?before=" + safeBefore + "&active_only=" + activeOnly;
         Object data = sendAuthedData("GET", path, null, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
+    }
+
+    static JSONObject fetchBalanceSummary(String jwt) throws Exception {
+        Object data = sendAuthedData("GET", "/api/v1/subscription-cards/balance-summary", null, jwt);
         return data instanceof JSONObject obj ? obj : new JSONObject();
     }
 
@@ -206,5 +211,82 @@ public final class OfficialCommerceOps {
         if (id.isEmpty()) throw new ApiError(400, "订单编号无效。");
         Object data = sendAuthedData("GET", "/api/v1/shop/orders/" + encodeSegment(id) + "/delivery", null, jwt);
         return data instanceof JSONArray arr ? arr : new JSONArray();
+    }
+
+    static JSONArray fetchInventoryCards(String jwt, long before) throws Exception {
+        long safeBefore = Math.max(0L, before);
+        Object data = sendAuthedData("GET", "/api/v1/subscription-cards/inventory?before=" + safeBefore, null, jwt);
+        return data instanceof JSONArray arr ? arr : new JSONArray();
+    }
+
+    static JSONObject activateInventoryCard(String jwt, long id) throws Exception {
+        if (id <= 0L) throw new ApiError(400, "卡片编号无效。");
+        JSONObject body = new JSONObject().put("id", id).put("operation_id", "warehouse-period-" + id);
+        Object data = sendAuthedData("POST", "/api/v1/subscription-cards/inventory/activate", body, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
+    }
+
+    static JSONArray fetchWalletCards(String jwt) throws Exception {
+        Object data = sendAuthedData("GET", "/api/v1/cards", null, jwt);
+        return data instanceof JSONArray arr ? arr : new JSONArray();
+    }
+
+    static JSONObject activateWalletCard(String jwt, long id) throws Exception {
+        if (id <= 0L) throw new ApiError(400, "福利卡编号无效。");
+        JSONObject body = new JSONObject().put("id", id);
+        Object data = sendAuthedData("POST", "/api/v1/cards/activate", body, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
+    }
+
+    static JSONArray fetchCardActivations(String jwt, long before) throws Exception {
+        long safeBefore = Math.max(0L, before);
+        Object data = sendAuthedData("GET", "/api/v1/subscription-cards/activations?before=" + safeBefore, null, jwt);
+        return data instanceof JSONArray arr ? arr : new JSONArray();
+    }
+
+    static JSONObject activateSubscriptionCard(
+        String jwt, String operationId, long activationId, long expectedRevision
+    ) throws Exception {
+        String op = OfficialHttp.sanitizeInput(operationId);
+        if (op.isEmpty() || activationId <= 0L || expectedRevision < 0L) {
+            throw new ApiError(400, "激活参数无效。");
+        }
+        JSONObject body = new JSONObject()
+            .put("operation_id", op)
+            .put("activation_id", activationId)
+            .put("expected_revision", expectedRevision);
+        Object data = sendAuthedData("POST", "/api/v1/subscription-cards/activate", body, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
+    }
+
+    static JSONObject previewWalletBundle(String jwt, long id) throws Exception {
+        if (id <= 0L) throw new ApiError(400, "组合卡编号无效。");
+        JSONObject body = new JSONObject().put("id", id);
+        Object data = sendAuthedData("POST", "/api/v1/cards/preview-entitlement", body, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
+    }
+
+    static JSONObject activateWalletBundle(String jwt, long id, String fingerprint) throws Exception {
+        String fp = OfficialHttp.sanitizeInput(fingerprint);
+        if (id <= 0L || fp.isEmpty()) throw new ApiError(400, "组合卡确认指纹无效，请重新预览。");
+        JSONObject body = new JSONObject().put("id", id).put("fingerprint", fp);
+        Object data = sendAuthedData("POST", "/api/v1/cards/activate-entitlement", body, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
+    }
+
+    static JSONArray fetchBenefitIssues(String jwt, long before, int limit) throws Exception {
+        long safeBefore = Math.max(0L, before);
+        int safeLimit = Math.max(1, Math.min(50, limit));
+        String path = "/api/v1/memberships/benefits?before=" + safeBefore + "&limit=" + safeLimit;
+        Object data = sendAuthedData("GET", path, null, jwt);
+        return data instanceof JSONArray arr ? arr : new JSONArray();
+    }
+
+    static JSONObject activateBenefitIssue(String jwt, long id, String operationId) throws Exception {
+        String op = OfficialHttp.sanitizeInput(operationId);
+        if (id <= 0L || op.isEmpty()) throw new ApiError(400, "权益激活参数无效。");
+        JSONObject body = new JSONObject().put("id", id).put("operation_id", op);
+        Object data = sendAuthedData("POST", "/api/v1/memberships/benefits/activate", body, jwt);
+        return data instanceof JSONObject obj ? obj : new JSONObject();
     }
 }

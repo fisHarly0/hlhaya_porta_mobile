@@ -8,17 +8,18 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaTags
@@ -26,22 +27,23 @@ import com.hlhaya.porta.ui.components.GroupDivider
 import com.hlhaya.porta.ui.components.GroupNavRow
 import com.hlhaya.porta.ui.components.GroupSectionHeader
 import com.hlhaya.porta.ui.components.LinkedGroup
-import com.hlhaya.porta.ui.components.StudioIconButton
-import com.hlhaya.porta.ui.theme.ContrastLevel
+import com.hlhaya.porta.ui.components.PortaSubPageTopBar
+import com.hlhaya.porta.ui.theme.FAMOUS_COLOR_PRESETS
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.MotionSpeed
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaSpacing
-import com.hlhaya.porta.ui.theme.PortaType
-import com.hlhaya.porta.ui.theme.glassHardwareSupported
+import com.hlhaya.porta.ui.theme.PortaThemeMode
+import com.hlhaya.porta.ui.theme.PortaThemeStore
+import com.hlhaya.porta.ui.theme.resolveActiveMode
 import com.hlhaya.porta.ui.update.UpdateUiState
 
-private enum class SettingsSubPage { HUB, APPEARANCE, SERVICE, ABOUT }
+private enum class SettingsSubPage { HUB, APPEARANCE, SERVICE, OVERLAY_TOOLS, ABOUT }
 
 /**
- * Distilled 2-level Settings hub with calm drill-down sub-pages for Appearance,
- * Model & Service configuration, and About / GitHub Open-Source details.
+ * Clean 2-level Settings hub (DESIGN.md §7.5):
+ * Groups: 账号 -> 外观 -> 效率 -> 数据 -> 关于.
  */
 @Composable
 fun SettingsScreen(
@@ -73,7 +75,6 @@ fun SettingsScreen(
             .fillMaxSize()
             .testTag(PortaTags.SETTINGS)
             .background(colors.bg)
-            .statusBarsPadding()
             .navigationBarsPadding(),
     ) {
         AnimatedContent(
@@ -81,11 +82,15 @@ fun SettingsScreen(
             transitionSpec = {
                 if (!motion.enabled) {
                     fadeIn() togetherWith fadeOut()
+                } else if (motion.isStepStyle) {
+                    fadeIn(motion.pageEnter()) togetherWith fadeOut(motion.exitTween())
                 } else {
                     val forward = targetState != SettingsSubPage.HUB
                     val dir = if (forward) 1 else -1
-                    (fadeIn(motion.enterSpring()) + slideInHorizontally(motion.enterSpring()) { (it * 0.10f * dir).toInt() }) togetherWith
-                        (fadeOut(motion.exitTween(140)) + slideOutHorizontally(motion.exitTween(140)) { (-it * 0.06f * dir).toInt() })
+                    val enterF = motion.pageEnter<Float>(forward)
+                    val enterO = motion.pageEnter<IntOffset>(forward)
+                    (fadeIn(enterF) + slideInHorizontally(enterO) { (it * 0.08f * dir).toInt() }) togetherWith
+                        (fadeOut(motion.exitTween()) + slideOutHorizontally(motion.exitTween()) { (-it * 0.05f * dir).toInt() })
                 }
             },
             label = "settings_subpage",
@@ -104,7 +109,9 @@ fun SettingsScreen(
                 SettingsSubPage.APPEARANCE -> AppearanceSubPage(
                     prefs = snapshot.appearance,
                     controller = controller,
+                    onReplayOpening = onReplayOpening,
                     onBack = { page = SettingsSubPage.HUB },
+                    onToast = { controller.toast(it) },
                 )
                 SettingsSubPage.SERVICE -> ServiceSubPage(
                     snapshot = snapshot,
@@ -113,7 +120,13 @@ fun SettingsScreen(
                     onOpenProtocol = { showProtocolDialog = true },
                     onOpenPlaza = onOpenPlaza,
                 )
+                SettingsSubPage.OVERLAY_TOOLS -> OverlayAndToolsSubPage(
+                    controller = controller,
+                    onBack = { page = SettingsSubPage.HUB },
+                )
                 SettingsSubPage.ABOUT -> AboutSubPage(
+                    prefs = snapshot.appearance,
+                    controller = controller,
                     updateState = updateState,
                     onCheckUpdate = onCheckUpdate,
                     onToggleAutoUpdate = onToggleAutoUpdate,
@@ -145,58 +158,75 @@ private fun SettingsHubView(
     onImportProject: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val context = LocalContext.current
+    val systemDark = isSystemInDarkTheme()
+    remember(context) { PortaThemeStore.ensureLoaded(context) }
+    val extra by PortaThemeStore.state.collectAsState()
     val prefs = snapshot.appearance
+    val activeMode = resolveActiveMode(prefs, extra, systemDark)
     val themeSummary = buildString {
-        append(
-            when {
-                prefs.theme == 1 -> "浅色"
-                prefs.theme == 2 && prefs.terminalDark -> "终端黑夜"
-                prefs.theme == 2 -> "深石墨"
-                else -> "跟随系统"
-            }
-        )
-        append(" · ")
-        append(ContrastLevel.from(prefs.contrast).label)
-        append("对比")
-        if (prefs.glass && glassHardwareSupported) append(" · 毛玻璃")
+        append(activeMode.label)
+        if (activeMode == PortaThemeMode.CUSTOM) {
+            val preset = FAMOUS_COLOR_PRESETS.firstOrNull { it.hex.equals(extra.customHex, ignoreCase = true) }?.name ?: extra.customHex
+            append(" · ").append(preset)
+        }
         val speed = MotionSpeed.from(prefs.speed)
-        if (speed != MotionSpeed.NORMAL) append(" · ${speed.label}动效")
+        if (speed != MotionSpeed.NORMAL) append(" · 动效${speed.label}")
     }
     val serviceSummary = buildString {
         append(snapshot.model.ifBlank { "未配置默认模型" })
-        if (snapshot.profiles.isNotEmpty()) append(" · ${snapshot.profiles.size} 个协议配置")
+        if (snapshot.profiles.isNotEmpty()) append(" · ${snapshot.profiles.size} 项协议配置")
     }
     val memTotal = snapshot.globalMemory.size + snapshot.projectMemory.size + snapshot.sessionMemory.size
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StudioIconButton(
-                icon = Icons.AutoMirrored.Rounded.ArrowBack,
-                contentDescription = "返回对话",
-                onClick = onBack,
-                containerColor = colors.panel,
-                size = 38.dp,
-            )
-            Spacer(Modifier.width(12.dp))
-            Text("设置", color = colors.text, style = PortaType.title)
-        }
+        PortaSubPageTopBar(
+            title = "设置",
+            onBack = onBack,
+            largeTitle = true,
+        )
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = PortaSpacing.space4)
+                .padding(horizontal = PortaSpacing.gutter)
                 .padding(bottom = PortaSpacing.space8),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(modifier = Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
-                GroupSectionHeader("外观", terminalTag = "APPEARANCE", topPadding = PortaSpacing.space2)
+                GroupSectionHeader("账号", topPadding = 12.dp)
+                LinkedGroup {
+                    GroupNavRow(
+                        title = "官方账号与通道",
+                        summary = when {
+                            snapshot.isOfficial -> "${snapshot.account.displayName.ifBlank { "官方空间" }} · ${snapshot.balance}"
+                            snapshot.groups.isNotEmpty() -> "${snapshot.groups.size} 个分组 · ${snapshot.balance}"
+                            snapshot.account.signedIn -> "${snapshot.account.displayName} · 待连接通道"
+                            else -> "登录 hlhaya 账号，管理专用通道与余额"
+                        },
+                        icon = Icons.Rounded.AccountCircle,
+                        badge = when {
+                            snapshot.isOfficial -> "已连接"
+                            snapshot.groups.isNotEmpty() -> "模型广场"
+                            snapshot.account.signedIn -> "已登录"
+                            else -> null
+                        },
+                        badgeTint = if (snapshot.isOfficial || snapshot.groups.isNotEmpty()) colors.primary else colors.money,
+                        onClick = onOpenPlaza,
+                    )
+                    GroupDivider()
+                    GroupNavRow(
+                        title = "模型与服务",
+                        summary = serviceSummary,
+                        icon = Icons.Rounded.CloudQueue,
+                        badge = if (snapshot.isOfficial) "官方" else "本机",
+                        onClick = { onNavigate(SettingsSubPage.SERVICE) },
+                    )
+                }
+
+                GroupSectionHeader("外观")
                 LinkedGroup {
                     GroupNavRow(
                         title = "外观与动效",
@@ -206,38 +236,17 @@ private fun SettingsHubView(
                     )
                 }
 
-                GroupSectionHeader("模型与协议", terminalTag = "MODEL & SERVICE")
+                GroupSectionHeader("效率")
                 LinkedGroup {
                     GroupNavRow(
-                        title = "模型与服务",
-                        summary = serviceSummary,
-                        icon = Icons.Rounded.CloudQueue,
-                        badge = if (snapshot.isOfficial) "官方" else "本机",
-                        onClick = { onNavigate(SettingsSubPage.SERVICE) },
-                    )
-                    GroupDivider()
-                    GroupNavRow(
-                        title = "官方模型广场",
-                        summary = when {
-                            snapshot.isOfficial -> snapshot.balance
-                            snapshot.groups.isNotEmpty() -> "${snapshot.groups.size} 个官方分组 · ${snapshot.balance}"
-                            snapshot.account.signedIn -> "${snapshot.account.displayName} · 待选择密钥"
-                            else -> "应用内原生登录 · 免密钥模型广场"
-                        },
-                        icon = Icons.Rounded.Public,
-                        badge = when {
-                            snapshot.isOfficial -> "ONLINE"
-                            snapshot.groups.isNotEmpty() -> "PLAZA"
-                            snapshot.account.signedIn -> "已登录"
-                            else -> null
-                        },
-                        badgeTint = if (snapshot.isOfficial || snapshot.groups.isNotEmpty()) colors.accent else colors.copperText,
-                        monoBadge = snapshot.isOfficial || snapshot.groups.isNotEmpty(),
-                        onClick = onOpenPlaza,
+                        title = "悬浮窗与效率工具",
+                        summary = "悬浮快捷球、框选拍题、后台保活与诊断",
+                        icon = Icons.Rounded.PictureInPictureAlt,
+                        onClick = { onNavigate(SettingsSubPage.OVERLAY_TOOLS) },
                     )
                 }
 
-                GroupSectionHeader("记忆与数据", terminalTag = "MEMORY & DATA")
+                GroupSectionHeader("数据")
                 LinkedGroup {
                     GroupNavRow(
                         title = "显式记忆",
@@ -248,33 +257,32 @@ private fun SettingsHubView(
                     )
                     GroupDivider()
                     GroupNavRow(
-                        title = "个人记录与预算",
-                        summary = "个人中心 · 站点用量、兑换码与预算",
+                        title = "个人中心与记录",
+                        summary = "卡包激活、商店、抽卡、用量与预算",
                         icon = Icons.Rounded.Insights,
                         onClick = onOpenPersonal,
                     )
                     GroupDivider()
                     GroupNavRow(
                         title = "导入加密快照",
-                        summary = "用恢复码导入 PORTA3 项目与对话",
+                        summary = "使用恢复码导入 .porta 项目与对话快照",
                         icon = Icons.Rounded.EnhancedEncryption,
                         onClick = onImportProject,
                     )
                 }
 
-                GroupSectionHeader("关于", terminalTag = "ABOUT")
+                GroupSectionHeader("关于")
                 LinkedGroup {
                     GroupNavRow(
                         title = "关于 Porta",
                         summary = if (updateState.hasUpdate && updateState.release != null) {
-                            "发现新版本 v${updateState.release.version} · 点击更新"
+                            "发现新版本 v${updateState.release.version}，点击更新"
                         } else {
-                            "检查更新 · MIT 开源 · GitHub 仓库"
+                            "版本更新、开源协议与项目仓库"
                         },
                         icon = Icons.Rounded.Info,
-                        badge = if (updateState.hasUpdate) "新版本" else "v${updateState.currentVersion.substringBefore('-')}",
-                        badgeTint = if (updateState.hasUpdate) colors.copperText else colors.subText,
-                        monoBadge = !updateState.hasUpdate,
+                        badge = if (updateState.hasUpdate) "发现新版" else "v${updateState.currentVersion.substringBefore('-')}",
+                        badgeTint = if (updateState.hasUpdate) colors.money else colors.textSecondary,
                         onClick = { onNavigate(SettingsSubPage.ABOUT) },
                     )
                 }

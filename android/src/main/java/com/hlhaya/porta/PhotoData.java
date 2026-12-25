@@ -67,6 +67,31 @@ final class PhotoData {
         return photo;
     }
 
+    static PhotoData fromBitmap(Bitmap src) throws IOException {
+        if(src==null || src.isRecycled() || src.getWidth()<=0 || src.getHeight()<=0) throw new IOException("empty bitmap");
+        int edge=Math.max(src.getWidth(),src.getHeight());
+        Matrix m=new Matrix();
+        if(edge>1600) m.postScale(1600f/edge,1600f/edge);
+        Bitmap fixed=Bitmap.createBitmap(src,0,0,src.getWidth(),src.getHeight(),m,true);
+        boolean owned=fixed!=src;
+        if(fixed.hasAlpha()) {
+            Bitmap white=Bitmap.createBitmap(fixed.getWidth(),fixed.getHeight(),Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(white);
+            canvas.drawColor(Color.WHITE);
+            canvas.drawBitmap(fixed,0,0,null);
+            if(owned) fixed.recycle();
+            fixed=white; owned=true;
+        }
+        ByteArrayOutputStream out=new ByteArrayOutputStream();
+        if(!fixed.compress(Bitmap.CompressFormat.JPEG,84,out) || out.size()>2097152) {
+            if(owned) fixed.recycle();
+            throw new IOException("bitmap encode limit");
+        }
+        PhotoData photo=new PhotoData(fixed,out.toByteArray());
+        if(owned && fixed!=photo.preview) fixed.recycle();
+        return photo;
+    }
+
     static byte[] bytes(InputStream stream,int limit) throws IOException {
         ByteArrayOutputStream data=new ByteArrayOutputStream();
         byte[] block=new byte[4096];

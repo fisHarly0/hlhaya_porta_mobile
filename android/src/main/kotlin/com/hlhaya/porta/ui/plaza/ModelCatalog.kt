@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,20 +18,33 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
+import com.hlhaya.porta.ui.theme.PortaColors
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class ModelVendor(val label: String, val lightTint: Color, val darkTint: Color) {
-    ANTHROPIC("Claude", Color(0xFFB85A34), Color(0xFFE28A62)),
-    OPENAI("OpenAI", Color(0xFF0F6B48), Color(0xFF3FD18C)),
-    GOOGLE("Gemini", Color(0xFF2860B8), Color(0xFF6DA6FF)),
-    DEEPSEEK("DeepSeek", Color(0xFF3B4BB8), Color(0xFF7D8FFF)),
-    XAI("Grok", Color(0xFF2E3136), Color(0xFFD0D5DC)),
-    QWEN("Qwen", Color(0xFF6B46B8), Color(0xFFA988FF)),
-    META("Llama", Color(0xFF2A628F), Color(0xFF6BAEE0)),
-    OTHER("其他", Color(0xFF5D625E), Color(0xFF9EA49F)),
+enum class ModelVendor(val label: String) {
+    ANTHROPIC("Claude"),
+    OPENAI("OpenAI"),
+    GOOGLE("Gemini"),
+    DEEPSEEK("DeepSeek"),
+    XAI("Grok"),
+    QWEN("Qwen"),
+    META("Llama"),
+    OTHER("其他"),
+}
+
+internal fun vendorTint(vendor: ModelVendor, colors: PortaColors): Color = when (vendor) {
+    ModelVendor.ANTHROPIC -> colors.money
+    ModelVendor.OPENAI -> colors.primary
+    ModelVendor.GOOGLE -> colors.info
+    ModelVendor.DEEPSEEK -> colors.info
+    ModelVendor.XAI -> colors.text
+    ModelVendor.QWEN -> colors.warning
+    ModelVendor.META -> colors.info
+    ModelVendor.OTHER -> colors.textSecondary
 }
 
 data class ModelMeta(
@@ -99,14 +111,19 @@ object ModelCatalog {
                 add("${formatContextWindow(contextWindow)} 上下文")
             }
             if ("r1" in tokens || "thinking" in tokens || "reasoner" in tokens ||
-                "qwq" in tokens || "opus" in tokens || lower.matches(Regex("^o[1-9](-.*)?$"))
+                "qwq" in tokens || "opus" in tokens || "argon" in tokens ||
+                lower.matches(Regex("^o[1-9](-.*)?$"))
             ) add("推理")
             if ("haiku" in tokens || "flash" in tokens || "mini" in tokens ||
-                "nano" in tokens || "lite" in tokens || "turbo" in tokens
+                "nano" in tokens || "lite" in tokens || "turbo" in tokens ||
+                "helium" in tokens || "neon" in tokens
             ) add("轻量")
             if ("vision" in tokens || lower.contains("4o") || lower.contains("gemini-2") ||
-                lower.contains("gemini-3") || lower.contains("claude-3-5") || lower.contains("claude-3-7") ||
-                lower.contains("claude-sonnet-4") || lower.contains("claude-opus-4") || lower.contains("gpt-5")
+                lower.contains("gemini-3") || lower.contains("gemini-4") || lower.contains("gemini-helium") ||
+                lower.contains("claude-3-5") || lower.contains("claude-3-7") ||
+                lower.contains("claude-sonnet-4") || lower.contains("claude-opus-4") ||
+                lower.contains("claude-sonnet-5") || lower.contains("claude-opus-5") ||
+                lower.contains("gpt-5") || lower.contains("gpt-6")
             ) add("多模态")
         }
         return ModelMeta(
@@ -124,7 +141,6 @@ object ModelCatalog {
 
     private fun formatDisplayName(tail: String): String {
         if (tail.isBlank()) return ""
-        // Strip trailing YYYYMMDD date stamps like -20241022 or -20250514 for clean editorial display
         val stripped = tail.replace(Regex("[-_]202\\d{5}$"), "")
         val parts = stripped.split('-', '_').filter { it.isNotBlank() }
         if (parts.isEmpty()) return tail
@@ -133,7 +149,6 @@ object ModelCatalog {
         while (i < parts.size) {
             val token = parts[i]
             val lower = token.lowercase()
-            // Merge adjacent single-digit version pairs like claude-sonnet-4-6 -> 4.6, claude-3-5 -> 3.5
             if (token.length == 1 && token[0].isDigit() &&
                 i + 1 < parts.size && parts[i + 1].length == 1 && parts[i + 1][0].isDigit()
             ) {
@@ -170,9 +185,12 @@ object ModelCatalog {
                 "r1" -> "R1"
                 "v3" -> "V3"
                 "4o" -> "4o"
+                "glm" -> "GLM"
+                "kimi" -> "Kimi"
+                "minimax" -> "MiniMax"
+                "fable" -> "Fable"
                 else -> if (lower.startsWith("o") && lower.length == 2 && lower[1].isDigit()) lower else token.replaceFirstChar { it.uppercase() }
             }
-            // Merge GPT + version like "GPT" + "5.4" -> "GPT-5.4"
             if (out.isNotEmpty() && (out.last() == "GPT" || out.last() == "Grok" || out.last() == "Qwen") &&
                 pretty.firstOrNull()?.isDigit() == true
             ) {
@@ -248,8 +266,9 @@ fun VendorMark(
     size: Dp = 28.dp,
     badgeStyle: Boolean = true,
 ) {
-    val isDark = LocalPortaColors.current.isDark
-    val tint = if (isDark) vendor.darkTint else vendor.lightTint
+    val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val tint = vendorTint(vendor, colors)
     val glyphSize = if (badgeStyle) size * 0.58f else size
 
     val content: @Composable () -> Unit = {
@@ -260,7 +279,6 @@ fun VendorMark(
             val stroke = Stroke(width = (this.size.minDimension * 0.115f).coerceAtLeast(1.4f), cap = StrokeCap.Round, join = StrokeJoin.Round)
             when (vendor) {
                 ModelVendor.ANTHROPIC -> {
-                    // 6-ray architectural starburst
                     for (k in 0 until 6) {
                         val a = (k * 60.0 - 90.0) * PI / 180.0
                         val len = if (k % 2 == 0) r else r * 0.72f
@@ -268,7 +286,6 @@ fun VendorMark(
                     }
                 }
                 ModelVendor.OPENAI -> {
-                    // Clean hexagonal ring with inner core dot
                     val hex = Path().apply {
                         for (k in 0 until 6) {
                             val a = (k * 60.0 - 90.0) * PI / 180.0
@@ -282,7 +299,6 @@ fun VendorMark(
                     drawCircle(tint, radius = r * 0.24f, center = Offset(cx, cy))
                 }
                 ModelVendor.GOOGLE -> {
-                    // Crisp 4-point diamond spark
                     val spark = Path().apply {
                         moveTo(cx, cy - r)
                         quadraticTo(cx, cy, cx + r, cy)
@@ -294,7 +310,6 @@ fun VendorMark(
                     drawPath(spark, tint)
                 }
                 ModelVendor.DEEPSEEK -> {
-                    // Twin parallel wave arcs
                     val p = Path().apply {
                         moveTo(cx - r, cy - r * 0.2f)
                         quadraticTo(cx - r * 0.3f, cy - r * 0.9f, cx + r * 0.2f, cy - r * 0.2f)
@@ -306,12 +321,10 @@ fun VendorMark(
                     drawPath(p, tint, style = stroke)
                 }
                 ModelVendor.XAI -> {
-                    // Orbital ring with crisp diagonal slash
                     drawCircle(tint, radius = r * 0.82f, center = Offset(cx, cy), style = stroke)
                     drawLine(tint, Offset(cx - r * 0.9f, cy + r * 0.9f), Offset(cx + r * 0.9f, cy - r * 0.9f), stroke.width, StrokeCap.Round)
                 }
                 ModelVendor.QWEN -> {
-                    // Faceted diamond prism
                     val d = Path().apply {
                         moveTo(cx, cy - r); lineTo(cx + r * 0.88f, cy); lineTo(cx, cy + r); lineTo(cx - r * 0.88f, cy); close()
                     }
@@ -319,7 +332,6 @@ fun VendorMark(
                     drawLine(tint, Offset(cx, cy - r * 0.45f), Offset(cx, cy + r * 0.45f), stroke.width, StrokeCap.Round)
                 }
                 ModelVendor.META -> {
-                    // Balanced twin-loop ribbon
                     val m = Path().apply {
                         moveTo(cx - r * 0.95f, cy + r * 0.2f)
                         cubicTo(cx - r * 0.95f, cy - r * 0.85f, cx - r * 0.15f, cy - r * 0.85f, cx, cy)
@@ -335,11 +347,12 @@ fun VendorMark(
     }
 
     if (badgeStyle) {
+        val badgeShape = if (size >= 28.dp) shapes.s else shapes.xs
         Box(
             modifier = modifier
                 .size(size)
-                .clip(RoundedCornerShape(size * 0.30f))
-                .background(tint.copy(alpha = if (isDark) 0.16f else 0.11f)),
+                .clip(badgeShape)
+                .background(tint.copy(alpha = if (colors.isDark) 0.14f else 0.10f)),
             contentAlignment = Alignment.Center,
         ) { content() }
     } else {

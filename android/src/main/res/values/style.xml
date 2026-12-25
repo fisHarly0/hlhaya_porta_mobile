@@ -1,6 +1,7 @@
 <resources>
-    <color name="paper">#f5f2e9</color>
-    <color name="accent">#0e6b47</color>
+    <color name="paper">#F5F2E9</color>
+    <color name="accent">#00703F</color>
+    <color name="ink">#0E0F10</color>
     <style name="PortaBase" parent="@android:style/Theme.Material.Light.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@drawable/launch_window</item>

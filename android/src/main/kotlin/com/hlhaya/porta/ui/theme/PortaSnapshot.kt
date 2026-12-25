@@ -113,6 +113,8 @@ data class HistoryHit(
     val line: Int,
     val title: String,
     val preview: String,
+    val updated: Long = 0L,
+    val pinned: Boolean = false,
 )
 
 data class BranchNode(
@@ -263,6 +265,7 @@ data class PortaSnapshot(
     val balance: String = "额度暂不可用",
     val account: OfficialAccountState = OfficialAccountState(),
     val branches: List<BranchNode> = emptyList(),
+    val runtime: TurnRuntime = TurnRuntime(),
 ) {
     val isTemporary: Boolean get() = space == "TEMPORARY"
     val isOfficial: Boolean get() = space == "OFFICIAL"
@@ -466,5 +469,6 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
         balance = root.optString("balance", "额度暂不可用"),
         account = parseAccount(root.optJSONObject("account")),
         branches = parseBranches(root.optJSONArray("branches")),
+        runtime = parseTurnRuntime(root.optJSONObject("runtime")),
     )
 }

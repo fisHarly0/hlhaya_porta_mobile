@@ -18,18 +18,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.hlhaya.porta.ui.components.HexMark
 import com.hlhaya.porta.ui.components.LinkedCard
-import com.hlhaya.porta.ui.components.MonoTag
+import com.hlhaya.porta.ui.components.PortaEmptyState
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaType
@@ -45,6 +46,7 @@ internal fun OfficialModelPickerBody(
     onSwitchChannel: (() -> Unit)?,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val context = LocalContext.current
     val view = LocalView.current
     var query by remember { mutableStateOf("") }
@@ -83,59 +85,60 @@ internal fun OfficialModelPickerBody(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Active channel slim indicator bar (when user has account keys/groups)
         snapshot.account.activeKey?.let { key ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
                     .padding(bottom = 10.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(colors.panel)
-                    .border(1.dp, colors.border, RoundedCornerShape(14.dp))
+                    .clip(shapes.m)
+                    .background(colors.surface)
+                    .border(1.dp, colors.outline, shapes.m)
                     .then(if (onSwitchChannel != null) Modifier.clickable { PortaHaptics.tick(view); onSwitchChannel() } else Modifier)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    Box(Modifier.size(7.dp).clip(CircleShape).background(colors.accent))
+                    Box(Modifier.size(7.dp).clip(CircleShape).background(colors.primary))
                     Text(
                         text = "${key.groupName} · ${key.name}",
                         color = colors.text,
-                        style = PortaType.caption,
-                        fontWeight = FontWeight.Medium,
+                        style = PortaType.bodyMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    MonoTag(String.format(Locale.US, "%.2fx", key.rateMultiplier), colors.copperText, colors.copperSoft)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StudioBadge(
+                        text = String.format(Locale.US, "%.2fx", key.rateMultiplier),
+                        fg = colors.money,
+                        bg = colors.moneyContainer,
+                    )
                     if (onSwitchChannel != null) {
-                        Icon(Icons.Rounded.SwapHoriz, "切换通道", tint = colors.subText, modifier = Modifier.size(17.dp))
+                        Icon(Icons.Rounded.SwapHoriz, "切换通道", tint = colors.textSecondary, modifier = Modifier.size(18.dp))
                     }
                 }
             }
         }
 
-        // Search bar
         Box(modifier = Modifier.padding(horizontal = 16.dp)) {
             StudioTextField(
                 value = query,
                 onValueChange = { query = it },
                 placeholder = "搜索 ${snapshot.models.size} 个官方模型…",
+                leading = { Icon(Icons.Rounded.Search, null, tint = colors.textTertiary, modifier = Modifier.size(18.dp)) },
             )
         }
 
         Spacer(Modifier.height(10.dp))
 
-        // Horizontal vendor & favorites filter strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilterChipPill(
                 label = "全部",
@@ -166,7 +169,11 @@ internal fun OfficialModelPickerBody(
 
         if (filtered.isEmpty()) {
             Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                Text("没有找到匹配的模型", color = colors.subText, style = PortaType.label)
+                PortaEmptyState(
+                    icon = Icons.Rounded.SearchOff,
+                    title = "没有找到匹配的模型",
+                    subtitle = "尝试缩短关键词或切换厂商筛选",
+                )
             }
         } else {
             val (favRows, vendorSections) = grouped
@@ -187,7 +194,7 @@ internal fun OfficialModelPickerBody(
                             onClick = { onSelectModel(meta.rawId) },
                             onToggleStar = { favorites = FavoriteModelsStore.toggle(context, meta.rawId) },
                         )
-                        if (idx < favRows.lastIndex) Spacer(Modifier.height(3.dp))
+                        if (idx < favRows.lastIndex) Spacer(Modifier.height(2.dp))
                     }
                 }
                 vendorSections.forEach { (vendor, rows) ->
@@ -203,7 +210,7 @@ internal fun OfficialModelPickerBody(
                             onClick = { onSelectModel(meta.rawId) },
                             onToggleStar = { favorites = FavoriteModelsStore.toggle(context, meta.rawId) },
                         )
-                        if (idx < rows.lastIndex) Spacer(Modifier.height(3.dp))
+                        if (idx < rows.lastIndex) Spacer(Modifier.height(2.dp))
                     }
                 }
             }
@@ -220,30 +227,35 @@ private fun FilterChipPill(
     onClick: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val view = LocalView.current
+    val borderColor = if (selected) {
+        if (colors.primaryFillBorder != Color.Transparent) colors.primaryFillBorder else colors.primaryFill
+    } else colors.outline
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) colors.accent else colors.panel)
-            .border(1.dp, if (selected) colors.accent else colors.border, RoundedCornerShape(12.dp))
+            .heightIn(min = 36.dp)
+            .clip(shapes.button)
+            .background(if (selected) colors.primaryFill else colors.surface)
+            .border(1.dp, borderColor, shapes.button)
             .clickable { PortaHaptics.tick(view); onClick() }
-            .padding(horizontal = 11.dp, vertical = 7.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
         if (vendor != null && !selected) {
             VendorMark(vendor = vendor, size = 14.dp, badgeStyle = false)
         }
         Text(
             text = label,
-            color = if (selected) colors.onAccent else colors.text,
-            style = PortaType.caption,
-            fontWeight = FontWeight.SemiBold,
+            color = if (selected) colors.onPrimaryFill else colors.text,
+            style = PortaType.labelMedium,
+            fontWeight = FontWeight.Medium,
         )
         Text(
             text = "$count",
-            color = if (selected) colors.onAccent.copy(alpha = 0.8f) else colors.subText,
-            style = PortaType.micro.tnum(),
+            color = if (selected) colors.onPrimaryFill.copy(alpha = 0.8f) else colors.textSecondary,
+            style = PortaType.labelSmall.tnum(),
         )
     }
 }
@@ -260,11 +272,11 @@ internal fun VendorGroupHeader(title: String, count: Int, vendor: ModelVendor?) 
             if (vendor != null) {
                 VendorMark(vendor = vendor, size = 16.dp, badgeStyle = false)
             } else {
-                Icon(Icons.Rounded.Star, null, tint = colors.copper, modifier = Modifier.size(15.dp))
+                Icon(Icons.Rounded.Star, null, tint = colors.money, modifier = Modifier.size(15.dp))
             }
-            Text(title, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold)
+            Text(title, color = colors.textSecondary, style = PortaType.labelMedium, fontWeight = FontWeight.Medium)
         }
-        Text("$count", color = colors.subText, style = PortaType.mono)
+        Text("$count", color = colors.textTertiary, style = PortaType.labelSmall.tnum())
     }
 }
 
@@ -287,22 +299,22 @@ private fun ModelCatalogRow(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         text = meta.displayName,
-                        color = if (active) colors.accent else colors.text,
-                        style = PortaType.label,
+                        color = if (active) colors.primary else colors.text,
+                        style = PortaType.titleMedium,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false),
                     )
                     meta.tags.forEach { tag ->
-                        StudioBadge(tag, colors.subText, colors.panelHi)
+                        StudioBadge(tag, colors.textSecondary, colors.surfaceContainer)
                     }
                 }
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = meta.rawId,
-                    color = colors.subText,
-                    style = PortaType.mono,
+                    color = colors.textSecondary,
+                    style = PortaType.code,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -310,16 +322,16 @@ private fun ModelCatalogRow(
             Icon(
                 imageVector = if (starred) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                 contentDescription = if (starred) "取消常用" else "加入常用",
-                tint = if (starred) colors.copper else colors.subText.copy(alpha = 0.55f),
+                tint = if (starred) colors.money else colors.textTertiary,
                 modifier = Modifier
                     .clip(CircleShape)
                     .clickable { PortaHaptics.tick(view); onToggleStar() }
-                    .padding(6.dp)
+                    .padding(8.dp)
                     .size(18.dp),
             )
             if (active) {
                 Spacer(Modifier.width(4.dp))
-                HexMark(size = 18.dp, color = colors.accent, checked = true)
+                Icon(Icons.Rounded.Check, contentDescription = "当前模型", tint = colors.primary, modifier = Modifier.size(20.dp))
             }
         }
     }
@@ -342,8 +354,8 @@ internal fun PlazaRateModelRow(
             Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                 Text(
                     text = meta.displayName,
-                    color = if (active) colors.accent else colors.text,
-                    style = PortaType.label,
+                    color = if (active) colors.primary else colors.text,
+                    style = PortaType.titleMedium,
                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -351,16 +363,16 @@ internal fun PlazaRateModelRow(
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
-                    color = colors.subText,
-                    style = PortaType.caption,
+                    color = colors.textSecondary,
+                    style = PortaType.bodySmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             if (active) {
-                HexMark(size = 18.dp, color = colors.accent, checked = true)
+                Icon(Icons.Rounded.Check, contentDescription = "当前模型", tint = colors.primary, modifier = Modifier.size(20.dp))
             } else if (rateBadge != null) {
-                MonoTag(rateBadge, colors.copperText, colors.copperSoft)
+                StudioBadge(rateBadge, colors.money, colors.moneyContainer)
             }
         }
     }

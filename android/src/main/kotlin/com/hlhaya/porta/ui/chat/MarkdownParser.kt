@@ -230,11 +230,11 @@ private val CODE_KEYWORDS = setOf(
 
 fun highlightCode(lang: String, src: String, colors: PortaColors): AnnotatedString {
     if (src.isEmpty() || src.length > 24000) return AnnotatedString(src)
-    val kwColor = if (colors.isDark) Color(0xFFEDAAEC) else Color(0xFF893E87)
-    val strColor = if (colors.isDark) Color(0xFF97DEC1) else Color(0xFF11664B)
-    val cmtColor = if (colors.isDark) Color(0xFF8C9B94) else Color(0xFF6B7370)
-    val numColor = if (colors.isDark) Color(0xFFFFBB89) else Color(0xFF9A4B12)
-    val callColor = if (colors.isDark) Color(0xFF9ECAFF) else Color(0xFF245D9A)
+    val kwColor = colors.info
+    val strColor = colors.primary
+    val cmtColor = colors.textTertiary
+    val numColor = colors.money
+    val callColor = colors.onPrimaryContainer
     val hashLang = lang.lowercase() in setOf("py", "python", "sh", "bash", "zsh", "yaml", "yml", "rb", "ruby")
     return buildAnnotatedString {
         append(src)

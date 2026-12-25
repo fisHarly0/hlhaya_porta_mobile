@@ -346,16 +346,15 @@ private fun StaggeredExpandedCard(index: Int, enabled: Boolean, content: @Compos
 @Composable
 private fun DeckThicknessSlice(period: CardPeriodItem, modifier: Modifier = Modifier) {
     val colors = LocalPortaColors.current
-    val isDark = colors.isDark
     val plan = period.plan
-    val accent = cardAccentColor(plan.kind, isDark)
+    val accent = cardAccentColor(plan.kind, colors)
     val shape = RoundedCornerShape(2.dp)
     Box(
         modifier = modifier
             .alpha(if (period.status in listOf("scheduled", "expired", "revoked")) 0.56f else 0.92f)
             .clip(shape)
-            .background(cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg))
-            .border(if (plan.kind == "unlimited") 1.dp else 0.8.dp, cardBorderBrush(plan.kind, isDark, accent), shape),
+            .background(cardSurfaceBrush(plan.kind, colors))
+            .border(if (plan.kind == "unlimited") 1.dp else 0.8.dp, cardBorderBrush(plan.kind, colors, accent), shape),
     )
 }
 
@@ -370,7 +369,7 @@ private fun SubscriptionCardPeekHeader(
     val isDark = colors.isDark
     val plan = period.plan
     val isUnlimited = plan.kind == "unlimited"
-    val accent = cardAccentColor(plan.kind, isDark)
+    val accent = cardAccentColor(plan.kind, colors)
     val shape = RoundedCornerShape(2.dp)
     val pillText = when {
         period.canCheckIn -> "可签到"
@@ -382,8 +381,8 @@ private fun SubscriptionCardPeekHeader(
         modifier = modifier
             .alpha(if (period.status in listOf("scheduled", "expired", "revoked")) 0.64f else 1f)
             .clip(shape)
-            .background(cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg))
-            .border(if (isUnlimited) 1.2.dp else 1.dp, cardBorderBrush(plan.kind, isDark, accent), shape)
+            .background(cardSurfaceBrush(plan.kind, colors))
+            .border(if (isUnlimited) 1.2.dp else 1.dp, cardBorderBrush(plan.kind, colors, accent), shape)
             .clickable(role = Role.Button, onClick = onClick),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {

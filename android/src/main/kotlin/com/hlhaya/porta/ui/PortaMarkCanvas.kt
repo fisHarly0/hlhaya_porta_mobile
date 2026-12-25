@@ -170,23 +170,15 @@ private data class MarkPalette(
     val coreDot: Color,
 )
 
-private fun markPalette(colors: PortaColors): MarkPalette = if (colors.isDark) {
-    MarkPalette(
-        dark = true,
+private fun markPalette(colors: PortaColors): MarkPalette {
+    val secondaryFace = lerp(colors.primary, colors.bg, if (colors.isDark) 0.58f else 0.52f)
+    return MarkPalette(
+        dark = colors.isDark,
         seam = colors.bg,
-        fg = Color(0xFF3AE8A5),
-        tints = listOf(Color(0xFF3AE8A5), Color(0xFFE0A342), Color(0xFF155842)),
-        coreStroke = Color(0xFF3AE8A5),
-        coreDot = Color(0xFFF2C166),
-    )
-} else {
-    MarkPalette(
-        dark = false,
-        seam = colors.bg,
-        fg = Color(0xFF0E6B47),
-        tints = listOf(Color(0xFF0E6B47), Color(0xFFC07D2A), Color(0xFF92BAA9)),
-        coreStroke = Color(0xFF0E6B47),
-        coreDot = Color(0xFFC07D2A),
+        fg = colors.primary,
+        tints = listOf(colors.primary, colors.money, secondaryFace),
+        coreStroke = colors.primary,
+        coreDot = colors.money,
     )
 }
 

@@ -1,36 +1,38 @@
 package com.hlhaya.porta.ui.plaza
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.expandVertically
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.components.GroupDivider
-import com.hlhaya.porta.ui.components.HexMark
-import com.hlhaya.porta.ui.components.MonoTag
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.StudioBadge
+import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
@@ -67,10 +69,9 @@ object ApiGroupCatalog {
     fun classify(name: String, platform: String = "", modelIds: List<String> = emptyList()): ApiGroupFamily {
         val n = name.trim().lowercase()
         val p = platform.trim().lowercase()
-        // Check explicit family keywords in group name first (covers composite / antigravity pools).
         when {
-            n.contains("claude") || n.contains("anthropic") || ccWordRegex.containsMatchIn(n) -> return ApiGroupFamily.CLAUDE
-            n.contains("gemini") || n.contains("google") || n.contains("gemma") ||
+            n.contains("claude") || n.contains("anthropic") || n.contains("fable") || ccWordRegex.containsMatchIn(n) -> return ApiGroupFamily.CLAUDE
+            n.contains("gemini") || n.contains("google") || n.contains("gemma") || n.contains("helium") ||
                 n.contains("grok") || n.contains("xai") || n.contains("x-ai") -> return ApiGroupFamily.GEMINI
             n.contains("国模") || n.contains("国产") || n.contains("deepseek") || dsWordRegex.containsMatchIn(n) ||
                 n.contains("kimi") || n.contains("moonshot") || n.contains("智谱") || n.contains("glm") ||
@@ -80,14 +81,12 @@ object ApiGroupCatalog {
                 n.contains("阶跃") || n.contains("零一") -> return ApiGroupFamily.CN
             n.contains("gpt") || n.contains("openai") || n.contains("chatgpt") || n.contains("codex") -> return ApiGroupFamily.GPT
         }
-        // Fallback to backend platform field.
         when {
             p == "anthropic" || p.contains("claude") -> return ApiGroupFamily.CLAUDE
             p == "gemini" || p.contains("google") || p == "grok" || p == "xai" || p == "x-ai" -> return ApiGroupFamily.GEMINI
             p in cnPlatforms -> return ApiGroupFamily.CN
             p == "openai" || p.contains("chatgpt") -> return ApiGroupFamily.GPT
         }
-        // Fallback to majority model vendor when model list is available (Plaza multi-group catalog).
         if (modelIds.isNotEmpty()) {
             val counts = mutableMapOf<ApiGroupFamily, Int>()
             for (id in modelIds) {
@@ -132,174 +131,196 @@ internal fun ExpandableGroupFamilyPicker(
     startCollapsedWhenMultiple: Boolean = true,
     collapseAfterSelect: Boolean = false,
 ) {
-    val colors = LocalPortaColors.current
-    val motion = LocalPortaMotion.current
     val view = LocalView.current
-    val buckets = remember(items) { ApiGroupCatalog.bucketize(items) }
-    var expandedFamily by remember(buckets) {
-        val initial = when {
-            buckets.size == 1 -> buckets[0].first
-            startCollapsedWhenMultiple -> null
-            else -> buckets.firstOrNull { (_, list) -> list.any { it.id == selectedGroupId } }?.first
-                ?: buckets.firstOrNull()?.first
-        }
-        mutableStateOf(initial)
+    val motion = LocalPortaMotion.current
+    val buckets = remember(items) {
+        ApiGroupCatalog.bucketize(items).map { (family, list) -> family to list.sortedBy { it.rateSort } }
+    }
+    val familyOfSelected = buckets.firstOrNull { (_, list) -> list.any { it.id == selectedGroupId } }?.first
+    var activeFamily by remember(buckets) {
+        mutableStateOf(
+            when {
+                buckets.size == 1 -> buckets[0].first
+                familyOfSelected != null && !collapseAfterSelect -> familyOfSelected
+                startCollapsedWhenMultiple -> null
+                else -> buckets.firstOrNull()?.first
+            }
+        )
     }
 
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
-    ) {
-        buckets.forEach { (family, list) ->
-            val isExpanded = expandedFamily == family
-            val pickedInFamily = list.firstOrNull { it.id == selectedGroupId }
-            val hasSelection = pickedInFamily != null
-            val chevronDeg by animateFloatAsState(
-                targetValue = if (isExpanded) 180f else 0f,
-                label = "group_family_chevron_${family.name}",
-            )
-            val headerSrc = remember { MutableInteractionSource() }
-            val cardShape = PortaSpacing.shapeM
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(cardShape)
-                    .background(if (isExpanded) colors.panelHi else colors.surfaceSunken)
-                    .border(
-                        width = if (hasSelection || isExpanded) 1.dp else PortaSpacing.hairline,
-                        color = when {
-                            hasSelection -> colors.accent
-                            isExpanded -> colors.border
-                            else -> colors.hairline
-                        },
-                        shape = cardShape,
-                    ),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = PortaSpacing.touchTarget)
-                        .clickable(
-                            interactionSource = headerSrc,
-                            indication = PortaLiquidIndication(colors.isDark),
-                            role = Role.Button,
-                        ) {
-                            PortaHaptics.tick(view)
-                            expandedFamily = if (isExpanded) null else family
-                        }
-                        .padding(horizontal = PortaSpacing.space3, vertical = PortaSpacing.space2),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
-                ) {
-                    VendorMark(vendor = family.vendor, size = 26.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Text(
-                                text = family.label,
-                                color = if (hasSelection) colors.accent else colors.text,
-                                style = PortaType.label,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            MonoTag(
-                                text = "${list.size} 组",
-                                fg = colors.subText,
-                                bg = colors.panel,
-                            )
-                        }
-                        val subLine = if (pickedInFamily != null && !isExpanded) {
-                            "已选：${pickedInFamily.name}"
-                        } else {
-                            "${family.subtitle} · ${ApiGroupCatalog.rateSummary(list)}"
-                        }
-                        Text(
-                            text = subLine,
-                            color = if (pickedInFamily != null && !isExpanded) colors.accent else colors.subText,
-                            style = PortaType.micro,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
+        if (buckets.size > 1) {
+            buckets.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
+                    pair.forEach { (family, list) ->
+                        VendorFamilyTile(
+                            family = family,
+                            groups = list,
+                            active = activeFamily == family,
+                            picked = list.firstOrNull { it.id == selectedGroupId },
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                PortaHaptics.tick(view)
+                                activeFamily = if (activeFamily == family) null else family
+                            },
                         )
                     }
-                    if (pickedInFamily != null && !isExpanded) {
-                        MonoTag(
-                            text = pickedInFamily.rateText,
-                            fg = colors.copperText,
-                            bg = colors.copperSoft,
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                        contentDescription = if (isExpanded) "收起${family.label}分组" else "展开${family.label}分组",
-                        tint = if (isExpanded || hasSelection) colors.accent else colors.subText,
-                        modifier = Modifier
-                            .size(20.dp)
-                            .rotate(if (motion.enabled) chevronDeg else if (isExpanded) 180f else 0f),
-                    )
-                }
-
-                AnimatedVisibility(
-                    visible = isExpanded,
-                    enter = if (motion.enabled) fadeIn() + expandVertically() else fadeIn(),
-                    exit = if (motion.enabled) fadeOut() + shrinkVertically() else fadeOut(),
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(colors.panel)
-                            .padding(vertical = 2.dp),
-                    ) {
-                        GroupDivider(hasIcon = false)
-                        list.forEachIndexed { idx, item ->
-                            val picked = item.id == selectedGroupId
-                            val rowSrc = remember { MutableInteractionSource() }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = PortaSpacing.touchTarget)
-                                    .background(if (picked) colors.accentSoft else colors.panel)
-                                    .clickable(
-                                        interactionSource = rowSrc,
-                                        indication = PortaLiquidIndication(colors.isDark),
-                                        role = Role.Button,
-                                    ) {
-                                        PortaHaptics.tick(view)
-                                        onSelect(item.id)
-                                        if (collapseAfterSelect) expandedFamily = null
-                                    }
-                                    .padding(horizontal = PortaSpacing.space3, vertical = PortaSpacing.space2),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
-                            ) {
-                                Text(
-                                    text = item.name,
-                                    color = if (picked) colors.accent else colors.text,
-                                    style = PortaType.caption,
-                                    fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                MonoTag(
-                                    text = item.rateText,
-                                    fg = if (picked) colors.accent else colors.copperText,
-                                    bg = if (picked) colors.panel else colors.copperSoft,
-                                )
-                                if (picked) {
-                                    HexMark(size = 18.dp, color = colors.accent, checked = true)
-                                }
-                            }
-                            if (idx < list.lastIndex) {
-                                GroupDivider(hasIcon = false)
-                            }
-                        }
+                    if (pair.size == 1) {
+                        Spacer(Modifier.weight(1f))
                     }
                 }
             }
+        }
+        val activeList = buckets.firstOrNull { it.first == activeFamily }?.second
+        AnimatedContent(
+            targetState = activeFamily,
+            transitionSpec = {
+                val from = buckets.indexOfFirst { it.first == initialState }
+                val to = buckets.indexOfFirst { it.first == targetState }
+                val dir = if (to >= from) 1 else -1
+                val inMs = if (!motion.enabled) 0 else if (motion.isStepStyle) 110 else 180
+                val outMs = if (!motion.enabled) 0 else if (motion.isStepStyle) 90 else 120
+                (fadeIn(tween(inMs)) + slideInHorizontally(tween(inMs)) { it / 10 * dir }) togetherWith
+                    (fadeOut(tween(outMs)) + slideOutHorizontally(tween(outMs)) { -it / 12 * dir }) using
+                    SizeTransform(clip = true)
+            },
+            label = "group_family_detail",
+        ) { family ->
+            val list = buckets.firstOrNull { it.first == family }?.second
+            if (family != null && list != null) {
+                GroupDetailList(
+                    list = list,
+                    selectedGroupId = selectedGroupId,
+                    onSelect = { id ->
+                        PortaHaptics.tap(view)
+                        onSelect(id)
+                        if (collapseAfterSelect && buckets.size > 1) activeFamily = null
+                    },
+                )
+            } else {
+                Spacer(Modifier.height(0.dp))
+            }
+        }
+        if (activeList == null && buckets.size > 1 && familyOfSelected == null) {
+            Text(
+                text = "先选模型厂商，再选具体分组",
+                color = LocalPortaColors.current.textSecondary,
+                style = PortaType.bodySmall,
+                modifier = Modifier.padding(start = 2.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun VendorFamilyTile(
+    family: ApiGroupFamily,
+    groups: List<GroupChoiceItem>,
+    active: Boolean,
+    picked: GroupChoiceItem?,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val src = remember { MutableInteractionSource() }
+    val shape = shapes.m
+    val borderColor = when {
+        active -> colors.primary
+        picked != null -> colors.primary.copy(alpha = 0.55f)
+        else -> colors.outline
+    }
+    Column(
+        modifier = modifier
+            .portaPressScale(src)
+            .clip(shape)
+            .background(if (active) colors.primaryContainer else colors.surfaceContainer)
+            .border(if (active) 1.5.dp else 1.dp, borderColor, shape)
+            .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark), role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            VendorMark(vendor = family.vendor, size = 24.dp)
+            Text(
+                text = family.label,
+                color = if (active) colors.onPrimaryContainer else colors.text,
+                style = PortaType.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (picked != null) {
+                Icon(Icons.Rounded.Check, contentDescription = "已选", tint = colors.primary, modifier = Modifier.size(16.dp))
+            }
+        }
+        Text(
+            text = picked?.let { "已选 ${it.name}" } ?: "${groups.size} 组 · ${ApiGroupCatalog.rateSummary(groups)}",
+            color = if (picked != null) colors.primary else colors.textSecondary,
+            style = PortaType.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun GroupDetailList(
+    list: List<GroupChoiceItem>,
+    selectedGroupId: Long,
+    onSelect: (Long) -> Unit,
+) {
+    val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val shape = shapes.m
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .border(1.dp, colors.outline, shape),
+    ) {
+        list.forEachIndexed { idx, item ->
+            val picked = item.id == selectedGroupId
+            val src = remember { MutableInteractionSource() }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 52.dp)
+                    .background(if (picked) colors.primaryContainer else colors.surface)
+                    .clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark), role = Role.RadioButton) { onSelect(item.id) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(shapes.full)
+                        .background(if (picked) colors.primaryFill else colors.surface)
+                        .border(1.5.dp, if (picked) colors.primary else colors.outline, shapes.full),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (picked) {
+                        Icon(Icons.Rounded.Check, contentDescription = null, tint = colors.onPrimaryFill, modifier = Modifier.size(12.dp))
+                    }
+                }
+                Text(
+                    text = item.name,
+                    color = if (picked) colors.onPrimaryContainer else colors.text,
+                    style = PortaType.bodyMedium,
+                    fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                StudioBadge(
+                    text = item.rateText,
+                    fg = colors.money,
+                    bg = colors.moneyContainer,
+                )
+            }
+            if (idx < list.lastIndex) GroupDivider(hasIcon = true, insetStart = 42.dp)
         }
     }
 }

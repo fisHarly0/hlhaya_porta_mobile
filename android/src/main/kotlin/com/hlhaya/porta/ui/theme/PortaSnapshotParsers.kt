@@ -186,6 +186,8 @@ fun parseHistoryHits(json: String): List<HistoryHit> {
                     line = row.optInt("line", -1),
                     title = row.optString("title", "新对话"),
                     preview = row.optString("preview", ""),
+                    updated = row.optLong("updated", 0L),
+                    pinned = row.optBoolean("pinned", false),
                 )
             )
         }
@@ -280,4 +282,46 @@ fun formatUsd(amount: Double): String = when {
     amount > 0.0 && amount < 0.0001 -> "< $0.0001"
     amount != 0.0 && kotlin.math.abs(amount) < 1.0 -> String.format(Locale.US, "$%.4f", amount)
     else -> String.format(Locale.US, "$%,.2f", amount)
+}
+
+data class InterruptedTurn(
+    val prompt: String = "",
+    val text: String = "",
+    val thought: String = "",
+    val elapsedMs: Long = 0L,
+)
+
+data class TurnRuntime(
+    val turnStartedMs: Long = 0L,
+    val lastTurnMs: Long = 0L,
+    val queuePaused: Boolean = false,
+    val queued: List<String> = emptyList(),
+    val interrupted: InterruptedTurn? = null,
+)
+
+internal fun parseTurnRuntime(obj: JSONObject?): TurnRuntime {
+    if (obj == null) return TurnRuntime()
+    val qArr = obj.optJSONArray("queued") ?: JSONArray()
+    val queued = buildList(qArr.length()) {
+        for (i in 0 until qArr.length()) {
+            val s = qArr.optString(i, "")
+            if (s.isNotBlank()) add(s)
+        }
+    }
+    val intObj = obj.optJSONObject("interrupted")
+    val interrupted = intObj?.takeIf { it.optString("text", "").isNotBlank() }?.let {
+        InterruptedTurn(
+            prompt = it.optString("prompt", ""),
+            text = it.optString("text", ""),
+            thought = it.optString("thought", ""),
+            elapsedMs = it.optLong("elapsedMs", 0L),
+        )
+    }
+    return TurnRuntime(
+        turnStartedMs = obj.optLong("turnStartedMs", 0L),
+        lastTurnMs = obj.optLong("lastTurnMs", 0L),
+        queuePaused = obj.optBoolean("queuePaused", false),
+        queued = queued,
+        interrupted = interrupted,
+    )
 }

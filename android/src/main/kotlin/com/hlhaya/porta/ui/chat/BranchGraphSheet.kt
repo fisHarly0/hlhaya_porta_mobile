@@ -53,12 +53,8 @@ fun BranchGraphSheet(
 ) {
     val colors = LocalPortaColors.current
     val view = LocalView.current
-    val lanePalette = remember(colors.isDark, colors.accent, colors.copper) {
-        if (colors.isDark) {
-            listOf(colors.accent, colors.copper, Color(0xFF7FA6D6), Color(0xFFD18BA0))
-        } else {
-            listOf(colors.accent, colors.copper, Color(0xFF496B91), Color(0xFF9C596B))
-        }
+    val lanePalette = remember(colors) {
+        listOf(colors.primary, colors.money, colors.info, colors.warning)
     }
 
     val family = remember(snapshot.branches, snapshot.index, snapshot.messages.size) {

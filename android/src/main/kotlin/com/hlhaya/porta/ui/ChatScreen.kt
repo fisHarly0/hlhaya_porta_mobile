@@ -1,5 +1,6 @@
 package com.hlhaya.porta.ui
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyListState
@@ -8,6 +9,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -30,6 +32,7 @@ import com.hlhaya.porta.ui.chat.TempExitConfirmDialog
 import com.hlhaya.porta.ui.chat.ThinkingEffortDialog
 import com.hlhaya.porta.ui.chat.TranscriptList
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaMotion
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.copyPlainText
 import dev.chrisbanes.haze.HazeState
@@ -108,14 +111,29 @@ fun ChatScreen(
         snapshot.pendingPrompt.isNotBlank() ||
         snapshot.generating ||
         snapshot.stream.isNotEmpty() ||
-        snapshot.thought.isNotEmpty()
+        snapshot.thought.isNotEmpty() ||
+        snapshot.runtime.interrupted != null
     val showJumpLatest by remember(listState) {
         derivedStateOf {
             listState.layoutInfo.totalItemsCount > 1 && listState.canScrollForward
         }
     }
+    var hasUnreadBelow by remember(snapshot.space, snapshot.index) { mutableStateOf(false) }
+    LaunchedEffect(snapshot.stream.length, snapshot.messages.size) {
+        if (showJumpLatest) hasUnreadBelow = true
+    }
+    LaunchedEffect(showJumpLatest) {
+        if (!showJumpLatest) hasUnreadBelow = false
+    }
 
     val activeHaze = if (hasConversation && !openingActive) hazeState else null
+    // While the reader drags back through history, the floating chrome recedes slightly to give the text room.
+    val motion = LocalPortaMotion.current
+    val chromeRecede by animateFloatAsState(
+        targetValue = if (hasConversation && listState.isScrollInProgress && listState.canScrollForward) 1f else 0f,
+        animationSpec = motion.springSoft(),
+        label = "chrome_recede",
+    )
 
     val activePhotoPreview = remember(snapshot.photoSeq, snapshot.hasPhoto) {
         if (snapshot.hasPhoto) controller.photoPreview()?.asImageBitmap() else null
@@ -127,9 +145,14 @@ fun ChatScreen(
                 EmptyHomeStage(
                     defaultGreeting = DEFAULT_HOME_GREETING,
                     markAlpha = markAlpha,
-                    greetingKey = "${snapshot.space}_${snapshot.index}_${snapshot.account.displayName}_$greetingSeed",
+                    // Only explicit new chat / resume reshuffle the greeting; a background account restore
+                    // switching space must not swap the text while the opening hands off.
+                    greetingKey = "greeting_$greetingSeed",
                     projectName = snapshot.currentProject?.name.orEmpty(),
                     displayName = snapshot.account.displayName,
+                    canAttachPhoto = !snapshot.isPlaza,
+                    onPrefillDraft = { prefill -> updateDraft(prefill) },
+                    onTriggerPhoto = { controller.pickPhoto() },
                     onAnchorBounds = onAnchorBounds,
                 )
             } else {
@@ -137,8 +160,8 @@ fun ChatScreen(
                     snapshot = snapshot,
                     listState = listState,
                     topPadding = PaddingValues(
-                        top = if (snapshot.currentProject != null) 144.dp else 104.dp,
-                        bottom = 176.dp,
+                        top = if (snapshot.currentProject != null) 104.dp else 84.dp,
+                        bottom = 148.dp,
                     ),
                     pendingPhoto = if (snapshot.pendingHasPhoto) activePhotoPreview else null,
                     loadSentPhoto = { id -> controller.sentPhoto(id) },
@@ -156,6 +179,8 @@ fun ChatScreen(
                     onBranchTurn = { q -> controller.branch(q) },
                     onMarkTurn = { turn, mode -> controller.mark(turn, mode) },
                     onCopyFeedback = { controller.toast(it) },
+                    onContinueInterrupted = { controller.continueInterrupted() },
+                    onDismissInterrupted = { controller.dismissInterrupted() },
                 )
             }
         }
@@ -179,24 +204,29 @@ fun ChatScreen(
                 controller.newChat()
             },
             onOpenProject = onOpenProject,
-            modifier = Modifier.align(Alignment.TopCenter),
+            modifier = Modifier.align(Alignment.TopCenter).graphicsLayer {
+                translationY = -6.dp.toPx() * chromeRecede
+                alpha = 1f - 0.12f * chromeRecede
+            },
         )
 
-        // Floating frosted "Jump to latest" pill rendered outside hazeSource for real RenderEffect blur
+        // 40dp circular "Jump to latest" button centered 12dp above floating composer (DESIGN.md §7.2)
         JumpToLatestPill(
             visible = hasConversation && showJumpLatest,
             hazeState = activeHaze,
+            hasUnread = hasUnreadBelow,
             onClick = {
+                hasUnreadBelow = false
                 scope.launch {
                     val last = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
                     listState.animateScrollToItem(last)
                 }
             },
             modifier = Modifier
-                .align(Alignment.BottomEnd)
+                .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
                 .imePadding()
-                .padding(end = 16.dp, bottom = if (snapshot.hasPhoto) 186.dp else if (snapshot.extended || snapshot.extract) 156.dp else 128.dp),
+                .padding(bottom = if (snapshot.hasPhoto) 164.dp else 104.dp),
         )
 
         // Floating frosted 2-tier composer
@@ -226,7 +256,20 @@ fun ChatScreen(
                 }
             },
             onStop = { controller.stop() },
-            modifier = Modifier.align(Alignment.BottomCenter),
+            queued = snapshot.runtime.queued,
+            queuePaused = snapshot.runtime.queuePaused,
+            onQueue = { txt -> localDraft = ""; lastSentDraft = ""; controller.queueMessage(txt) },
+            onSendQueuedNow = { controller.sendQueuedNow(it) },
+            onRemoveQueued = { controller.removeQueued(it) },
+            onResumeQueued = { controller.resumeQueued() },
+            onClearQueued = { controller.clearQueued() },
+            modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer {
+                val c = chromeRecede
+                translationY = 10.dp.toPx() * c
+                scaleX = 1f - 0.025f * c
+                scaleY = 1f - 0.025f * c
+                alpha = 1f - 0.1f * c
+            },
         )
     }
 

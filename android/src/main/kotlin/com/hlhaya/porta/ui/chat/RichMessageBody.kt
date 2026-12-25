@@ -1,11 +1,11 @@
 package com.hlhaya.porta.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -22,7 +22,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.hlhaya.porta.ui.components.portaHorizontalScrollGuard
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.copyPlainText
@@ -42,15 +44,15 @@ fun RichMessageBody(
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         blocks.forEach { block ->
             when (block) {
                 is MsgBlock.Heading -> {
                     val headingStyle = when (block.level) {
-                        1 -> PortaType.title
-                        2 -> PortaType.body.copy(fontWeight = FontWeight.SemiBold)
-                        else -> PortaType.label.copy(fontWeight = FontWeight.SemiBold)
+                        1 -> PortaType.titleLarge
+                        2 -> PortaType.titleMedium.copy(fontWeight = FontWeight.SemiBold)
+                        else -> PortaType.titleMedium
                     }
                     Text(
                         text = buildInlineStyled(block.text, colors),
@@ -62,22 +64,21 @@ fun RichMessageBody(
                 is MsgBlock.Paragraph -> {
                     Text(
                         text = buildInlineStyled(block.text, colors),
-                        color = colors.textBody,
-                        style = PortaType.body,
+                        color = colors.text,
+                        style = PortaType.bodyLarge,
                     )
                 }
                 is MsgBlock.Bullet -> {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = block.prefix,
-                            color = colors.subText,
-                            style = PortaType.body.tnum(),
-                            fontWeight = FontWeight.Medium,
+                            color = colors.textSecondary,
+                            style = PortaType.bodyLarge.tnum(),
                         )
                         Text(
                             text = buildInlineStyled(block.text, colors),
-                            color = colors.textBody,
-                            style = PortaType.body,
+                            color = colors.text,
+                            style = PortaType.bodyLarge,
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -86,22 +87,20 @@ fun RichMessageBody(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.panel)
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .height(IntrinsicSize.Min)
+                            .padding(vertical = 2.dp),
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(3.dp)
-                                .heightIn(min = 20.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(colors.subText.copy(alpha = 0.35f)),
+                                .width(2.dp)
+                                .fillMaxHeight()
+                                .background(colors.outlineStrong),
                         )
-                        Spacer(Modifier.width(10.dp))
+                        Spacer(Modifier.width(12.dp))
                         Text(
                             text = buildInlineStyled(block.text, colors),
-                            color = colors.subText,
-                            style = PortaType.body,
+                            color = colors.textSecondary,
+                            style = PortaType.bodyLarge,
                         )
                     }
                 }
@@ -118,7 +117,7 @@ fun RichMessageBody(
                 )
                 is MsgBlock.Table -> TableCard(block.headers, block.rows)
                 MsgBlock.Rule -> HorizontalDivider(
-                    color = colors.subText.copy(alpha = 0.16f),
+                    color = colors.outline,
                     thickness = 1.dp,
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
@@ -127,6 +126,10 @@ fun RichMessageBody(
     }
 }
 
+/**
+ * Code block (DESIGN.md §7.2):
+ * `codeBg` background, `s` (10dp) corners, 36dp top bar (`labelMedium` language + copy), 13sp monospace body.
+ */
 @Composable
 private fun CodeFenceCard(
     lang: String,
@@ -135,6 +138,7 @@ private fun CodeFenceCard(
     onCopy: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val context = LocalContext.current
     val view = LocalView.current
     var wrap by remember { mutableStateOf(false) }
@@ -145,38 +149,40 @@ private fun CodeFenceCard(
             copied = false
         }
     }
-    val styled = remember(lang, code, colors.isDark) { highlightCode(lang, code, colors) }
+    val styled = remember(lang, code, colors) { highlightCode(lang, code, colors) }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(colors.panelHi),
+            .clip(shapes.s)
+            .background(colors.codeBg)
+            .border(1.dp, colors.outline, shapes.s),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.panel.copy(alpha = 0.65f))
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .heightIn(min = 36.dp)
+                .background(colors.surfaceContainer)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = lang.ifBlank { "code" }.lowercase(),
-                color = colors.subText,
-                style = PortaType.monoMicro,
+                text = lang.ifBlank { "代码" }.lowercase(),
+                color = colors.textSecondary,
+                style = PortaType.labelMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = if (wrap) "代码横向滚动" else "代码自动换行",
-                    color = colors.subText,
-                    style = PortaType.caption,
+                    color = colors.textSecondary,
+                    style = PortaType.labelMedium,
                     modifier = Modifier.clickable { PortaHaptics.tick(view); wrap = !wrap },
                 )
                 Icon(
                     Icons.Rounded.OpenInFull,
                     contentDescription = "全屏查看代码",
-                    tint = colors.subText,
+                    tint = colors.textSecondary,
                     modifier = Modifier.size(15.dp).clickable { PortaHaptics.tick(view); onExpand() },
                 )
                 Row(
@@ -191,28 +197,30 @@ private fun CodeFenceCard(
                     Icon(
                         if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
                         contentDescription = "复制代码",
-                        tint = if (copied) colors.accent else colors.subText,
+                        tint = if (copied) colors.primary else colors.textSecondary,
                         modifier = Modifier.size(14.dp),
                     )
-                    Spacer(Modifier.width(3.dp))
+                    Spacer(Modifier.width(4.dp))
                     Text(
                         if (copied) "已复制" else "复制代码",
-                        color = if (copied) colors.accent else colors.subText,
-                        style = PortaType.caption,
+                        color = if (copied) colors.primary else colors.textSecondary,
+                        style = PortaType.labelMedium,
                     )
                 }
             }
         }
+        HorizontalDivider(thickness = 1.dp, color = colors.outline)
+        val codeScroll = rememberScrollState()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (wrap) Modifier else Modifier.horizontalScroll(rememberScrollState()))
+                .then(if (wrap) Modifier else Modifier.portaHorizontalScrollGuard(codeScroll).horizontalScroll(codeScroll))
                 .padding(horizontal = 14.dp, vertical = 12.dp),
         ) {
             Text(
                 text = styled,
-                style = PortaType.mono,
-                color = colors.textMono,
+                style = PortaType.code,
+                color = colors.codeText,
             )
         }
     }
@@ -221,14 +229,16 @@ private fun CodeFenceCard(
 @Composable
 private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val context = LocalContext.current
     val view = LocalView.current
     val pretty = remember(raw) { formatLatexReadable(raw) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(colors.panel)
+            .clip(shapes.s)
+            .background(colors.codeBg)
+            .border(1.dp, colors.outline, shapes.s)
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Row(
@@ -238,13 +248,13 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
         ) {
             Text(
                 text = if (pending) "正在排版公式" else "公式",
-                color = colors.subText,
-                style = PortaType.micro,
+                color = colors.textSecondary,
+                style = PortaType.labelMedium,
             )
             Text(
                 text = "复制公式",
-                color = colors.accent,
-                style = PortaType.caption,
+                color = colors.primary,
+                style = PortaType.labelMedium,
                 modifier = Modifier.clickable {
                     copyPlainText(context, raw)
                     PortaHaptics.confirm(view)
@@ -253,11 +263,12 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
             )
         }
         Spacer(Modifier.height(6.dp))
-        Box(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+        val mathScroll = rememberScrollState()
+        Box(Modifier.fillMaxWidth().portaHorizontalScrollGuard(mathScroll).horizontalScroll(mathScroll)) {
             Text(
                 text = pretty.ifBlank { raw },
                 color = colors.text,
-                style = PortaType.body.copy(fontFamily = FontFamily.Serif),
+                style = PortaType.bodyLarge.copy(fontFamily = FontFamily.Serif),
             )
         }
     }
@@ -266,6 +277,7 @@ private fun MathCard(raw: String, pending: Boolean, onCopy: () -> Unit) {
 @Composable
 private fun TableCard(headers: List<String>, rows: List<List<String>>) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val cols = maxOf(headers.size, rows.maxOfOrNull { it.size } ?: 0).coerceAtLeast(1)
     if (cols <= 4) {
         val weights = remember(headers, rows, cols) {
@@ -284,13 +296,14 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.panel),
+                .clip(shapes.s)
+                .background(colors.surface)
+                .border(1.dp, colors.outline, shapes.s),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.panelHi.copy(alpha = 0.7f))
+                    .background(colors.surfaceContainer)
                     .padding(horizontal = 12.dp, vertical = 9.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -298,25 +311,25 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
                     Text(
                         text = headers.getOrNull(c).orEmpty(),
                         color = colors.text,
-                        style = PortaType.caption,
-                        fontWeight = FontWeight.SemiBold,
+                        style = PortaType.labelLarge,
                         modifier = Modifier.weight(weights[c]),
                     )
                 }
             }
             rows.forEachIndexed { rIdx, r ->
+                HorizontalDivider(thickness = 1.dp, color = colors.outline)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(if (rIdx % 2 == 1) colors.panelHi.copy(alpha = 0.28f) else colors.panel)
+                        .background(if (rIdx % 2 == 1) colors.surfaceContainer.copy(alpha = 0.45f) else colors.surface)
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     for (c in 0 until cols) {
                         Text(
                             text = buildInlineStyled(r.getOrNull(c).orEmpty(), colors),
-                            color = colors.textBody,
-                            style = PortaType.caption,
+                            color = colors.text,
+                            style = PortaType.bodyMedium,
                             modifier = Modifier.weight(weights[c]),
                         )
                     }
@@ -324,25 +337,28 @@ private fun TableCard(headers: List<String>, rows: List<List<String>>) {
             }
         }
     } else {
+        val tableScroll = rememberScrollState()
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(colors.panel)
-                .horizontalScroll(rememberScrollState())
+                .clip(shapes.s)
+                .background(colors.surface)
+                .border(1.dp, colors.outline, shapes.s)
+                .portaHorizontalScrollGuard(tableScroll)
+                .horizontalScroll(tableScroll)
                 .padding(12.dp),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     headers.forEach { h ->
-                        Text(h, color = colors.text, style = PortaType.caption, fontWeight = FontWeight.SemiBold, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
+                        Text(h, color = colors.text, style = PortaType.labelLarge, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
                     }
                 }
-                HorizontalDivider(color = colors.subText.copy(alpha = 0.16f), thickness = 1.dp)
+                HorizontalDivider(color = colors.outline, thickness = 1.dp)
                 rows.forEach { r ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                         r.forEach { cell ->
-                            Text(buildInlineStyled(cell, colors), color = colors.textBody, style = PortaType.caption, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
+                            Text(buildInlineStyled(cell, colors), color = colors.text, style = PortaType.bodyMedium, modifier = Modifier.widthIn(min = 82.dp, max = 180.dp))
                         }
                     }
                 }

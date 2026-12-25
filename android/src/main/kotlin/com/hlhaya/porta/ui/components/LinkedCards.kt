@@ -3,6 +3,7 @@ package com.hlhaya.porta.ui.components
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -17,32 +18,33 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import kotlin.math.roundToInt
 
 /**
- * Linked grouped card geometry (outer 18dp, inner seam 4dp, paired with 3dp physical gap).
+ * Grouped card geometry mapped strictly to the 6-tier shape tokens (14dp outer / 6dp inner in Studio; 0dp in Terminal).
  */
+@Composable
 fun linkedCardShape(
     index: Int,
     total: Int,
-    outer: Dp = 18.dp,
-    inner: Dp = 4.dp,
+    outer: Dp = LocalPortaShapes.current.cardOuterRadius,
+    inner: Dp = LocalPortaShapes.current.cardInnerRadius,
 ): RoundedCornerShape = when {
     total <= 1 -> RoundedCornerShape(outer)
     index == 0 -> RoundedCornerShape(topStart = outer, topEnd = outer, bottomStart = inner, bottomEnd = inner)
@@ -55,14 +57,7 @@ fun StudioSectionTitle(
     title: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LocalPortaColors.current
-    Text(
-        text = title,
-        color = colors.subText,
-        style = if (colors.isTerminalDark) PortaType.monoMicro else PortaType.caption,
-        fontWeight = FontWeight.Medium,
-        modifier = modifier.padding(start = 6.dp, top = 24.dp, bottom = 8.dp),
-    )
+    GroupSectionHeader(title = title, modifier = modifier)
 }
 
 @Composable
@@ -70,33 +65,47 @@ fun LinkedCardGroup(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val gap = LocalPortaShapes.current.seamGap.takeIf { it > 0.dp } ?: 4.dp
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(gap),
         content = content,
     )
 }
 
 @Composable
 fun LinkedCard(
-    shape: RoundedCornerShape,
+    shape: RoundedCornerShape? = null,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    padding: PaddingValues = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+    padding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val resolvedShape = shape ?: shapes.m
     val src = remember { MutableInteractionSource() }
     val view = LocalView.current
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.portaPressScale(src, 0.99f) else Modifier)
-            .clip(shape)
-            .background(colors.panel)
+            .then(if (onClick != null) Modifier.portaPressScale(src, 0.97f) else Modifier)
+            .clip(resolvedShape)
+            .background(colors.surface)
+            .then(
+                if (colors.groupBorder != Color.Transparent) {
+                    Modifier.border(1.dp, colors.groupBorder, resolvedShape)
+                } else {
+                    Modifier
+                }
+            )
             .then(
                 if (onClick != null) {
-                    Modifier.clickable(interactionSource = src, indication = PortaLiquidIndication(colors.isDark), role = Role.Button) {
+                    Modifier.clickable(
+                        interactionSource = src,
+                        indication = PortaLiquidIndication(colors.isDark, colors.pressOverlay),
+                        role = Role.Button,
+                    ) {
                         PortaHaptics.tick(view)
                         onClick()
                     }
@@ -117,10 +126,17 @@ fun StudioSwitch(
     enabled: Boolean = true,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val motion = LocalPortaMotion.current
     val view = LocalView.current
+    val hasPrimaryOutline = colors.primaryFillBorder != Color.Transparent
+    val trackTarget = when {
+        checked && hasPrimaryOutline -> colors.primaryFill
+        checked -> colors.primary
+        else -> colors.surfaceContainerHigh
+    }
     val track by animateColorAsState(
-        targetValue = if (checked) colors.accent else colors.panelHi,
+        targetValue = trackTarget,
         animationSpec = motion.enterSpring(),
         label = "swTrack",
     )
@@ -130,11 +146,25 @@ fun StudioSwitch(
         label = "swThumb",
     )
     val switchSrc = remember { MutableInteractionSource() }
+    val borderCol = when {
+        checked && hasPrimaryOutline -> colors.primaryFillBorder
+        !checked -> colors.outlineStrong
+        else -> Color.Transparent
+    }
+    val thumbColor = when {
+        checked && hasPrimaryOutline -> colors.primary
+        checked -> colors.onPrimary
+        else -> colors.textSecondary
+    }
     Box(
         modifier = modifier
             .size(48.dp, 28.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(track.copy(alpha = if (enabled) 1f else 0.45f))
+            .alpha(if (enabled) 1f else 0.38f)
+            .clip(shapes.button)
+            .background(track)
+            .then(
+                if (borderCol != Color.Transparent) Modifier.border(1.dp, borderCol, shapes.button) else Modifier
+            )
             .then(
                 if (onCheckedChange != null) {
                     Modifier.toggleable(
@@ -158,9 +188,8 @@ fun StudioSwitch(
             modifier = Modifier
                 .offset { IntOffset((20.dp.toPx() * thumbPos).roundToInt(), 0) }
                 .size(22.dp)
-                .shadow(2.dp, CircleShape, spotColor = Color.Black.copy(alpha = 0.28f))
-                .clip(CircleShape)
-                .background(if (checked) colors.onAccent else colors.panel),
+                .clip(shapes.button)
+                .background(thumbColor),
         )
     }
 }
@@ -172,10 +201,11 @@ fun LinkedNavRow(
     icon: ImageVector? = null,
     badge: String? = null,
     badgeTint: Color? = null,
-    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
+    shape: RoundedCornerShape? = null,
     onClick: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val hasSummary = summary.isNotBlank()
     LinkedCard(shape = shape, onClick = onClick) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -184,30 +214,32 @@ fun LinkedNavRow(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).padding(end = 12.dp),
             ) {
                 if (icon != null) {
-                    Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.width(14.dp))
+                    Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
                 }
                 Column {
-                    Text(title, color = colors.text, style = PortaType.label)
-                    if (summary.isNotBlank()) {
+                    Text(title, color = colors.text, style = if (hasSummary) PortaType.titleMedium else PortaType.bodyLarge)
+                    if (hasSummary) {
                         Spacer(Modifier.height(2.dp))
-                        Text(summary, color = colors.subText, style = PortaType.caption)
+                        Text(summary, color = colors.textSecondary, style = PortaType.bodyMedium)
                     }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (!badge.isNullOrBlank()) {
-                    StudioBadge(badge, fg = badgeTint ?: colors.accent, bg = (badgeTint ?: colors.accent).copy(alpha = 0.14f))
-                    Spacer(Modifier.width(8.dp))
+                    val fg = badgeTint ?: colors.onPrimaryContainer
+                    val bg = if (badgeTint != null) badgeTint.copy(alpha = 0.14f) else colors.primaryContainer
+                    StudioBadge(badge, fg = fg, bg = bg)
+                    Spacer(Modifier.width(PortaSpacing.inline))
                 }
                 Icon(
                     Icons.Rounded.ChevronRight,
                     contentDescription = null,
-                    tint = colors.subText.copy(alpha = 0.55f),
-                    modifier = Modifier.size(18.dp),
+                    tint = colors.textTertiary,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }
@@ -221,29 +253,39 @@ fun LinkedSwitchRow(
     icon: ImageVector? = null,
     checked: Boolean,
     enabled: Boolean = true,
-    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
+    shape: RoundedCornerShape? = null,
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val resolvedShape = shape ?: shapes.m
     val view = LocalView.current
     val rowSrc = remember { MutableInteractionSource() }
+    val hasSummary = summary.isNotBlank()
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (enabled) Modifier.portaPressScale(rowSrc, 0.99f) else Modifier)
-            .clip(shape)
-            .background(colors.panel)
+            .then(if (enabled) Modifier.portaPressScale(rowSrc, 0.97f) else Modifier)
+            .clip(resolvedShape)
+            .background(colors.surface)
+            .then(
+                if (colors.groupBorder != Color.Transparent) {
+                    Modifier.border(1.dp, colors.groupBorder, resolvedShape)
+                } else {
+                    Modifier
+                }
+            )
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 interactionSource = rowSrc,
-                indication = PortaLiquidIndication(colors.isDark),
+                indication = PortaLiquidIndication(colors.isDark, colors.pressOverlay),
             ) {
                 PortaHaptics.tick(view)
                 onCheckedChange(it)
             }
-            .padding(horizontal = 18.dp, vertical = 14.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -255,18 +297,18 @@ fun LinkedSwitchRow(
                 modifier = Modifier.weight(1f).padding(end = 12.dp),
             ) {
                 if (icon != null) {
-                    Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.width(14.dp))
+                    Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
                 }
                 Column {
                     Text(
                         title,
-                        color = if (enabled) colors.text else colors.subText,
-                        style = PortaType.label,
+                        color = if (enabled) colors.text else colors.textTertiary,
+                        style = if (hasSummary) PortaType.titleMedium else PortaType.bodyLarge,
                     )
-                    if (summary.isNotBlank()) {
+                    if (hasSummary) {
                         Spacer(Modifier.height(2.dp))
-                        Text(summary, color = colors.subText, style = PortaType.caption)
+                        Text(summary, color = colors.textSecondary, style = PortaType.bodyMedium)
                     }
                 }
             }
@@ -282,22 +324,23 @@ fun <T> LinkedSegmentRow(
     icon: ImageVector? = null,
     options: List<Pair<T, String>>,
     selected: T,
-    shape: RoundedCornerShape = RoundedCornerShape(18.dp),
+    shape: RoundedCornerShape? = null,
     onSelect: (T) -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val hasSummary = summary.isNotBlank()
     LinkedCard(shape = shape) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
-                    Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(21.dp))
-                    Spacer(Modifier.width(14.dp))
+                    Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(24.dp))
+                    Spacer(Modifier.width(16.dp))
                 }
                 Column {
-                    Text(title, color = colors.text, style = PortaType.label)
-                    if (summary.isNotBlank()) {
+                    Text(title, color = colors.text, style = if (hasSummary) PortaType.titleMedium else PortaType.bodyLarge)
+                    if (hasSummary) {
                         Spacer(Modifier.height(2.dp))
-                        Text(summary, color = colors.subText, style = PortaType.caption)
+                        Text(summary, color = colors.textSecondary, style = PortaType.bodyMedium)
                     }
                 }
             }
@@ -312,6 +355,9 @@ fun <T> LinkedSegmentRow(
     }
 }
 
+/**
+ * Calm badge with `xs` (6dp) corner radius and `labelMedium` (DESIGN.md §4.2 & §3.2).
+ */
 @Composable
 fun StudioBadge(
     text: String,
@@ -319,16 +365,18 @@ fun StudioBadge(
     bg: Color,
     modifier: Modifier = Modifier,
 ) {
+    val shapes = LocalPortaShapes.current
+    val cleaned = text.trim().removePrefix("[").removeSuffix("]").trim()
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(shapes.xs)
             .background(bg)
             .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
-            text = text,
+            text = cleaned,
             color = fg,
-            style = PortaType.micro,
+            style = PortaType.labelMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -341,44 +389,30 @@ fun StudioPillButton(
     modifier: Modifier = Modifier,
     primary: Boolean = true,
     danger: Boolean = false,
+    outlined: Boolean = false,
     enabled: Boolean = true,
+    loading: Boolean = false,
     onClick: () -> Unit,
 ) {
-    val colors = LocalPortaColors.current
-    val view = LocalView.current
-    val src = remember { MutableInteractionSource() }
-    val bg = when {
-        danger -> colors.error
-        primary -> colors.accent
-        else -> colors.panelHi
+    val variant = when {
+        danger -> PortaButtonVariant.DANGER
+        outlined -> PortaButtonVariant.OUTLINED
+        primary -> PortaButtonVariant.PRIMARY
+        else -> PortaButtonVariant.TONAL
     }
-    val fg = when {
-        danger -> Color.White
-        primary -> colors.onAccent
-        else -> colors.text
-    }
-    Box(
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            .portaPressScale(src, 0.97f)
-            .clip(RoundedCornerShape(14.dp))
-            .background(bg.copy(alpha = if (enabled) 1f else 0.45f))
-            .clickable(
-                enabled = enabled,
-                interactionSource = src,
-                indication = PortaLiquidIndication(isDark = primary || danger || colors.isDark),
-                role = Role.Button,
-            ) {
-                PortaHaptics.tap(view)
-                onClick()
-            }
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, color = fg, style = PortaType.label, fontWeight = FontWeight.SemiBold, maxLines = 1)
-    }
+    PortaButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        variant = variant,
+        enabled = enabled,
+        loading = loading,
+    )
 }
 
+/**
+ * 40dp circular icon button inside guaranteed >= 48dp touch target (DESIGN.md §6.2).
+ */
 @Composable
 fun StudioIconButton(
     icon: ImageVector,
@@ -389,12 +423,14 @@ fun StudioIconButton(
     containerColor: Color = Color.Transparent,
     size: Dp = 40.dp,
     iconSize: Dp = 20.dp,
-    lean: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") lean: Boolean = false,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val view = LocalView.current
     val src = remember { MutableInteractionSource() }
     val hitSize = maxOf(size, PortaSpacing.touchTarget)
+    val btnShape = if (containerColor != Color.Transparent) shapes.button else CircleShape
     Box(
         modifier = modifier
             .size(hitSize)
@@ -411,14 +447,18 @@ fun StudioIconButton(
         Box(
             modifier = Modifier
                 .size(size)
-                .portaPressScale(src, 0.93f)
-                .then(if (lean) Modifier.portaTouchLean(src, 2.dp) else Modifier)
-                .clip(CircleShape)
+                .portaPressScale(src, 0.95f)
+                .clip(btnShape)
                 .background(containerColor)
-                .indication(src, PortaLiquidIndication(colors.isDark)),
+                .indication(src, PortaLiquidIndication(colors.isDark, colors.pressOverlay)),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = contentDescription, tint = tint ?: colors.icon, modifier = Modifier.size(iconSize))
+            Icon(
+                icon,
+                contentDescription = contentDescription,
+                tint = tint ?: colors.textSecondary,
+                modifier = Modifier.size(iconSize),
+            )
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.hlhaya.porta.ui.components.LinkedCard
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.LinkedSwitchRow
+import com.hlhaya.porta.ui.components.PortaBottomSheet
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
@@ -36,6 +37,7 @@ import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaSpacing
@@ -214,30 +216,24 @@ fun ContextControlDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val turns = remember(snapshot.messages) { snapshot.messages.chunked(2) }
-    StudioDialog(onDismiss = onDismiss) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("上下文发送范围", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
-            StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
-        }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "默认携带最近 10 轮（预算 96 KiB）。扩展后最多携带 64 轮，可能增加模型用量。",
-            color = colors.subText,
-            style = PortaType.caption,
-        )
-        Spacer(Modifier.height(12.dp))
+    PortaBottomSheet(
+        onDismiss = onDismiss,
+        title = "上下文发送范围",
+        subtitle = "默认携带最近 10 轮（96 KiB），扩展后最多携带 64 轮",
+    ) {
         LinkedCardGroup {
             LinkedSwitchRow(
                 title = "扩展至 64 轮上下文",
-                summary = "仅对当前对话生效，切模型保留",
+                summary = "仅对当前对话生效，切换模型后保留",
                 checked = snapshot.extended,
                 shape = linkedCardShape(0, 2),
                 onCheckedChange = onSetExtended,
             )
             LinkedSwitchRow(
-                title = "附带被舍弃轮次短摘",
-                summary = "最多保留 8 轮简短原文摘要（上限 4 KiB）",
+                title = "附带早期轮次短摘",
+                summary = "最多保留 8 轮简短摘要（上限 4 KiB）",
                 checked = snapshot.extract,
                 enabled = !snapshot.isTemporary,
                 shape = linkedCardShape(1, 2),
@@ -246,19 +242,19 @@ fun ContextControlDialog(
         }
         if (turns.isNotEmpty() && !snapshot.isTemporary) {
             Spacer(Modifier.height(14.dp))
-            Text("逐轮上下文标记", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
+            Text("逐轮标记", color = colors.textSecondary, style = PortaType.labelMedium)
             Spacer(Modifier.height(8.dp))
             Column(
-                modifier = Modifier.fillMaxWidth().heightIn(max = 200.dp).verticalScroll(rememberScrollState()),
+                modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 turns.forEachIndexed { turnIdx, pair ->
                     val q = pair.firstOrNull()?.content.orEmpty().replace('\n', ' ').take(28)
                     val mode = snapshot.pins[turnIdx] ?: "NORMAL"
-                    LinkedCard(shape = RoundedCornerShape(12.dp), padding = PaddingValues(10.dp)) {
+                    LinkedCard(shape = shapes.m, padding = PaddingValues(12.dp)) {
                         Column {
-                            Text("第 ${turnIdx + 1} 轮 · $q", color = colors.text, style = PortaType.caption, maxLines = 1)
-                            Spacer(Modifier.height(6.dp))
+                            Text("第 ${turnIdx + 1} 轮 · $q", color = colors.text, style = PortaType.bodyMedium, maxLines = 1)
+                            Spacer(Modifier.height(8.dp))
                             PortaSlidingSegment(
                                 options = listOf("NORMAL" to "默认", "PIN" to "固定", "EXCLUDE" to "排除"),
                                 selected = mode,

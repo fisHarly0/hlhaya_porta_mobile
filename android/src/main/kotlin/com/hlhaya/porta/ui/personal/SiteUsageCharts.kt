@@ -32,9 +32,10 @@ import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.components.GroupDivider
 import com.hlhaya.porta.ui.components.GroupSectionHeader
 import com.hlhaya.porta.ui.components.LinkedGroup
-import com.hlhaya.porta.ui.components.MonoTag
+import com.hlhaya.porta.ui.components.PortaListSkeleton
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
-import com.hlhaya.porta.ui.components.TerminalStatusLine
+import com.hlhaya.porta.ui.components.StudioBadge
+import com.hlhaya.porta.ui.components.portaGroupRow
 import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.plaza.VendorMark
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -60,24 +61,12 @@ internal fun SiteUsageAnalyticsSection(
 
     if (!report.loaded) {
         Spacer(Modifier.height(PortaSpacing.space4))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(PortaSpacing.shapeL)
-                .background(colors.panel)
-                .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
-                .padding(PortaSpacing.space4),
-        ) {
-            TerminalStatusLine(
-                label = "loading",
-                preview = "同步 api.hlhaya.cn 实时用量",
-            )
-        }
+        PortaListSkeleton(rows = 2)
         return
     }
 
     // Responsive 3-KPI strip (2+1 at font_scale >= 1.2x or narrow screens)
-    GroupSectionHeader("站点实时概览", terminalTag = "USAGE OVERVIEW", topPadding = PortaSpacing.space4)
+    GroupSectionHeader("站点实时概览", topPadding = 16.dp)
     KpiCardGrid(
         items = listOf(
             KpiItem(
@@ -235,6 +224,7 @@ internal fun SiteUsageAnalyticsSection(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
                         .fillMaxWidth()
+                        .portaGroupRow()
                         .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                 ) {
                     VendorMark(vendor = meta.vendor, size = 28.dp)
@@ -294,6 +284,7 @@ internal fun SiteUsageAnalyticsSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .portaGroupRow()
                         .heightIn(min = 56.dp)
                         .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -306,15 +297,15 @@ internal fun SiteUsageAnalyticsSection(
                             Text(item.usedAt.take(16).replace('T', ' '), color = colors.subText, style = PortaType.monoMicro, fontWeight = FontWeight.Normal)
                         }
                     }
-                    MonoTag(
+                    StudioBadge(
                         text = when (item.type.lowercase()) {
                             "balance" -> "+${formatCny(item.value)}"
-                            "subscription" -> "SUB"
+                            "subscription" -> "订阅"
                             "concurrency" -> "+${item.value.toInt()}"
-                            else -> "OK"
+                            else -> "已兑换"
                         },
-                        fg = colors.accent,
-                        bg = colors.accentSoft,
+                        fg = colors.onPrimaryContainer,
+                        bg = colors.primaryContainer,
                     )
                 }
                 if (idx < shown.lastIndex) {

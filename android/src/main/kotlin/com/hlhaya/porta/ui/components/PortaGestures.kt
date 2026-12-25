@@ -1,6 +1,7 @@
 package com.hlhaya.porta.ui.components
 
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.WindowInsets
@@ -129,6 +130,7 @@ fun Modifier.portaDrawerOpenGesture(
     onDragStart: () -> Unit,
     onDragProgress: (Float) -> Unit,
     onDragEnd: (commitOpen: Boolean) -> Unit,
+    onDragTouchY: (Float) -> Unit = {},
 ): Modifier = composed {
     val density = LocalDensity.current
     val layoutDir = LocalLayoutDirection.current
@@ -138,6 +140,7 @@ fun Modifier.portaDrawerOpenGesture(
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDragProgress by rememberUpdatedState(onDragProgress)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragTouchY by rememberUpdatedState(onDragTouchY)
     val edgePx = with(density) { SwipeGuardRules.SYSTEM_EDGE_EXCLUSION_DP.dp.toPx() }
     val leftEdgePx by rememberUpdatedState(maxOf(edgePx, WindowInsets.systemGestures.getLeft(density, layoutDir).toFloat()))
     val rightEdgePx by rememberUpdatedState(maxOf(edgePx, WindowInsets.systemGestures.getRight(density, layoutDir).toFloat()))
@@ -229,6 +232,7 @@ fun Modifier.portaDrawerOpenGesture(
 
                         if (locked) {
                             change.consume()
+                            currentOnDragTouchY(change.position.y)
                             val effectiveDx = (totalDx - slopPx).coerceAtLeast(0f)
                             progress = (effectiveDx / drawerWidthPx).coerceIn(0f, 1f)
                             val pastDetent = progress >= SwipeGuardRules.DRAWER_COMMIT_FRACTION
@@ -359,6 +363,40 @@ fun Modifier.portaDrawerCloseGesture(
                             )
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Prevents outer horizontal gestures (WorkspaceDrawer pull & SwipeToQuote) from misfiring when
+ * the user drags horizontally on wide code blocks, formulas, or tables — even at scroll boundaries
+ * (`value == 0` or `value == maxValue`), matching cccodroid's `hScrollable` anti-misfire discipline.
+ */
+fun Modifier.portaHorizontalScrollGuard(scrollState: ScrollState): Modifier = composed {
+    val viewConfig = LocalViewConfiguration.current
+    pointerInput(scrollState) {
+        val slop = viewConfig.touchSlop
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
+            if (scrollState.maxValue <= 0) return@awaitEachGesture
+            var dx = 0f
+            var dy = 0f
+            var claimed = false
+            while (true) {
+                val ev = awaitPointerEvent(pass = PointerEventPass.Main)
+                val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                if (!ch.pressed) break
+                val d = ch.positionChange()
+                dx += d.x
+                dy += d.y
+                if (!claimed) {
+                    if (abs(dy) > slop && abs(dy) >= abs(dx)) break
+                    if (abs(dx) > slop * 0.85f && abs(dx) > abs(dy)) claimed = true
+                }
+                if (claimed && !ch.isConsumed) {
+                    ch.consume()
                 }
             }
         }

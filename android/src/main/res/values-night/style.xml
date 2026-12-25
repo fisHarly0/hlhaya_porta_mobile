@@ -1,12 +1,13 @@
 <resources>
-    <color name="paper">#f5f2e9</color>
-    <color name="accent">#0e6b47</color>
-    <style name="PortaBase" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <color name="paper">#F5F2E9</color>
+    <color name="accent">#3AE8A5</color>
+    <color name="ink">#131416</color>
+    <style name="PortaBase" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:colorAccent">@color/accent</item>
-        <item name="android:windowBackground">@drawable/launch_window</item>
-        <item name="android:statusBarColor">@color/paper</item>
-        <item name="android:navigationBarColor">@color/paper</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:statusBarColor">@color/ink</item>
+        <item name="android:navigationBarColor">@color/ink</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
     </style>
 </resources>

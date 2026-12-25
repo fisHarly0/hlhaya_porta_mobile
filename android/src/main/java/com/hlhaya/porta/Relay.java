@@ -213,6 +213,10 @@ final class Relay {
     private volatile boolean receivedStream;
     private volatile HttpsURLConnection active;
     private volatile boolean cancelled;
+    // Wall-clock so HyperOS screen-off deep sleep and UID freezes still count as idle time.
+    private volatile long lastActivityMs=System.currentTimeMillis();
+    long idleMs() { return Math.max(0L,System.currentTimeMillis()-lastActivityMs); }
+    private void touch() { lastActivityMs=System.currentTimeMillis(); }
     void stop() {
         cancelled = true;
         HttpsURLConnection c = active;
@@ -256,6 +260,7 @@ final class Relay {
                 }
             }
             int code = c.getResponseCode();
+            touch();
             if (code < 200 || code >= 300) throw status(code);
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream buf = new ByteArrayOutputStream()) {
                 String type=c.getContentType();
@@ -267,6 +272,7 @@ final class Relay {
                 }
                 byte[] block = new byte[8192];
                 for (int n; (n = in.read(block)) != -1;) {
+                    touch();
                     if (cancelled) throw new InterruptedException();
                     if (buf.size() + n > 2097152) throw new Problem("服务响应超过 2 MiB。");
                     buf.write(block, 0, n);
@@ -311,6 +317,7 @@ final class Relay {
         int emitted=0;
         try {
             for(String line;(line=r.readLine())!=null;) {
+                touch();
                 if(cancelled) throw new InterruptedException();
                 if(first && line.startsWith("\ufeff")) line=line.substring(1);
                 first=false;

@@ -8,77 +8,104 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 /**
- * Unified Porta typography scale (Visual Spec v1 §2).
- * Every text element under ui/ consumes one of these 8 semantic roles instead of bare `.sp` literals.
+ * Unified Porta Studio 2 typography scale (DESIGN.md §3.2).
+ * Leaves `fontFamily = null` on semantic roles so MaterialTheme's root `ProvideTextStyle`
+ * switches seamlessly between system sans-serif (Studio) and `FontFamily.Monospace` (Terminal).
  */
 @Immutable
 object PortaType {
-    val display: TextStyle = TextStyle(
-        fontSize = 34.sp,
+    val displaySmall: TextStyle = TextStyle(
+        fontSize = 32.sp,
         lineHeight = 40.sp,
-        fontWeight = FontWeight.Medium,
+        fontWeight = FontWeight.SemiBold,
         fontFeatureSettings = "tnum",
     )
 
-    val title: TextStyle = TextStyle(
-        fontSize = 22.sp,
+    val headlineSmall: TextStyle = TextStyle(
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+
+    val titleLarge: TextStyle = TextStyle(
+        fontSize = 20.sp,
         lineHeight = 28.sp,
         fontWeight = FontWeight.SemiBold,
     )
 
-    val body: TextStyle = TextStyle(
+    val titleMedium: TextStyle = TextStyle(
         fontSize = 16.sp,
         lineHeight = 24.sp,
+        fontWeight = FontWeight.Medium,
+    )
+
+    val bodyLarge: TextStyle = TextStyle(
+        fontSize = 16.sp,
+        lineHeight = 26.sp,
         fontWeight = FontWeight.Normal,
     )
 
-    val label: TextStyle = TextStyle(
-        fontSize = 15.sp,
+    val bodyMedium: TextStyle = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Normal,
+    )
+
+    val bodySmall: TextStyle = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Normal,
+    )
+
+    val labelLarge: TextStyle = TextStyle(
+        fontSize = 14.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.Medium,
     )
 
-    val caption: TextStyle = TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
-        fontWeight = FontWeight.Normal,
-    )
-
-    val micro: TextStyle = TextStyle(
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-    )
-
-    val mono: TextStyle = TextStyle(
-        fontSize = 13.sp,
-        lineHeight = 18.sp,
+    val labelMedium: TextStyle = TextStyle(
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
         fontWeight = FontWeight.Medium,
-        fontFamily = FontFamily.Monospace,
-        letterSpacing = 0.4.sp,
-        fontFeatureSettings = "tnum",
     )
 
-    val monoMicro: TextStyle = TextStyle(
+    val labelSmall: TextStyle = TextStyle(
         fontSize = 11.sp,
-        lineHeight = 14.sp,
-        fontWeight = FontWeight.SemiBold,
-        fontFamily = FontFamily.Monospace,
-        letterSpacing = 1.6.sp,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
         fontFeatureSettings = "tnum",
     )
 
-    fun toMaterialTypography(): Typography = Typography(
-        displaySmall = display,
-        headlineSmall = title,
-        titleLarge = title,
-        titleMedium = label,
-        bodyLarge = body,
-        bodyMedium = label,
-        bodySmall = caption,
-        labelLarge = label,
-        labelMedium = caption,
-        labelSmall = micro,
+    /** Reserved strictly for code blocks and aligned numeric tokens (DESIGN.md §3.1). */
+    val code: TextStyle = TextStyle(
+        fontSize = 13.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Normal,
+        fontFamily = FontFamily.Monospace,
+        fontFeatureSettings = "tnum",
+    )
+
+    // Compatibility aliases mapped cleanly to v2 roles (zero decorative tracking)
+    val display: TextStyle = displaySmall
+    val title: TextStyle = titleLarge
+    val body: TextStyle = bodyLarge
+    val label: TextStyle = labelLarge
+    val caption: TextStyle = bodyMedium
+    val micro: TextStyle = labelMedium
+    val mono: TextStyle = code
+    val monoMicro: TextStyle = labelMedium.tnum()
+
+    fun toMaterialTypography(family: FontFamily = FontFamily.Default): Typography = Typography(
+        displaySmall = displaySmall.copy(fontFamily = family),
+        headlineSmall = headlineSmall.copy(fontFamily = family),
+        titleLarge = titleLarge.copy(fontFamily = family),
+        titleMedium = titleMedium.copy(fontFamily = family),
+        bodyLarge = bodyLarge.copy(fontFamily = family),
+        bodyMedium = bodyMedium.copy(fontFamily = family),
+        bodySmall = bodySmall.copy(fontFamily = family),
+        labelLarge = labelLarge.copy(fontFamily = family),
+        labelMedium = labelMedium.copy(fontFamily = family),
+        labelSmall = labelSmall.copy(fontFamily = family),
     )
 }
 

@@ -207,6 +207,7 @@ fun SwipeToQuoteContainer(
                     .size(34.dp)
                     .clip(CircleShape)
                     .background(if (armed) colors.accent else colors.panelHi)
+                    .portaSheen(armed)
                     .border(
                         width = 1.dp,
                         color = if (armed) colors.accent else colors.hairline,

@@ -3,8 +3,8 @@ package com.hlhaya.porta.ui.plaza
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
@@ -14,6 +14,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -23,26 +25,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.PortaMarkStatic
-import com.hlhaya.porta.ui.components.GroupDivider
-import com.hlhaya.porta.ui.components.GroupSectionHeader
-import com.hlhaya.porta.ui.components.HexMark
-import com.hlhaya.porta.ui.components.LinkedGroup
-import com.hlhaya.porta.ui.components.MonoTag
-import com.hlhaya.porta.ui.components.PortaLiquidIndication
-import com.hlhaya.porta.ui.components.PortaSlidingSegment
-import com.hlhaya.porta.ui.components.StudioIconButton
-import com.hlhaya.porta.ui.components.StudioPillButton
-import com.hlhaya.porta.ui.components.StudioTextButton
-import com.hlhaya.porta.ui.components.StudioTextField
+import com.hlhaya.porta.ui.components.*
 import com.hlhaya.porta.ui.personal.RedeemCodeDialog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import java.util.Locale
 
 @Composable
@@ -51,14 +41,16 @@ internal fun NativeLoginSection(
     controller: PortaController,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val account = snapshot.account
-    var authTab by remember { mutableIntStateOf(0) } // 0=账号登录, 1=注册账号, 2=个人密钥
+    var authTab by remember { mutableIntStateOf(0) } // 0=账号登录, 1=注册, 2=个人密钥
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var totpCode by remember { mutableStateOf("") }
     var apiKey by remember { mutableStateOf("") }
     var showAgreementModal by remember { mutableStateOf(false) }
+    var acceptedRevision by remember { mutableStateOf("") }
     var agreementAction by remember { mutableStateOf<((String) -> Unit)?>(null) }
     var awaitingAgreementPrompt by remember { mutableStateOf(false) }
 
@@ -69,85 +61,90 @@ internal fun NativeLoginSection(
     LaunchedEffect(snapshot.isOfficial, account.signedIn, snapshot.groups.isNotEmpty()) {
         if (snapshot.isOfficial || account.signedIn || snapshot.groups.isNotEmpty()) password = ""
     }
-    LaunchedEffect(account.agreement.enabled, account.agreement.revision, snapshot.event) {
+    LaunchedEffect(account.agreement.enabled, account.agreement.revision, snapshot.event, snapshot.accountBusy) {
         if (awaitingAgreementPrompt && account.agreement.enabled && account.agreement.documents.isNotEmpty() && snapshot.event.contains("条款")) {
+                    awaitingAgreementPrompt = false
+                    if (snapshot.event.contains("条款")) controller.clearEvent()
+                    agreementAction = { rev ->
+                        acceptedRevision = rev
+                        awaitingAgreementPrompt = true
+                        controller.loginAccount(email.trim(), password, rev)
+                    }
+                    showAgreementModal = true
+        } else if (awaitingAgreementPrompt && !snapshot.accountBusy && !showAgreementModal && !snapshot.event.contains("条款")) {
             awaitingAgreementPrompt = false
-            agreementAction = { rev ->
-                awaitingAgreementPrompt = true
-                controller.loginAccount(email.trim(), password, rev)
-            }
-            showAgreementModal = true
         }
     }
 
-    // Brand hero banner
+    val cardMod = Modifier
+        .fillMaxWidth()
+        .clip(shapes.l)
+        .background(colors.surface)
+        .then(if (colors.groupBorder.alpha > 0f) Modifier.border(1.dp, colors.groupBorder, shapes.l) else Modifier)
+        .padding(20.dp)
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 10.dp),
+            .padding(vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        PortaMarkStatic(modifier = Modifier.size(44.dp))
+        PortaMarkStatic(modifier = Modifier.size(40.dp))
         Spacer(Modifier.height(12.dp))
         Text(
-            if (authTab == 1) "注册 hlhaya 账号" else "登录 hlhaya 账号",
+            if (authTab == 1) "注册 hlhaya" else "登录 hlhaya",
             color = colors.text,
-            style = PortaType.title,
+            style = PortaType.titleLarge,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             if (authTab == 1) "邮箱注册即自动登录，同步云端余额与模型目录" else "应用内原生登录，免建密钥直连官方模型广场",
-            color = colors.subText,
-            style = PortaType.caption,
+            color = colors.textSecondary,
+            style = PortaType.bodySmall,
         )
     }
 
     Spacer(Modifier.height(6.dp))
 
     if (account.requires2FA) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(colors.panel)
-                .padding(20.dp),
-        ) {
+        Column(modifier = cardMod) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Rounded.VerifiedUser, null, tint = colors.accent, modifier = Modifier.size(20.dp))
-                Text("两步验证（2FA）", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+                Icon(Icons.Rounded.VerifiedUser, null, tint = colors.primary, modifier = Modifier.size(20.dp))
+                Text("两步验证（2FA）", color = colors.text, style = PortaType.titleMedium)
             }
             Spacer(Modifier.height(8.dp))
             Text(
                 "账号 ${account.maskedEmail.ifBlank { "hlhaya" }} 已启用两步验证，请输入验证器中的 6 位动态验证码。",
-                color = colors.subText,
-                style = PortaType.caption,
+                color = colors.textSecondary,
+                style = PortaType.bodySmall,
             )
             Spacer(Modifier.height(14.dp))
             StudioTextField(
                 value = totpCode,
                 onValueChange = { next -> totpCode = next.filter { it.isDigit() }.take(6) },
+                label = "动态验证码",
                 placeholder = "输入 6 位动态验证码",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
             )
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioPillButton(
+                PortaButton(
                     text = "返回",
-                    primary = false,
-                    enabled = !snapshot.busy,
+                    variant = PortaButtonVariant.OUTLINED,
+                    enabled = !snapshot.accountBusy,
                     modifier = Modifier.weight(1f),
                 ) {
                     totpCode = ""
                     controller.cancelAccount2FA()
                 }
-                StudioPillButton(
-                    text = if (snapshot.busy) "正在验证…" else "验证并登录",
-                    enabled = totpCode.length == 6 && !snapshot.busy,
+                PortaButton(
+                    text = "验证并登录",
+                    loading = snapshot.accountBusy,
+                    enabled = !snapshot.accountBusy,
                     modifier = Modifier.weight(1.5f),
                 ) {
-                    val code = totpCode
-                    totpCode = ""
-                    controller.verifyAccount2FA(code)
+                    if (totpCode.length != 6) { controller.toast("请输入 6 位动态验证码。") }
+                    else { val code = totpCode; totpCode = ""; controller.verifyAccount2FA(code) }
                 }
             }
         }
@@ -155,7 +152,7 @@ internal fun NativeLoginSection(
     }
 
     PortaSlidingSegment(
-        options = listOf(0 to "账号密码登录", 1 to "注册账号", 2 to "个人密钥登录"),
+        options = listOf(0 to "账号登录", 1 to "注册", 2 to "个人密钥"),
         selected = authTab,
         compact = true,
         onSelect = { authTab = it },
@@ -166,78 +163,74 @@ internal fun NativeLoginSection(
 
     when (authTab) {
         0 -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(colors.panel)
-                    .border(1.dp, colors.border, RoundedCornerShape(22.dp))
-                    .padding(20.dp),
-            ) {
-                Text("邮箱", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
+            Column(modifier = cardMod) {
                 StudioTextField(
                     value = email,
                     onValueChange = { email = it },
+                    label = "邮箱",
                     placeholder = "name@example.com",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 )
                 Spacer(Modifier.height(14.dp))
-                Text("密码", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    StudioTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        placeholder = "输入 hlhaya 账号密码",
-                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        modifier = Modifier.weight(1f),
-                    )
-                    StudioIconButton(
-                        icon = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (showPassword) "隐藏密码" else "显示密码",
-                        onClick = { showPassword = !showPassword },
-                        containerColor = colors.panelHi,
-                        size = 44.dp,
-                    )
-                }
-                Spacer(Modifier.height(18.dp))
-                StudioPillButton(
-                    text = if (snapshot.busy) "正在登录…" else "登录 hlhaya",
-                    enabled = email.isNotBlank() && password.isNotEmpty() && !snapshot.busy,
+                StudioTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    label = "密码",
+                    placeholder = "输入 hlhaya 账号密码",
+                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                    trailing = {
+                        Icon(
+                            imageVector = if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                            contentDescription = if (showPassword) "隐藏密码" else "显示密码",
+                            tint = colors.textSecondary,
+                            modifier = Modifier
+                                .clip(shapes.full)
+                                .clickable { showPassword = !showPassword }
+                                .padding(6.dp)
+                                .size(20.dp),
+                        )
+                    },
+                )
+                Spacer(Modifier.height(20.dp))
+                PortaButton(
+                    text = "登录 hlhaya",
+                    loading = snapshot.accountBusy,
+                    enabled = !snapshot.accountBusy,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val em = email.trim()
-                    if (!em.contains("@")) {
+                    if (em.isEmpty()) {
+                        controller.toast("请输入 hlhaya 账号邮箱。")
+                    } else if (!em.contains("@")) {
                         controller.toast("请输入有效的邮箱地址。")
-                    } else if (account.agreement.enabled && account.agreement.documents.isNotEmpty()) {
+                    } else if (password.isEmpty()) {
+                        controller.toast("请输入账号密码。")
+                    } else if (account.agreement.enabled && account.agreement.documents.isNotEmpty() && acceptedRevision != account.agreement.revision) {
                         agreementAction = { rev ->
+                            acceptedRevision = rev
                             awaitingAgreementPrompt = true
                             controller.loginAccount(em, password, rev)
                         }
                         showAgreementModal = true
                     } else {
+                        val rev = if (account.agreement.enabled && acceptedRevision == account.agreement.revision) acceptedRevision else ""
                         awaitingAgreementPrompt = true
-                        controller.loginAccount(em, password, "")
+                        controller.loginAccount(em, password, rev)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "会话令牌经 Android Keystore 硬件加密保存，重启应用自动保持登录；明文密码绝不落盘。",
-                    color = colors.subText,
-                    style = PortaType.caption,
+                    color = colors.textSecondary,
+                    style = PortaType.bodySmall,
                 )
                 if (account.agreement.enabled && account.agreement.documents.isNotEmpty()) {
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = "查看登录服务条款与免责声明（${account.agreement.updatedAt.ifBlank { "最新" }}）",
-                        color = colors.accent,
-                        style = PortaType.caption,
+                        color = colors.primary,
+                        style = PortaType.bodySmall,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.clickable {
                             agreementAction = null
@@ -262,40 +255,35 @@ internal fun NativeLoginSection(
             )
         }
         else -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(colors.panel)
-                    .border(1.dp, colors.border, RoundedCornerShape(22.dp))
-                    .padding(20.dp),
-            ) {
+            Column(modifier = cardMod) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Icon(Icons.Rounded.Key, null, tint = colors.accent, modifier = Modifier.size(19.dp))
-                    Text("直接粘贴个人密钥", color = colors.text, style = PortaType.label, fontWeight = FontWeight.SemiBold)
+                    Icon(Icons.Rounded.Key, null, tint = colors.primary, modifier = Modifier.size(19.dp))
+                    Text("直接粘贴个人密钥", color = colors.text, style = PortaType.titleMedium)
                 }
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "如果你已在网站创建过 API Key，可直接在此粘贴 sk-... 密钥，无需登录密码即可拉取模型目录、实时余额与 90 天用量。",
-                    color = colors.subText,
-                    style = PortaType.caption,
+                    "如已在站点创建过 API Key，可直接在此粘贴 sk-... 密钥，无需登录密码即可拉取模型目录、实时余额与 90 天用量。",
+                    color = colors.textSecondary,
+                    style = PortaType.bodySmall,
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(14.dp))
                 StudioTextField(
                     value = apiKey,
                     onValueChange = { apiKey = it },
+                    label = "个人密钥",
                     placeholder = "输入 hlhaya API Key（sk-...）",
                     visualTransformation = PasswordVisualTransformation(),
                 )
-                Spacer(Modifier.height(14.dp))
-                StudioPillButton(
-                    text = if (snapshot.busy) "正在连接…" else "使用密钥连接",
-                    enabled = apiKey.isNotBlank() && !snapshot.busy,
+                Spacer(Modifier.height(18.dp))
+                PortaButton(
+                    text = "使用密钥连接",
+                    loading = snapshot.accountBusy,
+                    enabled = !snapshot.accountBusy,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     val submitted = apiKey.trim()
-                    apiKey = ""
-                    controller.connectOfficial(submitted)
+                    if (submitted.isEmpty()) controller.toast("请输入有效的 API Key。")
+                    else { apiKey = ""; controller.connectOfficial(submitted) }
                 }
             }
         }
@@ -305,7 +293,7 @@ internal fun NativeLoginSection(
         LoginAgreementDialog(
             agreement = account.agreement,
             forLogin = agreementAction != null,
-            busy = snapshot.busy,
+            busy = snapshot.accountBusy,
             onAccept = {
                 showAgreementModal = false
                 agreementAction?.invoke(account.agreement.revision)
@@ -326,6 +314,7 @@ internal fun AccountKeysManagerSection(
     onConnected: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val view = LocalView.current
     val account = snapshot.account
     val isOfficialConnected = snapshot.isOfficial
@@ -339,15 +328,15 @@ internal fun AccountKeysManagerSection(
         onRefresh = { controller.refresh() },
         onLogout = { controller.logout() },
     ) {
-        StudioPillButton(
+        PortaButton(
             text = "兑换码充值",
-            primary = true,
             enabled = !busy,
             modifier = Modifier.weight(1f),
         ) { showRedeemDialog = true }
         if (isOfficialConnected) {
-            StudioTextButton(
+            PortaButton(
                 text = "选择模型",
+                variant = PortaButtonVariant.OUTLINED,
                 enabled = !busy,
                 onClick = onConnected,
             )
@@ -355,14 +344,13 @@ internal fun AccountKeysManagerSection(
     }
 
     GroupSectionHeader(
-        title = if (account.keys.isNotEmpty()) "连接通道（${account.keys.size}）" else "创建首个连接通道",
-        terminalTag = if (account.keys.isNotEmpty()) "CHANNELS (${account.keys.size})" else "NEW CHANNEL",
+        title = if (account.keys.isNotEmpty()) "当前通道（${account.keys.size}）" else "创建首个连接通道",
     )
     if (account.keys.isNotEmpty()) {
         Text(
             text = "同账号下切换通道或模型均会自动保留全部历史记录与当前上下文。",
-            color = colors.subText,
-            style = PortaType.caption,
+            color = colors.textSecondary,
+            style = PortaType.bodySmall,
             modifier = Modifier.padding(start = PortaSpacing.space1, bottom = PortaSpacing.space2),
         )
     }
@@ -371,20 +359,21 @@ internal fun AccountKeysManagerSection(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(PortaSpacing.shapeL)
-                .background(colors.panel)
-                .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+                .clip(shapes.l)
+                .background(colors.surface)
+                .then(if (colors.groupBorder.alpha > 0f) Modifier.border(1.dp, colors.groupBorder, shapes.l) else Modifier)
                 .padding(PortaSpacing.space4),
         ) {
             Text(
-                "当前账号下还没有启用中的调用密钥。选一个分组，一键创建 Porta 专用通道即可开始对话。",
-                color = colors.subText,
-                style = PortaType.caption,
+                "当前账号下还没有启用中的调用密钥。选一个分组，一键创建专用通道即可开始对话。",
+                color = colors.textSecondary,
+                style = PortaType.bodyMedium,
             )
             if (account.availableGroups.isNotEmpty()) {
                 Spacer(Modifier.height(PortaSpacing.space4))
-                StudioPillButton(
-                    text = "选择分组并创建通道",
+                PortaButton(
+                    text = "新建专用通道",
+                    variant = PortaButtonVariant.TONAL,
                     enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                 ) { showCreateDialog = true }
@@ -398,11 +387,12 @@ internal fun AccountKeysManagerSection(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .portaGroupRow()
                         .heightIn(min = 68.dp)
                         .clickable(
                             enabled = !busy,
                             interactionSource = rowSrc,
-                            indication = PortaLiquidIndication(colors.isDark),
+                            indication = androidx.compose.foundation.LocalIndication.current,
                             role = Role.Button,
                         ) {
                             PortaHaptics.tick(view)
@@ -417,39 +407,38 @@ internal fun AccountKeysManagerSection(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2)) {
                             Text(
                                 text = key.groupName.ifBlank { "默认分组" },
-                                color = if (active) colors.accent else colors.text,
-                                style = PortaType.label,
-                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) colors.primary else colors.text,
+                                style = PortaType.titleMedium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f, fill = false),
                             )
-                            MonoTag(
+                            StudioBadge(
                                 text = String.format(Locale.US, "%.2fx", key.rateMultiplier),
-                                fg = colors.copperText,
-                                bg = colors.copperSoft,
+                                fg = colors.money,
+                                bg = colors.moneyContainer,
                             )
                         }
                         Spacer(Modifier.height(2.dp))
                         Text(
                             text = key.name.ifBlank { "密钥 #${key.id}" },
-                            color = colors.subText,
-                            style = PortaType.caption,
+                            color = colors.textSecondary,
+                            style = PortaType.bodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = key.masked,
-                            color = colors.textMono.copy(alpha = 0.72f),
-                            style = PortaType.mono,
+                            color = colors.textTertiary,
+                            style = PortaType.code,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                     if (active) {
-                        HexMark(size = 20.dp, color = colors.accent, checked = true)
+                        Icon(Icons.Rounded.Check, contentDescription = "当前通道", tint = colors.primary, modifier = Modifier.size(20.dp))
                     } else {
-                        Icon(Icons.Rounded.ChevronRight, null, tint = colors.subText.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
+                        Icon(Icons.Rounded.ChevronRight, null, tint = colors.textTertiary, modifier = Modifier.size(20.dp))
                     }
                 }
                 if (idx < account.keys.lastIndex) {
@@ -460,8 +449,9 @@ internal fun AccountKeysManagerSection(
 
         if (account.availableGroups.isNotEmpty()) {
             Spacer(Modifier.height(PortaSpacing.space3))
-            StudioTextButton(
-                text = "新建分组专用通道",
+            PortaButton(
+                text = "新建专用通道",
+                variant = PortaButtonVariant.OUTLINED,
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth(),
             ) { showCreateDialog = true }

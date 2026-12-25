@@ -1,5 +1,6 @@
 package com.hlhaya.porta.ui.components
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,24 +16,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 
 /**
- * Precision single-container grouped list (Visual Spec v1 §3.3):
- * One rounded `panel` container with `radiusL` (20dp) + `0.5dp` hairline border, zero shadows.
- * Internal rows sit flush and are separated by `GroupDivider` (0.5dp hairline indented to text start).
+ * Adaptive grouped card stack:
+ * - In Day / Night / Custom (`shapes.seamGap > 0.dp`): Frameless linked cards — outer `l` (20dp) corners,
+ *   inner `seamShape` (4dp) corners per row via `portaGroupRow()`, and `3dp` physical background gap (`GroupDivider`), zero `1dp` borders!
+ * - In Hidden Terminal (`shapes.seamGap == 0.dp`): Sharp `0dp` `surface` container with `1dp` phosphor `groupBorder` and `1dp` `outline` dividers.
  */
 @Composable
 fun LinkedGroup(
@@ -40,62 +43,81 @@ fun LinkedGroup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    val isFramelessLinked = shapes.seamGap > 0.dp
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(PortaSpacing.shapeL)
-            .background(colors.panel)
-            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL),
+            .clip(shapes.l)
+            .then(
+                if (isFramelessLinked) Modifier
+                else Modifier
+                    .background(colors.surface)
+                    .then(
+                        if (colors.groupBorder != Color.Transparent) Modifier.border(1.dp, colors.groupBorder, shapes.l)
+                        else Modifier
+                    )
+            ),
         content = content,
     )
 }
 
 /**
- * Hairline 0.5dp row divider indented to the start of row text (`52dp` when leading 20dp icon is present).
+ * Applies the `4dp` inner-seam card slice surface in rounded modes (intersecting with `LinkedGroup`'s outer `20dp` clip
+ * so first/last outer corners are 20dp and inner seams are 4dp!), while remaining transparent inside Terminal's 1dp box.
+ */
+fun Modifier.portaGroupRow(): Modifier = composed {
+    val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
+    if (shapes.seamGap > 0.dp) {
+        this.clip(shapes.seamShape).background(colors.surface)
+    } else {
+        this
+    }
+}
+
+/**
+ * In Day / Night / Custom: `3.dp` physical background gap separating frameless linked card slices.
+ * In Hidden Terminal: `1.dp` `outline` phosphor horizontal rule.
  */
 @Composable
 fun GroupDivider(
     hasIcon: Boolean = true,
-    insetStart: Dp = if (hasIcon) 52.dp else PortaSpacing.space4,
+    insetStart: Dp = if (hasIcon) 56.dp else PortaSpacing.gutter,
 ) {
     val colors = LocalPortaColors.current
-    HorizontalDivider(
-        modifier = Modifier.padding(start = insetStart),
-        thickness = PortaSpacing.hairline,
-        color = colors.hairline,
-    )
+    val shapes = LocalPortaShapes.current
+    if (shapes.seamGap > 0.dp) {
+        Spacer(Modifier.fillMaxWidth().height(shapes.seamGap))
+    } else {
+        HorizontalDivider(
+            modifier = Modifier.padding(start = insetStart),
+            thickness = 1.dp,
+            color = colors.outline,
+        )
+    }
 }
 
-/**
- * Quiet section header above a `LinkedGroup` (Visual Spec v1 §3.3 & §6.5).
- * Uses neutral `subText` + Medium; switches to `monoMicro` + optional English label in Terminal Night.
- */
 @Composable
 fun GroupSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
-    terminalTag: String? = null,
-    topPadding: Dp = PortaSpacing.space6,
+    @Suppress("UNUSED_PARAMETER") terminalTag: String? = null,
+    topPadding: Dp = PortaSpacing.sectionGap,
 ) {
     val colors = LocalPortaColors.current
-    val displayText = if (colors.isTerminalDark && !terminalTag.isNullOrBlank()) terminalTag else title
     Text(
-        text = displayText,
-        color = colors.subText,
-        style = if (colors.isTerminalDark) PortaType.monoMicro else PortaType.caption,
-        fontWeight = FontWeight.Medium,
+        text = title,
+        color = colors.textSecondary,
+        style = PortaType.labelMedium,
         modifier = modifier.padding(
-            start = PortaSpacing.space1,
+            start = 4.dp,
             top = topPadding,
-            bottom = PortaSpacing.space2,
+            bottom = PortaSpacing.headerToContent,
         ),
     )
 }
 
-/**
- * Navigation row inside a `LinkedGroup`.
- * Minimum height 56dp (single-line) / 68dp (with summary), monochrome 20dp `colors.icon`.
- */
 @Composable
 fun GroupNavRow(
     title: String,
@@ -103,51 +125,54 @@ fun GroupNavRow(
     icon: ImageVector? = null,
     badge: String? = null,
     badgeTint: Color? = null,
-    monoBadge: Boolean = false,
+    @Suppress("UNUSED_PARAMETER") monoBadge: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
     val view = LocalView.current
     val src = remember { MutableInteractionSource() }
-    val minH = if (summary.isNotBlank()) 68.dp else 56.dp
+    val indication = LocalIndication.current
+    val hasSummary = summary.isNotBlank()
+    val minH = if (hasSummary) 64.dp else 56.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .portaGroupRow()
             .heightIn(min = minH)
             .clickable(
                 interactionSource = src,
-                indication = PortaLiquidIndication(colors.isDark),
+                indication = indication,
                 role = Role.Button,
             ) {
                 PortaHaptics.tick(view)
                 onClick()
             }
-            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            .padding(horizontal = PortaSpacing.gutter, vertical = PortaSpacing.rowPaddingV),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f).padding(end = PortaSpacing.space3),
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(PortaSpacing.space4))
+                Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column {
                 Text(
                     text = title,
                     color = colors.text,
-                    style = PortaType.label,
+                    style = if (hasSummary) PortaType.titleMedium else PortaType.bodyLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (summary.isNotBlank()) {
+                if (hasSummary) {
                     Spacer(Modifier.height(2.dp))
                     Text(
                         text = summary,
-                        color = colors.subText,
-                        style = PortaType.caption,
+                        color = colors.textSecondary,
+                        style = PortaType.bodyMedium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -156,28 +181,27 @@ fun GroupNavRow(
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (!badge.isNullOrBlank()) {
-                val fg = badgeTint ?: colors.accent
-                val bg = if (fg == colors.copperText) colors.copperSoft else fg.copy(alpha = 0.12f)
-                if (monoBadge) {
-                    MonoTag(badge, fg = fg, bg = bg)
-                } else {
-                    StudioBadge(badge, fg = fg, bg = bg)
+                val fg = badgeTint ?: colors.primary
+                val bg = when (fg) {
+                    colors.money -> colors.moneyContainer
+                    colors.primary -> colors.primaryContainer
+                    colors.danger -> colors.dangerContainer
+                    else -> fg.copy(alpha = 0.14f)
                 }
-                Spacer(Modifier.width(PortaSpacing.space2))
+                val resolvedFg = if (fg == colors.primary) colors.onPrimaryContainer else fg
+                StudioBadge(badge, fg = resolvedFg, bg = bg)
+                Spacer(Modifier.width(PortaSpacing.inline))
             }
             Icon(
                 Icons.Rounded.ChevronRight,
                 contentDescription = null,
-                tint = colors.subText.copy(alpha = 0.55f),
-                modifier = Modifier.size(18.dp),
+                tint = colors.textTertiary,
+                modifier = Modifier.size(20.dp),
             )
         }
     }
 }
 
-/**
- * Toggle switch row inside a `LinkedGroup` with single merged TalkBack switch semantics.
- */
 @Composable
 fun GroupSwitchRow(
     title: String,
@@ -190,42 +214,45 @@ fun GroupSwitchRow(
     val colors = LocalPortaColors.current
     val view = LocalView.current
     val src = remember { MutableInteractionSource() }
-    val minH = if (summary.isNotBlank()) 68.dp else 56.dp
+    val indication = LocalIndication.current
+    val hasSummary = summary.isNotBlank()
+    val minH = if (hasSummary) 64.dp else 56.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .portaGroupRow()
             .heightIn(min = minH)
             .toggleable(
                 value = checked,
                 enabled = enabled,
                 role = Role.Switch,
                 interactionSource = src,
-                indication = PortaLiquidIndication(colors.isDark),
+                indication = indication,
             ) {
                 PortaHaptics.tick(view)
                 onCheckedChange(it)
             }
-            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            .padding(horizontal = PortaSpacing.gutter, vertical = PortaSpacing.rowPaddingV),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f).padding(end = PortaSpacing.space3),
+            modifier = Modifier.weight(1f).padding(end = 12.dp),
         ) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(PortaSpacing.space4))
+                Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column {
                 Text(
                     text = title,
-                    color = if (enabled) colors.text else colors.subText,
-                    style = PortaType.label,
+                    color = if (enabled) colors.text else colors.textTertiary,
+                    style = if (hasSummary) PortaType.titleMedium else PortaType.bodyLarge,
                 )
-                if (summary.isNotBlank()) {
+                if (hasSummary) {
                     Spacer(Modifier.height(2.dp))
-                    Text(text = summary, color = colors.subText, style = PortaType.caption)
+                    Text(text = summary, color = colors.textSecondary, style = PortaType.bodyMedium)
                 }
             }
         }
@@ -233,9 +260,6 @@ fun GroupSwitchRow(
     }
 }
 
-/**
- * Segmented control row inside a `LinkedGroup`.
- */
 @Composable
 fun <T> GroupSegmentRow(
     title: String,
@@ -246,25 +270,27 @@ fun <T> GroupSegmentRow(
     onSelect: (T) -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val hasSummary = summary.isNotBlank()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            .portaGroupRow()
+            .padding(horizontal = PortaSpacing.gutter, vertical = PortaSpacing.rowPaddingV),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
-                Icon(icon, contentDescription = null, tint = colors.icon, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(PortaSpacing.space4))
+                Icon(icon, contentDescription = null, tint = colors.textSecondary, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(16.dp))
             }
             Column {
-                Text(title, color = colors.text, style = PortaType.label)
-                if (summary.isNotBlank()) {
+                Text(title, color = colors.text, style = if (hasSummary) PortaType.titleMedium else PortaType.bodyLarge)
+                if (hasSummary) {
                     Spacer(Modifier.height(2.dp))
-                    Text(summary, color = colors.subText, style = PortaType.caption)
+                    Text(summary, color = colors.textSecondary, style = PortaType.bodyMedium)
                 }
             }
         }
-        Spacer(Modifier.height(PortaSpacing.space3))
+        Spacer(Modifier.height(12.dp))
         PortaSlidingSegment(
             options = options,
             selected = selected,

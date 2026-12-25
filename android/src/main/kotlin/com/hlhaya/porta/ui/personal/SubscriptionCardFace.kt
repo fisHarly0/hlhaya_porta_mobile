@@ -46,32 +46,27 @@ import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.tnum
 import kotlinx.coroutines.launch
 
-internal fun cardAccentColor(kind: String, isDark: Boolean): Color = when (kind) {
-    "checkin" -> if (isDark) Color(0xFF67E8F9) else Color(0xFF0E7490)
-    "monthly" -> if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
-    "unlimited" -> if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
-    else -> if (isDark) Color(0xFF6EE7B7) else Color(0xFF047857) // pass
+internal fun cardAccentColor(kind: String, colors: com.hlhaya.porta.ui.theme.PortaColors): Color = when (kind) {
+    "checkin" -> colors.info
+    "monthly", "unlimited" -> colors.money
+    else -> colors.primary
 }
 
-internal fun cardBorderBrush(kind: String, isDark: Boolean, accent: Color): Brush =
+internal fun cardBorderBrush(kind: String, colors: com.hlhaya.porta.ui.theme.PortaColors, accent: Color): Brush =
     if (kind == "unlimited") {
-        val gold1 = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
-        val gold2 = if (isDark) Color(0xFFF59E0B) else Color(0xFFD97706)
-        val gold3 = if (isDark) Color(0xFFB45309) else Color(0xFF92400E)
+        val gold1 = colors.money
+        val gold2 = colors.warning
+        val gold3 = colors.money.copy(alpha = 0.65f)
         Brush.linearGradient(listOf(gold1, gold3, gold1, gold3, gold2))
     } else {
         Brush.linearGradient(listOf(accent.copy(alpha = 0.42f), accent.copy(alpha = 0.28f)))
     }
 
-internal fun cardSurfaceBrush(kind: String, isDark: Boolean, panel: Color, bg: Color): Brush =
+internal fun cardSurfaceBrush(kind: String, colors: com.hlhaya.porta.ui.theme.PortaColors): Brush =
     if (kind == "unlimited") {
-        if (isDark) {
-            Brush.linearGradient(listOf(Color(0xFF2B1C06), panel, bg))
-        } else {
-            Brush.linearGradient(listOf(Color(0xFFFFF8E6), panel, panel))
-        }
+        Brush.linearGradient(listOf(colors.moneyContainer, colors.surface, colors.bg))
     } else {
-        Brush.linearGradient(listOf(panel, panel))
+        Brush.linearGradient(listOf(colors.surface, colors.surface))
     }
 
 /**
@@ -94,8 +89,8 @@ fun SubscriptionCardFace(
     val isUnlimited = plan.kind == "unlimited"
     val isActive = period.status == "active"
 
-    val accent = cardAccentColor(plan.kind, isDark)
-    val gold1 = if (isDark) Color(0xFFFCD34D) else Color(0xFFB45309)
+    val accent = cardAccentColor(plan.kind, colors)
+    val gold1 = colors.money
 
     // Unlimited card low-frequency animations matching CSS: 12s sheen + 6s title glint
     val unlimitedSheen = if (isUnlimited && isActive && motion.enabled) {
@@ -133,8 +128,8 @@ fun SubscriptionCardFace(
     }
 
     val cardAlpha = if (period.status in listOf("scheduled", "expired", "revoked")) 0.64f else 1f
-    val borderBrush = cardBorderBrush(plan.kind, isDark, accent)
-    val surfaceBrush = cardSurfaceBrush(plan.kind, isDark, colors.panel, colors.bg)
+    val borderBrush = cardBorderBrush(plan.kind, colors, accent)
+    val surfaceBrush = cardSurfaceBrush(plan.kind, colors)
     val serial = remember(plan.id, period.periodId) {
         "${plan.id.toString().padStart(4, '0')}-${period.periodId.toString().padStart(6, '0')}"
     }
@@ -196,9 +191,9 @@ fun SubscriptionCardFace(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
                                 Color.Transparent,
-                                Color(0xFFFFECB4).copy(alpha = 0.14f * alphaFactor),
-                                Color(0xFFFFF8E1).copy(alpha = 0.24f * alphaFactor),
-                                Color(0xFFFFECB4).copy(alpha = 0.14f * alphaFactor),
+                                gold1.copy(alpha = 0.14f * alphaFactor),
+                                Color.White.copy(alpha = 0.22f * alphaFactor),
+                                gold1.copy(alpha = 0.14f * alphaFactor),
                                 Color.Transparent,
                             ),
                             startX = bandX,
@@ -264,7 +259,7 @@ fun SubscriptionCardFace(
                             unlimitedGlint > 0.85f -> 1f - (unlimitedGlint - 0.85f) / 0.15f
                             else -> 0f
                         }
-                        val hiColor = if (isDark) Color(0xFFFFF7DC) else Color(0xFFD97706)
+                        val hiColor = colors.warning
                         val titleBrush = Brush.horizontalGradient(
                             colorStops = arrayOf(
                                 0f to gold1,
@@ -400,9 +395,9 @@ internal fun GroupSubscriptionCard(sub: GroupSubscriptionItem, onRenewByCode: ()
         rows.forEach { (label, used, limit) ->
             val ratio = (used / limit).toFloat().coerceIn(0f, 1f)
             val barColor = when {
-                ratio >= 0.90f -> colors.error
-                ratio >= 0.70f -> Color(0xFFF59E0B)
-                else -> colors.accent
+                ratio >= 0.90f -> colors.danger
+                ratio >= 0.70f -> colors.warning
+                else -> colors.primary
             }
             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

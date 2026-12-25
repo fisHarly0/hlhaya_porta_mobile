@@ -20,12 +20,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
+import com.hlhaya.porta.ui.components.PortaBottomSheet
+import com.hlhaya.porta.ui.components.PortaInlineNotice
 import com.hlhaya.porta.ui.components.PortaSlidingSegment
 import com.hlhaya.porta.ui.components.StudioDialog
-import com.hlhaya.porta.ui.components.StudioIconButton
 import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSnapshot
 import com.hlhaya.porta.ui.theme.PortaType
@@ -46,51 +48,36 @@ fun ServiceConfigDialog(
     var needsConfirm by remember { mutableStateOf(false) }
 
     StudioDialog(onDismiss = onDismiss) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("模型服务连接", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
-            StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
-        }
+        Text("自定义服务连接", color = colors.text, style = PortaType.titleMedium)
         Spacer(Modifier.height(6.dp))
         Text(
-            "仅支持 HTTPS 端点，凭据只保存在本机硬件加密空间。更换服务或密钥时会先征得你的确认再隔离旧会话。",
-            color = colors.subText,
-            style = PortaType.caption,
+            "仅支持 HTTPS 端点，凭据保存在本机硬件加密空间。更换服务或密钥时会先征得确认再隔离旧会话。",
+            color = colors.textSecondary,
+            style = PortaType.bodyMedium,
         )
-        Spacer(Modifier.height(12.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("服务地址", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = url, onValueChange = { url = it }, placeholder = "https://api.hlhaya.cn/v1")
-            Text("API Key（个人密钥）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(14.dp))
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            StudioTextField(value = url, onValueChange = { url = it }, label = "服务地址", placeholder = "https://api.hlhaya.cn/v1")
             StudioTextField(
                 value = key,
                 onValueChange = { key = it },
+                label = "个人密钥",
                 placeholder = "sk-...",
                 visualTransformation = PasswordVisualTransformation(),
             )
-            Text("默认模型名称", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = model, onValueChange = { model = it }, placeholder = "例如：gpt-4o / claude-sonnet-4")
+            StudioTextField(value = model, onValueChange = { model = it }, label = "默认模型", placeholder = "例如：gpt-4o / claude-sonnet-4")
         }
         if (needsConfirm) {
-            Spacer(Modifier.height(10.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(colors.errorSoft)
-                    .padding(12.dp),
-            ) {
-                Text(
-                    "检测到服务地址或密钥变更。点击「确认替换并清空旧记录」将隔离并清理本机旧会话。",
-                    color = colors.error,
-                    style = PortaType.caption,
-                )
-            }
+            Spacer(Modifier.height(12.dp))
+            PortaInlineNotice(
+                message = "检测到服务或密钥变更。继续替换将隔离并清理本机旧会话。",
+            )
         }
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(18.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
+            StudioPillButton("取消", primary = false, outlined = true, modifier = Modifier.weight(1f), onClick = onDismiss)
             StudioPillButton(
-                text = if (needsConfirm) "确认替换" else "保存连接",
+                text = if (needsConfirm) "替换并隔离旧会话" else "保存连接",
                 danger = needsConfirm,
                 enabled = url.isNotBlank() && key.isNotBlank() && model.isNotBlank(),
                 modifier = Modifier.weight(1f),
@@ -119,6 +106,7 @@ fun ModelProtocolDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val view = LocalView.current
     var modelName by remember(snapshot.model) { mutableStateOf(snapshot.model) }
     val existing = snapshot.profiles[modelName]
@@ -131,20 +119,17 @@ fun ModelProtocolDialog(
     var inputPrice by remember(modelName) { mutableStateOf(existingPrice?.input?.toString() ?: "") }
     var outputPrice by remember(modelName) { mutableStateOf(existingPrice?.output?.toString() ?: "") }
 
-    StudioDialog(onDismiss = onDismiss) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("协议方言与本机单价", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
-            StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
-        }
-        Spacer(Modifier.height(10.dp))
+    PortaBottomSheet(
+        onDismiss = onDismiss,
+        title = "协议方言与本机单价",
+    ) {
         Column(
-            modifier = Modifier.fillMaxWidth().heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("目标模型 ID", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = modelName, onValueChange = { modelName = it }, placeholder = "输入模型名称")
+            StudioTextField(value = modelName, onValueChange = { modelName = it }, label = "目标模型名称", placeholder = "输入模型名称")
 
-            Text("请求协议（仅自定义服务生效）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
+            Text("请求协议（仅自定义服务生效）", color = colors.textSecondary, style = PortaType.labelMedium)
             val protoRows = listOf(
                 listOf("CHAT" to "Chat", "DEEPSEEK" to "DeepSeek", "RESPONSES" to "Responses"),
                 listOf("ANTHROPIC" to "Anthropic", "GEMINI" to "Gemini"),
@@ -157,21 +142,20 @@ fun ModelProtocolDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(if (active) colors.accent else colors.panelHi)
+                                    .clip(shapes.s)
+                                    .background(if (active) colors.primaryContainer else colors.surfaceContainer)
                                     .clickable {
                                         PortaHaptics.tick(view)
                                         protocol = proto
                                         if (proto == "ANTHROPIC" && maxOutput.isBlank()) maxOutput = "4096"
                                     }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 9.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (active) colors.onAccent else colors.subText,
-                                    style = PortaType.caption,
-                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) colors.onPrimaryContainer else colors.textSecondary,
+                                    style = PortaType.labelMedium,
                                     maxLines = 1,
                                 )
                             }

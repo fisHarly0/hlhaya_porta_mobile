@@ -9,12 +9,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -28,13 +28,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
+import com.hlhaya.porta.ui.theme.tnum
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Pointy-top regular hexagon matching the Porta logo's inner hexagon geometry. */
+/** Pointy-top regular hexagon matching the Porta logo's inner hexagon geometry (preserved brand asset). */
 val HexShape = GenericShape { size, _ ->
     val cx = size.width / 2f
     val cy = size.height / 2f
@@ -49,15 +51,13 @@ val HexShape = GenericShape { size, _ ->
 }
 
 /**
- * Signature brand cursor mark (Visual Spec v1 §4.1):
- * Hard-cut 530ms ON / 530ms OFF terminal blink via graphicsLayer (zero recompositions).
- * Steady ON when system or user reduced-motion is enabled.
+ * Streaming cursor bar (only used as live streaming caret; steady ON when reduced-motion is enabled).
  */
 @Composable
 fun CursorMark(
     modifier: Modifier = Modifier,
-    color: Color = LocalPortaColors.current.accent,
-    vertical: Boolean = false,
+    color: Color = LocalPortaColors.current.primary,
+    vertical: Boolean = true,
 ) {
     val motion = LocalPortaMotion.current
     val blinkAlpha = if (motion.enabled) {
@@ -78,49 +78,58 @@ fun CursorMark(
     if (vertical) {
         Box(
             modifier = modifier
-                .size(width = 2.dp, height = 14.dp)
+                .size(width = 2.dp, height = 15.dp)
                 .graphicsLayer { alpha = blinkAlpha }
                 .background(color),
         )
     } else {
-        Text(
-            text = "_",
-            color = color,
-            style = PortaType.mono,
-            fontWeight = FontWeight.Bold,
-            modifier = modifier.graphicsLayer { alpha = blinkAlpha },
+        Box(
+            modifier = modifier
+                .size(width = 8.dp, height = 2.dp)
+                .graphicsLayer { alpha = blinkAlpha }
+                .background(color),
         )
     }
 }
 
 /**
- * Terminal-style status line (e.g. `thinking_`, `loading_`, `streaming_`) paired with CursorMark.
+ * Calm localized inline progress indicator replacing old English `loading_` / `thinking_` terminal lines.
  */
 @Composable
 fun TerminalStatusLine(
     label: String,
     modifier: Modifier = Modifier,
     preview: String = "",
-    color: Color = LocalPortaColors.current.accent,
+    color: Color = LocalPortaColors.current.primary,
 ) {
     val colors = LocalPortaColors.current
+    val localized = when (label.trim().lowercase()) {
+        "loading", "loading_" -> "正在加载"
+        "thinking", "thinking_" -> "思考中"
+        "streaming", "streaming_" -> "正在回复"
+        else -> label.removeSuffix("_")
+    }
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(PortaSpacing.inline),
     ) {
-        Text(
-            text = label,
+        CircularProgressIndicator(
             color = color,
-            style = PortaType.mono,
+            strokeWidth = 2.dp,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            text = localized,
+            color = colors.textSecondary,
+            style = PortaType.bodyMedium,
             maxLines = 1,
         )
-        CursorMark(color = color)
         if (preview.isNotBlank()) {
-            Spacer(Modifier.width(PortaSpacing.space2))
             Text(
                 text = preview,
-                color = colors.subText,
-                style = PortaType.caption,
+                color = colors.textTertiary,
+                style = PortaType.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
@@ -130,18 +139,17 @@ fun TerminalStatusLine(
 }
 
 /**
- * Signature pointy-top hexagon mark (Visual Spec v1 §4.2):
- * Used for selection indicators, branch nodes, and avatar frames. Stroke width 1.5dp.
+ * Signature pointy-top hexagon mark preserved exclusively for brand identity and avatars (DESIGN.md §0).
  */
 @Composable
 fun HexMark(
     modifier: Modifier = Modifier,
     size: Dp = 18.dp,
-    color: Color = LocalPortaColors.current.accent,
+    color: Color = LocalPortaColors.current.primary,
     filled: Boolean = false,
     checked: Boolean = false,
     strokeWidth: Dp = 1.5.dp,
-    checkColor: Color = LocalPortaColors.current.onAccent,
+    checkColor: Color = LocalPortaColors.current.onPrimary,
 ) {
     Canvas(modifier = modifier.size(size)) {
         val cx = this.size.width / 2f
@@ -178,19 +186,19 @@ fun HexMark(
 }
 
 /**
- * Hexagonal monogram avatar frame replacing generic circles (Visual Spec v1 §4.2 & §6.3).
+ * Hexagonal monogram avatar frame.
  */
 @Composable
 fun HexAvatar(
     name: String,
     modifier: Modifier = Modifier,
-    size: Dp = 42.dp,
+    size: Dp = 40.dp,
     official: Boolean = true,
 ) {
     val colors = LocalPortaColors.current
     val initial = name.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "H"
-    val bg = if (official) colors.accentSoft else colors.panelHi
-    val fg = if (official) colors.accent else colors.text
+    val bg = if (official) colors.primaryContainer else colors.surfaceContainerHigh
+    val fg = if (official) colors.onPrimaryContainer else colors.text
     Box(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center,
@@ -201,18 +209,19 @@ fun HexAvatar(
                 .clip(HexShape)
                 .background(bg),
         )
-        HexMark(size = size, color = fg.copy(alpha = if (official) 0.55f else 0.28f), strokeWidth = 1.5.dp)
+        HexMark(size = size, color = colors.primary.copy(alpha = if (official) 0.42f else 0.22f), strokeWidth = 1.dp)
         Text(
             text = initial,
             color = fg,
-            style = if (size >= 38.dp) PortaType.body else PortaType.caption,
+            style = if (size >= 38.dp) PortaType.titleMedium else PortaType.labelMedium,
             fontWeight = FontWeight.SemiBold,
         )
     }
 }
 
 /**
- * Monospace status / numeric tag (Visual Spec v1 §4.3): e.g. `[ ONLINE ]`, `1.00x`, `CNY`.
+ * Restyled v2 badge replacing decorative monospace tags (DESIGN.md §0 & §8):
+ * strips `[ ]` brackets, uses `xs` (6dp) corners and clean `labelMedium` with `tnum` alignment.
  */
 @Composable
 fun MonoTag(
@@ -221,16 +230,18 @@ fun MonoTag(
     bg: Color,
     modifier: Modifier = Modifier,
 ) {
+    val shapes = LocalPortaShapes.current
+    val cleaned = text.trim().removePrefix("[").removeSuffix("]").trim()
     Box(
         modifier = modifier
-            .clip(PortaSpacing.shapeS)
+            .clip(shapes.xs)
             .background(bg)
-            .padding(horizontal = PortaSpacing.space2, vertical = 3.dp),
+            .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
-            text = text,
+            text = cleaned,
             color = fg,
-            style = PortaType.monoMicro,
+            style = PortaType.labelMedium.tnum(),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

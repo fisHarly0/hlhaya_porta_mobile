@@ -11,7 +11,7 @@ import org.json.*;
  */
 final class OfficialAccountOps {
     static int sendVerifyCode(String rawEmail) throws Exception {
-        String email = OfficialHttp.sanitizeInput(rawEmail);
+        String email = OfficialHttp.sanitizeEmail(rawEmail);
         if (email.isEmpty() || !email.contains("@")) {
             throw new Relay.Problem("请输入有效的邮箱地址。");
         }
@@ -26,7 +26,7 @@ final class OfficialAccountOps {
     static JSONObject register(
         String rawEmail, String password, String verifyCode, String promoCode, String acceptedRevision
     ) throws Exception {
-        String email = OfficialHttp.sanitizeInput(rawEmail);
+        String email = OfficialHttp.sanitizeEmail(rawEmail);
         if (email.isEmpty() || !email.contains("@")) throw new Relay.Problem("请输入有效的邮箱地址。");
         if (password == null || password.length() < 6) throw new Relay.Problem("请设置至少 6 位登录密码。");
         String code = OfficialHttp.sanitizeInput(verifyCode);
@@ -40,7 +40,7 @@ final class OfficialAccountOps {
             .put("password", password)
             .put("verify_code", code);
         if (!promo.isEmpty()) body.put("promo_code", promo);
-        return OfficialHttp.requestObject("POST", "/api/v1/auth/register", body, null, null, cookie);
+        return OfficialHttp.requestAuthPost("/api/v1/auth/register", body, cookie);
     }
 
     static final class RedeemResult {
@@ -227,6 +227,53 @@ final class OfficialAccountOps {
         if (raw == null || raw.isEmpty()) return "";
         if (raw.length() <= 8) return "••••" + raw.substring(Math.max(0, raw.length() - 2));
         return raw.substring(0, Math.min(4, raw.length())) + "····" + raw.substring(raw.length() - 4);
+    }
+
+    static JSONObject buildSnapshot(
+        boolean signedIn, boolean requires2FA, String maskedEmail, String email, String username,
+        String balanceText, long activeKeyId, List<OfficialAccount.KeyEntry> keys,
+        List<OfficialAccount.GroupEntry> groups, OfficialHttp.AgreementInfo agreement,
+        JSONObject siteUsage, JSONArray redeemHistory
+    ) throws JSONException {
+        JSONObject out = new JSONObject()
+            .put("signedIn", signedIn).put("requires2FA", requires2FA)
+            .put("maskedEmail", maskedEmail).put("email", email).put("username", username)
+            .put("balanceText", balanceText).put("activeKeyId", activeKeyId);
+        JSONArray kArr = new JSONArray();
+        for (OfficialAccount.KeyEntry k : keys) {
+            kArr.put(new JSONObject()
+                .put("id", k.id).put("name", k.name).put("masked", k.masked)
+                .put("groupId", k.groupId).put("groupName", k.groupName)
+                .put("rateMultiplier", k.rateMultiplier).put("status", k.status)
+                .put("active", k.id == activeKeyId));
+        }
+        JSONArray gArr = new JSONArray();
+        for (OfficialAccount.GroupEntry g : groups) {
+            gArr.put(new JSONObject()
+                .put("id", g.id).put("name", g.name).put("platform", g.platform).put("rateMultiplier", g.rateMultiplier));
+        }
+        return out.put("keys", kArr).put("availableGroups", gArr)
+            .put("agreement", agreement.toJson())
+            .put("siteUsage", siteUsage).put("redeemHistory", redeemHistory);
+    }
+
+    static OfficialAccount.KeyEntry createRemoteKey(
+        String token, String rawName, long groupId, List<OfficialAccount.GroupEntry> currentGroups
+    ) throws Exception {
+        String cleanName = rawName == null ? "" : rawName.trim();
+        if (cleanName.isEmpty()) cleanName = "Porta Mobile";
+        if (cleanName.length() > 64) cleanName = cleanName.substring(0, 64);
+        JSONObject body = new JSONObject().put("name", cleanName);
+        if (groupId > 0L) body.put("group_id", groupId);
+        String idem = "porta-mobile-" + UUID.randomUUID().toString();
+        JSONObject created = OfficialHttp.requestObject("POST", "/api/v1/keys", body, token, idem);
+        Map<Long, OfficialAccount.GroupEntry> groupById = new HashMap<>();
+        for (OfficialAccount.GroupEntry g : currentGroups) groupById.put(g.id, g);
+        OfficialAccount.KeyEntry entry = parseKey(created, groupById);
+        if (entry == null || entry.rawKey.isEmpty()) {
+            throw new Relay.Problem("密钥已创建但未返回可用凭证，请刷新列表。");
+        }
+        return entry;
     }
 
     private static double safeNum(double v) { return Double.isFinite(v) && v >= 0 ? v : 0.0; }

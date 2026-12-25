@@ -1,11 +1,14 @@
 package com.hlhaya.porta.ui
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import com.hlhaya.porta.PortaApplication
 import com.hlhaya.porta.PortaController
 
 class MainActivity : ComponentActivity() {
@@ -13,19 +16,76 @@ class MainActivity : ComponentActivity() {
     private val external = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         controller.result(it.resultCode, it.data)
     }
+
+    private fun bindLauncher() {
+        controller.setLaunch { request, code ->
+            if (code == 0) startActivity(request) else external.launch(request)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        controller = PortaController(this) { request, code ->
-            if (code == 0) startActivity(request) else external.launch(request)
-        }
-        controller.callback(intent.dataString)
+        controller = PortaApplication.controller(this)
+        LaunchContinuity.install(this, controller)
+        bindLauncher()
+        handleIncomingIntent(intent)
         setContent { PortaApp(controller) }
     }
+
+    override fun onResume() {
+        super.onResume()
+        bindLauncher()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        controller.callback(intent.dataString)
+        setIntent(intent)
+        handleIncomingIntent(intent)
     }
-    override fun onPause() { controller.pause(); super.onPause() }
-    override fun onDestroy() { controller.close(); super.onDestroy() }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        when (intent.action) {
+            Intent.ACTION_VIEW -> controller.callback(intent.dataString)
+            Intent.ACTION_SEND -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                val uri = getStreamUri(intent, Intent.EXTRA_STREAM)
+                if (!text.isNullOrBlank() || uri != null) {
+                    controller.importSharedContent(text, uri)
+                }
+            }
+            Intent.ACTION_SEND_MULTIPLE -> {
+                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                val uri = getStreamUriList(intent)?.firstOrNull()
+                if (!text.isNullOrBlank() || uri != null) {
+                    controller.importSharedContent(text, uri)
+                }
+            }
+        }
+        if (intent.getStringExtra("porta_action") == "new_chat") {
+            intent.removeExtra("porta_action")
+            controller.newChat()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun getStreamUri(intent: Intent, key: String): Uri? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(key, Uri::class.java)
+        else intent.getParcelableExtra(key)
+
+    @Suppress("DEPRECATION")
+    private fun getStreamUriList(intent: Intent): ArrayList<Uri>? =
+        if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        else intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+
+    override fun onPause() {
+        controller.pause()
+        super.onPause()
+    }
+
+    override fun onDestroy() {
+        controller.setLaunch(null)
+        super.onDestroy()
+    }
 }

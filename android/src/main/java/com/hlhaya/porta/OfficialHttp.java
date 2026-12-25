@@ -20,6 +20,13 @@ final class OfficialHttp {
         return raw.replaceAll("[\\u00A0\\u200B-\\u200D\\uFEFF]", "").trim();
     }
 
+    static String sanitizeEmail(String raw) {
+        String s = sanitizeInput(raw);
+        if (s.isEmpty()) return "";
+        return s.replace('＠', '@').replace('。', '.').replace('．', '.')
+            .replaceAll("\\s+", "").toLowerCase(Locale.ROOT);
+    }
+
     static String describeNetworkError(Exception error, String fallback) {
         if (error instanceof Relay.Problem) return error.getMessage();
         if (error instanceof java.net.SocketTimeoutException) {
@@ -37,10 +44,31 @@ final class OfficialHttp {
         return fallback;
     }
 
-    private static boolean isTransientSocketError(Exception e) {
+    static boolean isTransientSocketError(Exception e) {
         return e instanceof EOFException
             || e instanceof java.net.SocketException
             || e instanceof javax.net.ssl.SSLHandshakeException;
+    }
+
+    static JSONObject requestAuthPost(String path, JSONObject body, String cookie) throws Exception {
+        try {
+            return requestObject("POST", path, body, null, null, cookie);
+        } catch (Exception first) {
+            if (!isTransientSocketError(first)) throw first;
+            try { Thread.sleep(250L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw first; }
+            return requestObject("POST", path, body, null, null, cookie);
+        }
+    }
+
+    static JSONObject postAuthRefresh(String refreshToken) throws Exception {
+        JSONObject body = new JSONObject().put("refresh_token", refreshToken);
+        try {
+            return requestObject("POST", "/api/v1/auth/refresh", body, null, null, null);
+        } catch (IOException first) {
+            // HyperOS GreezeManager unfreezes UID sockets ~200-400ms after screen unlock; pause briefly and retry once.
+            try { Thread.sleep(350L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw first; }
+            return requestObject("POST", "/api/v1/auth/refresh", body, null, null, null);
+        }
     }
 
     static final class RawResponse {
@@ -119,8 +147,8 @@ final class OfficialHttp {
         RawResponse res;
         try {
             res = sendHttp("POST", "/api/v1/auth/login-agreement/accept", body, null, null, null);
-        } catch (Exception first) {
-            if (!isTransientSocketError(first)) throw first;
+        } catch (IOException first) {
+            try { Thread.sleep(250L); } catch (InterruptedException ie) { Thread.currentThread().interrupt(); throw first; }
             res = sendHttp("POST", "/api/v1/auth/login-agreement/accept", body, null, null, null);
         }
         if (res.status == 409) throw new AgreementRequired("站点服务条款已更新，请重新阅读并同意。");
@@ -290,7 +318,12 @@ final class OfficialHttp {
         if ("REDEEM_RATE_LIMITED".equals(upperCode)) {
             return new Relay.Problem("兑换尝试过于频繁，请稍后再试。");
         }
+        if (status == 400 && (isLoginAuthPath(path) || "/api/v1/auth/register".equals(path) || "/api/v1/auth/send-verify-code".equals(path))) {
+            if (lower.contains("email")) return new Relay.Problem("邮箱格式不正确，请检查是否包含多余字符。");
+            if (lower.contains("password")) return new Relay.Problem("密码格式不符合要求，请核对后重试。");
+        }
         if (status == 401) return new Relay.Denied();
+        if (status == 403 && "/api/v1/auth/refresh".equals(path)) return new Relay.Denied();
         if (status == 403) return new Relay.Problem("当前账号无权登录或已被限制，请联系站点管理员。");
         if (status == 429) return new Relay.Problem("操作过于频繁，请稍后再试。");
         if (status >= 500) return new Relay.Problem("hlhaya 服务暂时繁忙，请稍后再试。");

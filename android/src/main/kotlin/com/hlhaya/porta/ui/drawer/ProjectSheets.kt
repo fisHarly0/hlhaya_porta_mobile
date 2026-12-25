@@ -1,12 +1,10 @@
 package com.hlhaya.porta.ui.drawer
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -14,18 +12,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.PortaController
 import com.hlhaya.porta.ui.components.LinkedCardGroup
 import com.hlhaya.porta.ui.components.LinkedSwitchRow
+import com.hlhaya.porta.ui.components.PortaBottomSheet
+import com.hlhaya.porta.ui.components.PortaButton
+import com.hlhaya.porta.ui.components.PortaButtonVariant
 import com.hlhaya.porta.ui.components.StudioBadge
 import com.hlhaya.porta.ui.components.StudioDialog
-import com.hlhaya.porta.ui.components.StudioIconButton
-import com.hlhaya.porta.ui.components.StudioPillButton
+import com.hlhaya.porta.ui.components.StudioTextButton
 import com.hlhaya.porta.ui.components.StudioTextField
 import com.hlhaya.porta.ui.components.linkedCardShape
 import com.hlhaya.porta.ui.theme.LocalPortaColors
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.ProjectItem
@@ -39,18 +39,28 @@ fun CreateProjectDialog(
     val colors = LocalPortaColors.current
     var name by remember { mutableStateOf("") }
     StudioDialog(onDismiss = onDismiss) {
-        Text("新建项目空间", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+        Text("新建项目", color = colors.text, style = PortaType.titleMedium)
         Spacer(Modifier.height(6.dp))
-        Text("项目可独立设定专属模型、系统指令和背景资料，与普通对话隔离管理。", color = colors.subText, style = PortaType.caption)
+        Text("项目可独立设定专属模型、系统指令和背景资料，与常规对话隔离管理。", color = colors.textSecondary, style = PortaType.bodyMedium)
         Spacer(Modifier.height(14.dp))
-        StudioTextField(value = name, onValueChange = { name = it }, placeholder = "例如：Porta 移动端设计")
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
-            StudioPillButton("创建", enabled = name.isNotBlank(), modifier = Modifier.weight(1f)) {
+        StudioTextField(
+            value = name,
+            onValueChange = { name = it },
+            label = "项目名称",
+            placeholder = "例如：Porta 移动端设计",
+        )
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StudioTextButton("取消", onClick = onDismiss)
+            Spacer(Modifier.width(8.dp))
+            PortaButton("新建项目", enabled = name.isNotBlank(), onClick = {
                 onCreate(name.trim())
                 onDismiss()
-            }
+            })
         }
     }
 }
@@ -70,64 +80,93 @@ fun ProjectDetailDialog(
     var showExport by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
 
-    StudioDialog(onDismiss = onDismiss) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("项目设置", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
-                if (project.archived) StudioBadge("已归档", colors.subText, colors.panelHi)
-            }
-            StudioIconButton(Icons.Rounded.Close, "关闭", onDismiss, size = 34.dp)
-        }
-        Spacer(Modifier.height(10.dp))
+    PortaBottomSheet(
+        onDismiss = onDismiss,
+        title = "项目设置",
+        trailingHeader = if (project.archived) {
+            { StudioBadge("已归档", colors.textSecondary, colors.surfaceContainer) }
+        } else null,
+    ) {
         Column(
             modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("名称", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = name, onValueChange = { name = it }, placeholder = "项目名称")
-            Text("项目专属模型（留空跟随全局）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = model, onValueChange = { model = it }, placeholder = "可选模型 ID")
-            Text("项目指令（System Prompt）", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = prompt, onValueChange = { prompt = it }, placeholder = "仅在本项目生效的固定要求", singleLine = false, minLines = 2, maxLines = 4)
-            Text("背景资料", color = colors.subText, style = PortaType.caption, fontWeight = FontWeight.Medium)
-            StudioTextField(value = background, onValueChange = { background = it }, placeholder = "项目上下文背景", singleLine = false, minLines = 2, maxLines = 4)
+            StudioTextField(value = name, onValueChange = { name = it }, label = "项目名称", placeholder = "输入项目名称")
+            StudioTextField(value = model, onValueChange = { model = it }, label = "专属模型（留空跟随全局）", placeholder = "可选模型名称")
+            StudioTextField(
+                value = prompt,
+                onValueChange = { prompt = it },
+                label = "项目指令",
+                placeholder = "仅在本项目生效的固定要求",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
+            )
+            StudioTextField(
+                value = background,
+                onValueChange = { background = it },
+                label = "背景资料",
+                placeholder = "项目上下文资料",
+                singleLine = false,
+                minLines = 2,
+                maxLines = 4,
+            )
         }
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!project.archived) {
-                StudioPillButton("在此开新聊", modifier = Modifier.weight(1f)) {
-                    controller.startProjectChat(project.id)
+                PortaButton(
+                    text = "在此新建对话",
+                    onClick = {
+                        controller.startProjectChat(project.id)
+                        onDismiss()
+                    },
+                    variant = PortaButtonVariant.PRIMARY,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            PortaButton(
+                text = "保存设定",
+                onClick = {
+                    controller.configureProject(project.id, name.trim(), prompt.trim(), background.trim(), model.trim())
                     onDismiss()
-                }
-            }
-            StudioPillButton("保存设定", primary = project.archived, modifier = Modifier.weight(1f)) {
-                controller.configureProject(project.id, name.trim(), prompt.trim(), background.trim(), model.trim())
-                onDismiss()
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StudioPillButton("项目记忆", primary = false, modifier = Modifier.weight(1f)) {
-                onDismiss()
-                onOpenMemories()
-            }
-            StudioPillButton("导出 PORTA3", primary = false, modifier = Modifier.weight(1f)) {
-                showExport = true
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            StudioPillButton(
-                if (project.archived) "取消归档" else "归档项目",
-                primary = false,
+                },
+                variant = if (project.archived) PortaButtonVariant.PRIMARY else PortaButtonVariant.TONAL,
                 modifier = Modifier.weight(1f),
-            ) {
-                controller.archiveProject(project.id, !project.archived)
-                onDismiss()
-            }
-            StudioPillButton("删除项目", danger = true, modifier = Modifier.weight(1f)) {
-                confirmDelete = true
-            }
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PortaButton(
+                text = "项目记忆",
+                onClick = { onDismiss(); onOpenMemories() },
+                variant = PortaButtonVariant.OUTLINED,
+                modifier = Modifier.weight(1f),
+            )
+            PortaButton(
+                text = "导出加密快照",
+                onClick = { showExport = true },
+                variant = PortaButtonVariant.OUTLINED,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PortaButton(
+                text = if (project.archived) "取消归档" else "归档项目",
+                onClick = {
+                    controller.archiveProject(project.id, !project.archived)
+                    onDismiss()
+                },
+                variant = PortaButtonVariant.OUTLINED,
+                modifier = Modifier.weight(1f),
+            )
+            PortaButton(
+                text = "删除项目",
+                onClick = { confirmDelete = true },
+                variant = PortaButtonVariant.DANGER,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 
@@ -146,17 +185,26 @@ fun ProjectDetailDialog(
 
     if (confirmDelete) {
         StudioDialog(onDismiss = { confirmDelete = false }) {
-            Text("删除项目「${project.name}」？", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(6.dp))
-            Text("删除项目后原有对话将保留并移回普通对话区。", color = colors.subText, style = PortaType.caption)
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f)) { confirmDelete = false }
-                StudioPillButton("确认删除", danger = true, modifier = Modifier.weight(1f)) {
-                    controller.deleteProject(project.id)
-                    confirmDelete = false
-                    onDismiss()
-                }
+            Text("删除项目「${project.name}」？", color = colors.text, style = PortaType.titleMedium)
+            Spacer(Modifier.height(8.dp))
+            Text("删除项目后，该项目下的原有对话将保留并移回常规对话列表。", color = colors.textSecondary, style = PortaType.bodyMedium)
+            Spacer(Modifier.height(18.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StudioTextButton("取消", onClick = { confirmDelete = false })
+                Spacer(Modifier.width(8.dp))
+                PortaButton(
+                    text = "删除项目",
+                    variant = PortaButtonVariant.DANGER,
+                    onClick = {
+                        controller.deleteProject(project.id)
+                        confirmDelete = false
+                        onDismiss()
+                    },
+                )
             }
         }
     }
@@ -165,58 +213,67 @@ fun ProjectDetailDialog(
 /** Secure FLAG_SECURE PORTA3 export dialog with explicit memory opt-in and one-time recovery code. */
 @Composable
 fun ProjectExportDialog(
-    project: ProjectItem,
+    @Suppress("UNUSED_PARAMETER") project: ProjectItem,
     recoveryCode: String,
     onExport: (includeMemory: Boolean, code: String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val context = LocalContext.current
     val view = LocalView.current
     var includeMemory by remember { mutableStateOf(false) }
 
     StudioDialog(onDismiss = onDismiss, secure = true) {
-        Text("导出加密快照（PORTA3）", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+        Text("导出加密快照", color = colors.text, style = PortaType.titleMedium)
         Spacer(Modifier.height(6.dp))
         Text(
-            "仅包含非回收站对话、回答版本、项目设定与排除标记，不含草稿、凭据或思考原文。请将下方恢复码与文件分开保存：",
-            color = colors.subText,
-            style = PortaType.caption,
+            "快照包含非回收站对话、回答版本与项目设定，不含草稿、凭据或思考原文。请将下方恢复码与快照文件分开保管：",
+            color = colors.textSecondary,
+            style = PortaType.bodyMedium,
         )
         Spacer(Modifier.height(12.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(colors.panelHi)
+                .clip(shapes.s)
+                .background(colors.codeBg)
+                .border(1.dp, colors.outline, shapes.s)
                 .padding(14.dp),
         ) {
             Text(
                 text = recoveryCode,
-                color = colors.accent,
-                style = PortaType.mono,
-                fontWeight = FontWeight.Bold,
+                color = colors.primary,
+                style = PortaType.code,
             )
         }
         Spacer(Modifier.height(10.dp))
         LinkedCardGroup {
             LinkedSwitchRow(
-                title = "显式包含当前项目记忆",
-                summary = "默认关闭；勾选后才会写入当前生效的项目记忆条目",
+                title = "包含当前项目记忆",
+                summary = "默认关闭；开启后将一并写入当前生效的项目记忆",
                 checked = includeMemory,
                 shape = linkedCardShape(0, 1),
                 onCheckedChange = { includeMemory = it },
             )
         }
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(16.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioPillButton("复制恢复码", primary = false, modifier = Modifier.weight(1f)) {
-                copyPlainText(context, recoveryCode)
-                PortaHaptics.confirm(view)
-            }
-            StudioPillButton("选择保存位置", modifier = Modifier.weight(1f)) {
-                onExport(includeMemory, recoveryCode)
-            }
+            PortaButton(
+                text = "复制恢复码",
+                variant = PortaButtonVariant.OUTLINED,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    copyPlainText(context, recoveryCode)
+                    PortaHaptics.confirm(view)
+                },
+            )
+            PortaButton(
+                text = "保存快照文件",
+                variant = PortaButtonVariant.PRIMARY,
+                modifier = Modifier.weight(1f),
+                onClick = { onExport(includeMemory, recoveryCode) },
+            )
         }
     }
 }
@@ -229,18 +286,23 @@ fun ImportProjectDialog(
     val colors = LocalPortaColors.current
     var code by remember { mutableStateOf("") }
     StudioDialog(onDismiss = onDismiss, secure = true) {
-        Text("导入项目快照（PORTA3）", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+        Text("导入加密快照", color = colors.text, style = PortaType.titleMedium)
         Spacer(Modifier.height(6.dp))
-        Text("输入导出时生成的恢复码后选择 .porta 快照文件，将在当前空间作为归档新项目安全导入。", color = colors.subText, style = PortaType.caption)
+        Text("输入导出时生成的恢复码后选择 .porta 快照文件，将以归档新项目形式安全导入。", color = colors.textSecondary, style = PortaType.bodyMedium)
         Spacer(Modifier.height(12.dp))
-        StudioTextField(value = code, onValueChange = { code = it }, placeholder = "粘贴恢复码")
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StudioPillButton("取消", primary = false, modifier = Modifier.weight(1f), onClick = onDismiss)
-            StudioPillButton("选择文件并导入", enabled = code.isNotBlank(), modifier = Modifier.weight(1f)) {
+        StudioTextField(value = code, onValueChange = { code = it }, label = "恢复码", placeholder = "粘贴恢复码")
+        Spacer(Modifier.height(18.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StudioTextButton("取消", onClick = onDismiss)
+            Spacer(Modifier.width(8.dp))
+            PortaButton("选择快照文件", enabled = code.isNotBlank(), onClick = {
                 onImport(code.trim())
                 onDismiss()
-            }
+            })
         }
     }
 }

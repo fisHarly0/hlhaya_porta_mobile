@@ -57,13 +57,13 @@ final class AccountSessionVault {
     void saveAsync(Saved saved, long expectedEpoch) {
         if (saved == null || saved.refreshToken.isEmpty() || writer.isShutdown()) return;
         try {
-            writer.execute(() -> {
-                synchronized (this) {
-                    if (writeEpoch.get() != expectedEpoch) return;
-                    saveLocked(saved);
-                }
-            });
+            writer.execute(() -> saveIfEpoch(saved, expectedEpoch));
         } catch (Exception ignored) { }
+    }
+
+    synchronized void saveIfEpoch(Saved saved, long expectedEpoch) {
+        if (saved == null || saved.refreshToken.isEmpty() || writeEpoch.get() != expectedEpoch) return;
+        saveLocked(saved);
     }
 
     void clearAndAdvanceEpoch() {

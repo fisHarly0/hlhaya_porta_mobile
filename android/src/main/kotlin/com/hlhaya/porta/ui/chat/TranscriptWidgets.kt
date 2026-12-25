@@ -9,30 +9,31 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -40,12 +41,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.CursorMark
-import com.hlhaya.porta.ui.components.PortaLiquidIndication
+import com.hlhaya.porta.ui.components.PortaButton
 import com.hlhaya.porta.ui.components.StudioDialog
-import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.portaPressScale
+import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
+import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.PortaHaptics
 import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
@@ -53,8 +55,52 @@ import com.hlhaya.porta.ui.theme.tnum
 import kotlinx.coroutines.delay
 
 /**
- * DeepSeek / ChatGPT-style initial reasoning pill displayed immediately after the user bubble
- * pops into the transcript while awaiting the first thought or answer token.
+ * Editorial model header above assistant replies:
+ * 16dp Porta hexagonal mark + `PORTA` + short model display name (+ optional live streaming elapsed timer).
+ */
+@Composable
+internal fun AssistantModelHeader(
+    modelName: String,
+    elapsedSeconds: Int = 0,
+    streaming: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPortaColors.current
+    val prettyModel = remember(modelName) { ModelCatalog.shortName(modelName) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = modifier.padding(bottom = 8.dp),
+    ) {
+        PortaMarkStatic(modifier = Modifier.size(16.dp))
+        Text(
+            text = "PORTA",
+            color = colors.textSecondary,
+            style = PortaType.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (prettyModel.isNotBlank()) {
+            Text(
+                text = "· $prettyModel",
+                color = colors.textSecondary.copy(alpha = 0.85f),
+                style = PortaType.bodySmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        if (streaming && elapsedSeconds > 0) {
+            Text(
+                text = "${elapsedSeconds}s",
+                color = colors.primary,
+                style = PortaType.labelSmall.tnum(),
+            )
+        }
+    }
+}
+
+/**
+ * Card-style initial reasoning pill shown while awaiting the first thought or answer token.
  */
 @Composable
 internal fun ThinkingStatusPill(
@@ -62,6 +108,7 @@ internal fun ThinkingStatusPill(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val motion = LocalPortaMotion.current
     val dotAlpha = if (motion.enabled) {
         val inf = rememberInfiniteTransition(label = "thinking_pill_pulse")
@@ -75,29 +122,35 @@ internal fun ThinkingStatusPill(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier
-            .clip(PortaSpacing.shapeL)
-            .background(colors.panel)
-            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
-            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            .clip(shapes.l)
+            .background(colors.surface)
+            .then(
+                if (colors.groupBorder != Color.Transparent) Modifier.border(1.dp, colors.groupBorder, shapes.l) else Modifier
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
         Box(
             modifier = Modifier
                 .size(7.dp)
                 .graphicsLayer { alpha = dotAlpha }
                 .clip(CircleShape)
-                .background(colors.copper),
+                .background(colors.money),
         )
         Text(
             text = if (elapsedSeconds > 0) "正在思考 · ${elapsedSeconds}s" else "思考中…",
-            color = colors.copperText,
-            style = PortaType.caption.tnum(),
-            fontWeight = FontWeight.SemiBold,
+            color = colors.money,
+            style = PortaType.labelLarge.tnum(),
         )
     }
 }
 
+/**
+ * Card-style collapsible thinking box:
+ * - Frameless 20dp `surface` card in Day / Night / Custom; sharp 0dp `1dp` phosphor-bordered card in Terminal.
+ * - Shows a single-line live preview when collapsed, and a left accent rail when expanded.
+ */
 @Composable
 internal fun ThoughtCard(
     label: String,
@@ -106,6 +159,7 @@ internal fun ThoughtCard(
     autoCollapseOnFinish: Boolean = false,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val motion = LocalPortaMotion.current
     val view = LocalView.current
     var userToggled by remember { mutableStateOf(false) }
@@ -135,9 +189,11 @@ internal fun ThoughtCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(PortaSpacing.shapeL)
-            .background(colors.panel)
-            .border(PortaSpacing.hairline, colors.hairline, PortaSpacing.shapeL)
+            .clip(shapes.l)
+            .background(colors.surface)
+            .then(
+                if (colors.groupBorder != Color.Transparent) Modifier.border(1.dp, colors.groupBorder, shapes.l) else Modifier
+            )
             .animateContentSize(animationSpec = motion.enterSpring())
             .semantics { stateDescription = if (expanded) "已展开" else "已收起" }
             .clickable(role = Role.Button) {
@@ -145,7 +201,7 @@ internal fun ThoughtCard(
                 userToggled = true
                 expanded = !expanded
             }
-            .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -154,77 +210,55 @@ internal fun ThoughtCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
-                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
             ) {
-                if (streaming) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .graphicsLayer { alpha = dotAlpha }
-                            .clip(CircleShape)
-                            .background(colors.copper),
-                    )
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .graphicsLayer { alpha = dotAlpha }
+                        .clip(CircleShape)
+                        .background(if (streaming) colors.money else colors.primary),
+                )
+                Text(
+                    text = label,
+                    color = if (streaming) colors.money else colors.text,
+                    style = PortaType.labelLarge.tnum(),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (!expanded && preview.isNotBlank()) {
                     Text(
-                        text = label,
-                        color = colors.copperText,
-                        style = PortaType.caption.tnum(),
-                        fontWeight = FontWeight.SemiBold,
+                        text = preview,
+                        color = colors.textTertiary,
+                        style = PortaType.bodySmall,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
-                    if (!expanded && preview.isNotBlank()) {
-                        Text(
-                            text = preview,
-                            color = colors.subText.copy(alpha = 0.78f),
-                            style = PortaType.caption,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                } else {
-                    Icon(Icons.Rounded.AutoAwesome, null, tint = colors.copper, modifier = Modifier.size(15.dp))
-                    Text(
-                        text = label,
-                        color = colors.text,
-                        style = PortaType.caption.tnum(),
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                    )
-                    if (!expanded && preview.isNotBlank()) {
-                        Text(
-                            text = preview,
-                            color = colors.subText.copy(alpha = 0.78f),
-                            style = PortaType.caption,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
                 }
             }
             Icon(
-                Icons.Rounded.ExpandMore,
+                Icons.Rounded.KeyboardArrowDown,
                 contentDescription = if (expanded) "收起思考" else "展开思考",
-                tint = colors.subText,
+                tint = colors.textSecondary,
                 modifier = Modifier.size(18.dp).graphicsLayer { rotationZ = chevronRot },
             )
         }
-        if (expanded) {
-            Spacer(Modifier.height(PortaSpacing.space2))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+        if (expanded && text.isNotBlank()) {
+            Spacer(Modifier.height(10.dp))
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                 Box(
                     modifier = Modifier
                         .width(2.dp)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(if (streaming) colors.copper.copy(alpha = 0.65f) else colors.hairline),
+                        .clip(shapes.full)
+                        .background(colors.primary.copy(alpha = 0.45f)),
                 )
+                Spacer(Modifier.width(10.dp))
                 Text(
-                    text = text,
-                    color = colors.subText,
-                    style = PortaType.caption,
+                    text = text.trim(),
+                    color = colors.textSecondary,
+                    style = PortaType.bodyMedium,
                     modifier = Modifier.weight(1f),
                 )
             }
@@ -232,49 +266,55 @@ internal fun ThoughtCard(
     }
 }
 
+/**
+ * Tactile capsule action chip below assistant replies:
+ * Rounded pill in Day / Night / Custom; sharp 0dp wireframe chip in Terminal.
+ */
 @Composable
 internal fun ReplyActionChip(
     icon: ImageVector,
     desc: String,
+    label: String = "",
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val view = LocalView.current
     val src = remember { MutableInteractionSource() }
-    Box(
+    val indication = LocalIndication.current
+    val hasBorder = colors.primaryFillBorder != Color.Transparent
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
         modifier = Modifier
-            .size(PortaSpacing.touchTarget)
+            .heightIn(min = 34.dp)
+            .portaPressScale(src, 0.95f)
+            .clip(shapes.button)
+            .background(colors.surface)
+            .then(
+                if (hasBorder) Modifier.border(1.dp, colors.outline, shapes.button) else Modifier
+            )
+            .semantics { contentDescription = desc }
             .clickable(
                 enabled = enabled,
                 interactionSource = src,
-                indication = null,
+                indication = indication,
                 role = Role.Button,
             ) {
                 PortaHaptics.tick(view)
                 onClick()
-            },
-        contentAlignment = Alignment.Center,
+            }
+            .padding(horizontal = if (label.isNotBlank()) 11.dp else 10.dp, vertical = 6.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .portaPressScale(src, 0.88f)
-                .clip(CircleShape)
-                .indication(src, PortaLiquidIndication(colors.isDark)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = desc,
-                tint = if (enabled) colors.subText else colors.subText.copy(alpha = 0.3f),
-                modifier = Modifier.size(16.dp),
-            )
+        val fg = if (enabled) colors.textSecondary else colors.textTertiary.copy(alpha = 0.38f)
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+        if (label.isNotBlank()) {
+            Text(text = label, color = fg, style = PortaType.labelMedium, maxLines = 1)
         }
     }
 }
 
-/** Strips the redundant `[图片] ` history prefix once the image itself is rendered above the caption. */
 fun formatUserBubbleText(rawContent: String, hasDisplayedPhoto: Boolean): String {
     if (!hasDisplayedPhoto) return rawContent
     if (rawContent == "[图片] 识别图片") return ""
@@ -287,15 +327,16 @@ internal fun SentPhotoPreviewDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     StudioDialog(onDismiss = onDismiss) {
-        Text("图片预览", color = colors.text, style = PortaType.body, fontWeight = FontWeight.SemiBold)
+        Text("图片预览", color = colors.text, style = PortaType.titleMedium)
         Spacer(Modifier.height(12.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 140.dp, max = 420.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(colors.surfaceSunken),
+                .clip(shapes.m)
+                .background(colors.surfaceContainer),
             contentAlignment = Alignment.Center,
         ) {
             Image(
@@ -305,19 +346,22 @@ internal fun SentPhotoPreviewDialog(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
             )
         }
-        Spacer(Modifier.height(14.dp))
-        StudioPillButton("关闭", primary = true, modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
+        Spacer(Modifier.height(16.dp))
+        PortaButton("关闭", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
     }
 }
 
 @Composable
 internal fun PendingUserTurnBubble(content: String, photo: ImageBitmap? = null) {
     val colors = LocalPortaColors.current
+    val shapes = LocalPortaShapes.current
     val motion = LocalPortaMotion.current
     val density = LocalDensity.current
-    val progress = remember { Animatable(if (motion.enabled) 0f else 1f) }
+    val hasBorder = colors.primaryFillBorder != Color.Transparent
+    val animateBubble = motion.enabled && !motion.isStepStyle
+    val progress = remember { Animatable(if (animateBubble) 0f else 1f) }
     LaunchedEffect(content) {
-        if (motion.enabled) {
+        if (animateBubble) {
             progress.snapTo(0f)
             progress.animateTo(1f, motion.enterSpring())
         } else {
@@ -325,65 +369,59 @@ internal fun PendingUserTurnBubble(content: String, photo: ImageBitmap? = null) 
         }
     }
     val liftPx = with(density) { 14.dp.toPx() }
-    val bubbleShape = RoundedCornerShape(
-        topStart = PortaSpacing.radiusL,
-        topEnd = PortaSpacing.radiusL,
-        bottomStart = PortaSpacing.radiusL,
-        bottomEnd = PortaSpacing.space1,
-    )
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PortaSpacing.space4)
+            .padding(horizontal = PortaSpacing.gutter)
             .graphicsLayer {
                 val p = progress.value
+                val s = 0.94f + 0.06f * p.coerceIn(0f, 1.06f)
+                transformOrigin = TransformOrigin(1f, 1f)
                 alpha = p.coerceIn(0f, 1f)
-                translationY = (1f - p) * liftPx
-                val s = 0.96f + 0.04f * p
                 scaleX = s
                 scaleY = s
+                translationY = (1f - p) * liftPx
             },
-        horizontalAlignment = Alignment.End,
+        contentAlignment = Alignment.CenterEnd,
     ) {
-        if (photo != null) {
-            val caption = formatUserBubbleText(content, true)
-            Image(
-                bitmap = photo,
-                contentDescription = "正在发送的图片",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .widthIn(max = 220.dp)
-                    .heightIn(min = 96.dp, max = 220.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .border(PortaSpacing.hairline, colors.hairline, RoundedCornerShape(14.dp)),
-            )
-            if (caption.isNotBlank()) {
-                Spacer(Modifier.height(6.dp))
+        val maxBubbleWidth = maxWidth * 0.80f
+        Column(horizontalAlignment = Alignment.End) {
+            if (photo != null) {
+                val caption = formatUserBubbleText(content, true)
+                Image(
+                    bitmap = photo,
+                    contentDescription = "正在发送的图片",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .widthIn(max = 220.dp)
+                        .heightIn(min = 96.dp, max = 220.dp)
+                        .clip(shapes.s)
+                        .border(1.dp, colors.outline, shapes.s),
+                )
+                if (caption.isNotBlank()) {
+                    Spacer(Modifier.height(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = maxBubbleWidth)
+                            .clip(shapes.userBubble)
+                            .background(colors.surfaceContainer)
+                            .then(if (hasBorder) Modifier.border(1.dp, colors.outline, shapes.userBubble) else Modifier)
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                    ) {
+                        Text(text = caption, color = colors.text, style = PortaType.bodyLarge)
+                    }
+                }
+            } else {
                 Box(
                     modifier = Modifier
-                        .widthIn(max = 310.dp)
-                        .clip(bubbleShape)
-                        .background(colors.panelHi)
-                        .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
-                        .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
+                        .widthIn(max = maxBubbleWidth)
+                        .clip(shapes.userBubble)
+                        .background(colors.surfaceContainer)
+                        .then(if (hasBorder) Modifier.border(1.dp, colors.outline, shapes.userBubble) else Modifier)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
                 ) {
-                    Text(text = caption, color = colors.text, style = PortaType.body)
+                    Text(text = content, color = colors.text, style = PortaType.bodyLarge)
                 }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .widthIn(max = 310.dp)
-                    .clip(bubbleShape)
-                    .background(colors.panelHi)
-                    .border(PortaSpacing.hairline, colors.hairline, bubbleShape)
-                    .padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space3),
-            ) {
-                Text(
-                    text = content,
-                    color = colors.text,
-                    style = PortaType.body,
-                )
             }
         }
     }
@@ -392,59 +430,46 @@ internal fun PendingUserTurnBubble(content: String, photo: ImageBitmap? = null) 
 @Composable
 internal fun LiveAssistantBlock(
     turnKey: Int,
-    modelName: String,
+    modelName: String = "",
     thought: String,
     stream: String,
+    turnStartedMs: Long = 0L,
     onOpenCodeViewer: (String, String) -> Unit,
     onCopyFeedback: (String) -> Unit,
 ) {
     val colors = LocalPortaColors.current
-    val motion = LocalPortaMotion.current
     val stillThinking = stream.isEmpty()
-    var elapsedSeconds by remember(turnKey) { mutableIntStateOf(0) }
-    LaunchedEffect(turnKey, stillThinking) {
+    var elapsedSeconds by remember(turnKey, turnStartedMs) {
+        mutableIntStateOf(
+            if (turnStartedMs > 0L) ((System.currentTimeMillis() - turnStartedMs) / 1000L).toInt().coerceAtLeast(0) else 0
+        )
+    }
+    LaunchedEffect(turnKey, stillThinking, turnStartedMs) {
         while (stillThinking) {
             delay(1000L)
-            elapsedSeconds++
-        }
-    }
-    val pulse = if (motion.enabled) {
-        val inf = rememberInfiniteTransition(label = "stream_pulse")
-        inf.animateFloat(
-            initialValue = 0.62f,
-            targetValue = 1.0f,
-            animationSpec = infiniteRepeatable(tween(920), RepeatMode.Reverse),
-            label = "pulse_alpha",
-        ).value
-    } else 1f
-
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4)) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(PortaSpacing.space2),
-            modifier = Modifier.padding(bottom = PortaSpacing.space2),
-        ) {
-            PortaMarkStatic(
-                alpha = pulse,
-                modifier = Modifier.size(16.dp).graphicsLayer {
-                    val s = 0.95f + 0.08f * ((pulse - 0.62f) / 0.38f)
-                    scaleX = s; scaleY = s
-                },
-            )
-            Text(text = "PORTA", color = colors.subText, style = PortaType.monoMicro)
-            if (modelName.isNotBlank()) {
-                Text("· $modelName", color = colors.subText.copy(alpha = 0.78f), style = PortaType.caption, maxLines = 1)
+            elapsedSeconds = if (turnStartedMs > 0L) {
+                ((System.currentTimeMillis() - turnStartedMs) / 1000L).toInt().coerceAtLeast(elapsedSeconds + 1)
+            } else {
+                elapsedSeconds + 1
             }
         }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.gutter)) {
+        AssistantModelHeader(
+            modelName = modelName,
+            elapsedSeconds = elapsedSeconds,
+            streaming = true,
+        )
         if (thought.isEmpty() && stream.isEmpty()) {
             ThinkingStatusPill(elapsedSeconds = elapsedSeconds)
         } else {
             if (thought.isNotBlank()) {
                 val thoughtLabel = when {
                     stillThinking && elapsedSeconds > 0 -> "正在思考 · ${elapsedSeconds}s"
-                    stillThinking -> "正在思考…"
-                    elapsedSeconds > 0 -> "已深度思考（用时 ${elapsedSeconds}s）"
-                    else -> "已完成思考"
+                    stillThinking -> "思考中…"
+                    elapsedSeconds > 0 -> "思考过程 · ${elapsedSeconds}s"
+                    else -> "思考过程"
                 }
                 ThoughtCard(
                     label = thoughtLabel,
@@ -453,7 +478,7 @@ internal fun LiveAssistantBlock(
                     autoCollapseOnFinish = true,
                 )
                 if (stream.isNotBlank()) {
-                    Spacer(Modifier.height(PortaSpacing.space3))
+                    Spacer(Modifier.height(10.dp))
                 }
             }
             if (stream.isNotBlank()) {
@@ -463,8 +488,8 @@ internal fun LiveAssistantBlock(
                     onOpenCodeViewer = onOpenCodeViewer,
                     onCopyFeedback = onCopyFeedback,
                 )
-                Spacer(Modifier.height(PortaSpacing.space1))
-                CursorMark(color = colors.accent)
+                Spacer(Modifier.height(4.dp))
+                CursorMark(color = colors.primary)
             }
         }
     }

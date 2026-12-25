@@ -4,4 +4,22 @@
         <item name="android:windowSplashScreenAnimatedIcon">@drawable/launch_pulse</item>
         <item name="android:windowSplashScreenAnimationDuration">580</item>
     </style>
+    <!-- Applied for the next cold start via SplashScreen.setSplashScreenTheme (API 33+) so the
+         splash already matches the theme the user last saw, avoiding a light/dark flip on launch. -->
+    <style name="PortaSplashLight" parent="@style/Porta">
+        <item name="android:windowSplashScreenBackground">#FAFAF8</item>
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
+    <style name="PortaSplashDark" parent="@style/Porta">
+        <item name="android:windowSplashScreenBackground">#0E0F10</item>
+        <item name="android:windowBackground">@color/ink</item>
+    </style>
+    <style name="PortaSplashTerminalDay" parent="@style/Porta">
+        <item name="android:windowSplashScreenBackground">#F5F2E9</item>
+        <item name="android:windowBackground">#F5F2E9</item>
+    </style>
+    <style name="PortaSplashTerminalNight" parent="@style/Porta">
+        <item name="android:windowSplashScreenBackground">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+    </style>
 </resources>

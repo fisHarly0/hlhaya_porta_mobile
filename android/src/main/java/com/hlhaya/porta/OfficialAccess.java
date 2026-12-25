@@ -91,6 +91,10 @@ final class OfficialAccess {
 
     boolean hasNativeSession() { return session!=null && nativeGrant!=null; }
     JSONObject plazaReport() { return session==null?null:session.report; }
+    void recoverFromChatDenied() {
+        Plaza target=session;
+        if(target!=null && nativeGrant!=null) renewNative(target,false,null);
+    }
 
     void ensureFreshForSend(Runnable onReady,Runnable onFailed) {
         Plaza target=session;
@@ -138,17 +142,14 @@ final class OfficialAccess {
                     renewing=false;
                     refreshing=false;
                     drainWaiters(false);
-                    if(err instanceof OfficialAccount.SessionExpired || err instanceof Relay.Denied) {
+                    if(err instanceof OfficialAccount.SessionExpired || (nativeGrant==null && err instanceof Relay.Denied)) {
                         expire(target);
                         host.toast(err instanceof OfficialAccount.SessionExpired?err.getMessage():"登录授权已失效，请重新登录。");
-                    } else if(target.remaining()>15000L) {
-                        handler.removeCallbacksAndMessages(null);
-                        handler.postDelayed(()->renewNative(target,false,null),Math.min(15000L,target.remaining()/2));
-                        if(alsoRefresh && err instanceof Relay.Problem) host.toast(err.getMessage());
                     } else {
+                        long retryMs=target.remaining()>15000L?Math.min(15000L,target.remaining()/2):30000L;
                         handler.removeCallbacksAndMessages(null);
-                        handler.postDelayed(()->expire(target),target.remaining());
-                        if(err instanceof Relay.Problem) host.toast(err.getMessage());
+                        handler.postDelayed(()->renewNative(target,false,null),retryMs);
+                        if(alsoRefresh && err instanceof Relay.Problem) host.toast(err.getMessage());
                     }
                 });
             }
@@ -166,9 +167,21 @@ final class OfficialAccess {
         Spaces s=spaces.get();
         if(s.plaza==target) {
             try {
-                JSONArray models=target.models(s.group,s.active.getString("model"));
+                JSONArray models=target.models(s.group,s.active.optString("model",""));
                 s.active.put("models",models); s.report=target.report; s.end=Spaces.today();
-            } catch(Exception revoked) { expire(target); return; }
+            } catch(Exception modelChanged) {
+                String fallback=target.firstModelInGroup(s.group);
+                if(!fallback.isEmpty()) {
+                    try {
+                        JSONArray models=target.models(s.group,fallback);
+                        s.active.put("model",fallback).put("models",models);
+                        s.report=target.report; s.end=Spaces.today();
+                    } catch(Exception ignored) { s.leave(); }
+                } else {
+                    s.leave();
+                    host.toast("原模型分组已更新，请重新选择分组。");
+                }
+            }
         }
         show();
     }
@@ -196,9 +209,12 @@ final class OfficialAccess {
                     if(nativeGrant!=null && failed instanceof Relay.Denied) {
                         // Read-only GET encountering invalid_token re-exchanges once and retries once.
                         renewNative(target,true,null);
-                    } else {
+                    } else if(nativeGrant==null && failed instanceof Relay.Denied) {
                         refreshing=false;
                         expire(target);
+                    } else {
+                        refreshing=false;
+                        host.toast(OfficialHttp.describeNetworkError(failed,"刷新模型目录暂未成功，请稍后重试。"));
                     }
                 });
             }

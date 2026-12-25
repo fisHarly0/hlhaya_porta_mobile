@@ -38,6 +38,7 @@ final class AnswerActions {
             this.io=io; this.main=main; this.network=network;
         }
         boolean busy() { return running!=null; }
+        long idleMs() { Relay r=running; return r==null?0L:r.idleMs(); }
         void cancel() {
             Relay old=running;
             if(old==null) return;

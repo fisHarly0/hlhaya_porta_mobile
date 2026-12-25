@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -33,12 +32,12 @@ val glassHardwareSupported: Boolean
     get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
 object PortaGlass {
-    val blurRadius: Dp = 24.dp
-    private const val NOISE_FACTOR: Float = 0.025f
+    val blurRadius: Dp = 22.dp
+    private const val NOISE_FACTOR: Float = 0.015f
 
     @Composable
-    fun style(alpha: Float = 0.78f, surface: Color = LocalPortaColors.current.panel): HazeStyle {
-        val tintAlpha = alpha.coerceIn(0.18f, 0.90f)
+    fun style(alpha: Float = 0.84f, surface: Color = LocalPortaColors.current.surface): HazeStyle {
+        val tintAlpha = alpha.coerceIn(0.60f, 0.94f)
         return remember(surface, tintAlpha) {
             HazeStyle(
                 backgroundColor = surface,
@@ -51,38 +50,31 @@ object PortaGlass {
 }
 
 /**
- * Frosted floating surface using Haze RenderEffect on API 31+ when enabled,
- * falling back gracefully to a crisp translucent surface on older devices.
+ * Floating surface (DESIGN.md §4.3):
+ * - Hierarchy is declared once: either soft floating shadow (Studio Light) or 1dp outline border (Studio Dark / Terminal).
+ * - Haze blur is strictly reserved for the scrolled top bar and floating composer when `spec.allowBlur` is true.
  */
 fun Modifier.portaGlassSurface(
     shape: Shape,
     hazeState: HazeState?,
-    alpha: Float = 0.80f,
-    elevation: Dp = 10.dp,
+    alpha: Float = 0.86f,
+    elevation: Dp = 4.dp,
     surfaceOverride: Color? = null,
 ): Modifier = composed {
-    val colors = LocalPortaColors.current
-    val useGlass = LocalPortaGlass.current && hazeState != null
-    val base = surfaceOverride ?: colors.panel
-    val shadowSpot = if (colors.isDark) Color.Black.copy(alpha = 0.44f) else colors.text.copy(alpha = 0.13f)
-    val shadowAmbient = if (colors.isDark) Color.Black.copy(alpha = 0.30f) else colors.text.copy(alpha = 0.07f)
-    val edgeSpec = remember(colors.isDark) {
-        Brush.verticalGradient(
-            listOf(
-                if (colors.isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.75f),
-                Color.Transparent,
-            )
-        )
-    }
+    val spec = LocalPortaThemeSpec.current
+    val colors = spec.colors
+    val useGlass = LocalPortaGlass.current && spec.allowBlur && hazeState != null
+    val base = surfaceOverride ?: colors.surfaceContainerHigh
+    val useShadow = spec.allowShadow && elevation > 0.dp
 
     this
         .then(
-            if (elevation > 0.dp) {
+            if (useShadow) {
                 Modifier.shadow(
                     elevation = elevation,
                     shape = shape,
-                    spotColor = shadowSpot,
-                    ambientColor = shadowAmbient,
+                    spotColor = Color.Black.copy(alpha = 0.08f),
+                    ambientColor = Color.Black.copy(alpha = 0.05f),
                 )
             } else {
                 Modifier
@@ -91,14 +83,19 @@ fun Modifier.portaGlassSurface(
         .clip(shape)
         .then(
             if (useGlass) {
-                val effectiveAlpha = (alpha - 0.08f).coerceIn(0.68f, 0.84f)
                 Modifier.hazeEffect(
                     state = hazeState,
-                    style = PortaGlass.style(alpha = effectiveAlpha, surface = base),
+                    style = PortaGlass.style(alpha = alpha, surface = base),
                 )
             } else {
-                Modifier.background(base.copy(alpha = (alpha + 0.06f).coerceAtMost(0.96f)))
+                Modifier.background(base)
             }
         )
-        .border(width = 0.5.dp, brush = edgeSpec, shape = shape)
+        .then(
+            if (!useShadow) {
+                Modifier.border(width = 1.dp, color = colors.outline, shape = shape)
+            } else {
+                Modifier
+            }
+        )
 }

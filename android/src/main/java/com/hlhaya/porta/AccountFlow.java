@@ -2,6 +2,7 @@ package com.hlhaya.porta;
 
 import android.content.Context;
 import android.os.Handler;
+import android.os.Looper;
 import java.util.concurrent.ExecutorService;
 import java.util.function.Consumer;
 
@@ -33,6 +34,8 @@ final class AccountFlow {
     private final Handler main;
     private volatile int seq;
     private volatile long lastSilentSyncMs;
+    private volatile boolean restoreInFlight;
+    private volatile long lastRestoreAttemptMs;
 
     AccountFlow(Context context, Host host, OfficialAccount account, ExecutorService io, Handler main) {
         this.host = host;
@@ -53,12 +56,18 @@ final class AccountFlow {
     void persistSession() {
         long vEpoch = sessionVault.currentEpoch();
         AccountSessionVault.Saved saved = account.savedSession(host.currentGroupId(), host.currentModel());
-        if (saved != null) sessionVault.saveAsync(saved, vEpoch);
+        if (saved == null) return;
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            sessionVault.saveAsync(saved, vEpoch);
+        } else {
+            sessionVault.saveIfEpoch(saved, vEpoch);
+        }
     }
 
     void clearPersistedSession() { sessionVault.clearAndAdvanceEpoch(); }
 
     void loadAgreement() {
+        ensureRestoredOrSync(0L);
         io.execute(() -> {
             try { account.loadAgreement(); main.post(() -> { if (!host.isClosed()) host.publish(); }); }
             catch (Exception ignored) { }
@@ -66,31 +75,32 @@ final class AccountFlow {
     }
 
     void tryAutoRestore() {
+        if (restoreInFlight || account.signedIn() || account.pending2FA()) return;
+        restoreInFlight = true;
+        lastRestoreAttemptMs = System.currentTimeMillis();
         int ticket = ++seq;
         long gen = account.sessionGeneration();
         long vEpoch = sessionVault.currentEpoch();
         io.execute(() -> {
-            AccountSessionVault.Saved saved = sessionVault.load();
-            if (saved == null || saved.refreshToken.isEmpty() || ticket != seq || account.sessionGeneration() != gen) return;
             try {
-                if (!account.restoreFromSaved(saved, gen)) {
-                    if (ticket == seq && account.sessionGeneration() == gen) sessionVault.clearAndAdvanceEpoch();
-                    return;
-                }
-                // Persist rotated refresh token immediately before network calls that might transiently fail.
+                AccountSessionVault.Saved saved = sessionVault.load();
+                if (saved == null || saved.refreshToken.isEmpty() || ticket != seq || account.sessionGeneration() != gen) return;
+                if (!account.restoreFromSaved(saved, gen)) return;
                 AccountSessionVault.Saved rotated = account.savedSession(saved.groupId, saved.model);
-                if (rotated != null && ticket == seq) sessionVault.saveAsync(rotated, vEpoch);
+                if (rotated != null && ticket == seq) sessionVault.saveIfEpoch(rotated, vEpoch);
                 if (ticket != seq || account.sessionGeneration() != gen) return;
+                // Publish signedIn=true immediately so UI never flashes logged-out while model catalog loads over 5G.
+                main.post(() -> { if (!host.isClosed() && ticket == seq) host.publish(); });
                 Plaza plaza = null;
                 try {
                     plaza = account.tryStartPortaSession();
-                } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
+                } catch (OfficialAccount.SessionExpired revoked) {
                     throw revoked;
                 } catch (Exception ignored) {
                     // Keep restored account session even if channel list temporarily times out.
                 }
                 AccountSessionVault.Saved finalSaved = account.savedSession(saved.groupId, saved.model);
-                if (finalSaved != null && ticket == seq) sessionVault.saveAsync(finalSaved, vEpoch);
+                if (finalSaved != null && ticket == seq) sessionVault.saveIfEpoch(finalSaved, vEpoch);
                 Plaza readyPlaza = plaza;
                 main.post(() -> {
                     if (host.isClosed() || ticket != seq || host.isTemporary() || host.isGenerating()) {
@@ -116,7 +126,15 @@ final class AccountFlow {
                     main.post(() -> { if (!host.isClosed() && ticket == seq) host.publish(); });
                 }
             } catch (Exception offline) {
-                // Keep saved refresh token when offline so the next launch can restore cleanly.
+                // Keep saved refresh token when offline or during HyperOS unfreeze jitter, and retry shortly.
+                main.postDelayed(() -> {
+                    if (!host.isClosed() && !account.signedIn() && ticket == seq) {
+                        lastRestoreAttemptMs = 0L;
+                        ensureRestoredOrSync(15000L);
+                    }
+                }, 1500L);
+            } finally {
+                restoreInFlight = false;
             }
         });
     }
@@ -254,6 +272,27 @@ final class AccountFlow {
                     return;
                 }
                 handleAuthedOpError(ticket, error, "兑换未成功，请核对兑换码或稍后重试。");
+            }
+        });
+    }
+
+    void ensureRestoredOrSync(long minIntervalMs) {
+        if (host.isClosed() || host.isTemporary()) return;
+        if (account.signedIn()) {
+            syncSilentIfDue(minIntervalMs);
+            return;
+        }
+        if (restoreInFlight || account.pending2FA() || host.isBusy()) return;
+        long now = System.currentTimeMillis();
+        if (now - lastRestoreAttemptMs < 3000L) return;
+        lastRestoreAttemptMs = now;
+        io.execute(() -> {
+            if (host.isClosed() || account.signedIn() || restoreInFlight) return;
+            AccountSessionVault.Saved saved = sessionVault.load();
+            if (saved != null && !saved.refreshToken.isEmpty()) {
+                main.post(() -> {
+                    if (!host.isClosed() && !account.signedIn() && !host.isBusy()) tryAutoRestore();
+                });
             }
         });
     }
@@ -399,7 +438,7 @@ final class AccountFlow {
         main.post(() -> {
             if (host.isClosed() || ticket != seq) return;
             host.setBusy(false);
-            if (error instanceof Relay.Denied || error instanceof OfficialAccount.SessionExpired) {
+            if (error instanceof OfficialAccount.SessionExpired) {
                 host.clearAccountAndLogout();
                 host.toast("账号登录已过期，请重新登录。");
                 return;
