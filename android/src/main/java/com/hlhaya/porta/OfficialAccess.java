@@ -224,7 +224,7 @@ final class OfficialAccess {
     void select(long group,String model) throws Exception {
         if(!ready.getAsBoolean() || refreshing || renewing || session==null) throw new IllegalStateException();
         Spaces s=spaces.get();
-        if(s.linked() && s.plaza!=session) throw new IllegalStateException();
+        if(s.linked() && s.plaza!=session && nativeGrant==null) throw new IllegalStateException();
         JSONObject previous=s.active;
         before.run(); s.select(session,group,model);
         if(previous!=s.active) after.run();

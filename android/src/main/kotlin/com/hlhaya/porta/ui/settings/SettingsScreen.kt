@@ -161,7 +161,7 @@ private fun SettingsHubView(
     val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
     remember(context) { PortaThemeStore.ensureLoaded(context) }
-    val extra by PortaThemeStore.state.collectAsState()
+    val extra = PortaThemeStore.current
     val prefs = snapshot.appearance
     val activeMode = resolveActiveMode(prefs, extra, systemDark)
     val themeSummary = buildString {

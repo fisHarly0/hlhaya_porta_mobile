@@ -296,6 +296,12 @@ final class OfficialHttp {
         if (lower.contains("2fa") || lower.contains("totp")) {
             return new Relay.Problem("动态验证码无效或已过期，请核对后重试。");
         }
+        if (status == 400 && (isLoginAuthPath(path) || "/api/v1/auth/register".equals(path) || "/api/v1/auth/send-verify-code".equals(path))
+            && !"INVALID_CREDENTIALS".equals(upperReason) && !"INVALID_CREDENTIALS".equals(upperCode)
+            && !(lower.contains("email") && lower.contains("password"))) {
+            if (lower.contains("email")) return new Relay.Problem("邮箱格式不正确，请检查是否包含多余字符。");
+            if (lower.contains("password")) return new Relay.Problem("密码格式不符合要求，请核对后重试。");
+        }
         if (status != 401 || isLoginAuthPath(path)) {
             if ("INVALID_CREDENTIALS".equals(upperReason) || "INVALID_CREDENTIALS".equals(upperCode)
                 || (lower.contains("invalid") && (lower.contains("email") || lower.contains("password") || lower.contains("credential")))
@@ -317,10 +323,6 @@ final class OfficialHttp {
         }
         if ("REDEEM_RATE_LIMITED".equals(upperCode)) {
             return new Relay.Problem("兑换尝试过于频繁，请稍后再试。");
-        }
-        if (status == 400 && (isLoginAuthPath(path) || "/api/v1/auth/register".equals(path) || "/api/v1/auth/send-verify-code".equals(path))) {
-            if (lower.contains("email")) return new Relay.Problem("邮箱格式不正确，请检查是否包含多余字符。");
-            if (lower.contains("password")) return new Relay.Problem("密码格式不符合要求，请核对后重试。");
         }
         if (status == 401) return new Relay.Denied();
         if (status == 403 && "/api/v1/auth/refresh".equals(path)) return new Relay.Denied();

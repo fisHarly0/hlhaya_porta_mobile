@@ -23,6 +23,7 @@ final class AccountFlow {
         void clearAccountAndLogout();
         void connectOfficialKey(String rawKey, long keyId, boolean silent);
         void adoptNativePlaza(Plaza plaza, long savedGroupId, String savedModel, boolean silent);
+        void onAutoRestoreSettled();
         long currentGroupId();
         String currentModel();
     }
@@ -46,7 +47,9 @@ final class AccountFlow {
         this.account.setOnSessionRotated(this::persistSession);
     }
 
-    void cancelPending() { seq++; }
+    void cancelPending() { seq++; restoreInFlight = false; }
+
+    boolean isRestoring() { return restoreInFlight; }
 
     void close() {
         cancelPending();
@@ -82,6 +85,7 @@ final class AccountFlow {
         long gen = account.sessionGeneration();
         long vEpoch = sessionVault.currentEpoch();
         io.execute(() -> {
+            boolean handedToMain = false;
             try {
                 AccountSessionVault.Saved saved = sessionVault.load();
                 if (saved == null || saved.refreshToken.isEmpty() || ticket != seq || account.sessionGeneration() != gen) return;
@@ -102,28 +106,48 @@ final class AccountFlow {
                 AccountSessionVault.Saved finalSaved = account.savedSession(saved.groupId, saved.model);
                 if (finalSaved != null && ticket == seq) sessionVault.saveIfEpoch(finalSaved, vEpoch);
                 Plaza readyPlaza = plaza;
+                handedToMain = true;
                 main.post(() -> {
+                    restoreInFlight = false;
                     if (host.isClosed() || ticket != seq || host.isTemporary() || host.isGenerating()) {
                         if (readyPlaza != null) new Thread(readyPlaza::revoke).start();
-                        if (!host.isClosed()) host.publish();
+                        if (!host.isClosed()) { host.publish(); host.onAutoRestoreSettled(); }
                         return;
                     }
-                    if (readyPlaza != null) {
-                        host.adoptNativePlaza(readyPlaza, saved.groupId, saved.model, true);
+                    OfficialAccount.KeyEntry preferredKey = saved.activeKeyId > 0L ? account.findKey(saved.activeKeyId) : null;
+                    if (preferredKey != null) {
+                        if (readyPlaza != null) host.adoptNativePlaza(readyPlaza, 0L, "", true);
+                        host.connectOfficialKey(preferredKey.rawKey, preferredKey.id, true);
                         loadSiteUsage(30);
                         return;
                     }
-                    OfficialAccount.KeyEntry chosen = saved.activeKeyId > 0L ? account.findKey(saved.activeKeyId) : null;
-                    if (chosen == null) chosen = account.singleActiveKey();
+                    if (readyPlaza != null) {
+                        long restoreGroup = saved.groupId;
+                        String restoreModel = saved.model;
+                        if (restoreGroup <= 0L) {
+                            try {
+                                org.json.JSONArray gList = readyPlaza.list();
+                                org.json.JSONObject g0 = gList.length() > 0 ? gList.optJSONObject(0) : null;
+                                if (g0 != null) {
+                                    restoreGroup = g0.optLong("id", 0L);
+                                    restoreModel = readyPlaza.firstModelInGroup(restoreGroup);
+                                }
+                            } catch (Exception ignored) { }
+                        }
+                        host.adoptNativePlaza(readyPlaza, restoreGroup, restoreModel, true);
+                        host.onAutoRestoreSettled();
+                        loadSiteUsage(30);
+                        return;
+                    }
+                    OfficialAccount.KeyEntry chosen = account.singleActiveKey();
                     if (chosen != null) host.connectOfficialKey(chosen.rawKey, chosen.id, true);
-                    else host.publish();
+                    else { host.publish(); host.onAutoRestoreSettled(); }
                     loadSiteUsage(30);
                 });
             } catch (OfficialAccount.SessionExpired | Relay.Denied revoked) {
                 if (ticket == seq && account.sessionGeneration() == gen) {
                     account.logout(null);
                     sessionVault.clearAndAdvanceEpoch();
-                    main.post(() -> { if (!host.isClosed() && ticket == seq) host.publish(); });
                 }
             } catch (Exception offline) {
                 // Keep saved refresh token when offline or during HyperOS unfreeze jitter, and retry shortly.
@@ -134,7 +158,15 @@ final class AccountFlow {
                     }
                 }, 1500L);
             } finally {
-                restoreInFlight = false;
+                if (!handedToMain) {
+                    restoreInFlight = false;
+                    main.post(() -> {
+                        if (!host.isClosed()) {
+                            if (ticket == seq) host.publish();
+                            host.onAutoRestoreSettled();
+                        }
+                    });
+                }
             }
         });
     }

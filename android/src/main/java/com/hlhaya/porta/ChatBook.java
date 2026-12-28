@@ -186,8 +186,23 @@ final class ChatBook {
         complete(i,prompt,reply,thought,null);
     }
     void complete(int i,String prompt,String reply,Thought thought,String photoId) throws JSONException {
+        List<String> ids=photoId==null||photoId.isEmpty()?Collections.emptyList():Collections.singletonList(photoId);
+        completePhotos(i,prompt,reply,thought,ids);
+    }
+    void completePhotos(int i,String prompt,String reply,Thought thought,List<String> photoIds) throws JSONException {
+        completePhotos(i,prompt,reply,thought,photoIds,null);
+    }
+    void completePhotos(int i,String prompt,String reply,Thought thought,List<String> photoIds,String model) throws JSONException {
         JSONObject user=Relay.message("user",prompt), assistant=Relay.message("assistant",reply);
-        if(photoId!=null && !photoId.isEmpty()) user.put("photoId",photoId);
+        if(model!=null && !model.isEmpty()) assistant.put("model",model);
+        if(photoIds!=null && !photoIds.isEmpty()) {
+            List<String> clean=new ArrayList<>(photoIds.size());
+            for(String id:photoIds) if(id!=null && !id.isEmpty()) clean.add(id);
+            if(!clean.isEmpty()) {
+                user.put("photoId",clean.get(0));
+                user.put("photoIds",new JSONArray(clean));
+            }
+        }
         if(thought!=null) thought.save(assistant);
         if(i==size()) {
             draft(i,"");

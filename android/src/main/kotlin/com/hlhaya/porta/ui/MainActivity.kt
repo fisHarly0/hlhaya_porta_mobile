@@ -29,7 +29,9 @@ class MainActivity : ComponentActivity() {
         controller = PortaApplication.controller(this)
         LaunchContinuity.install(this, controller)
         bindLauncher()
-        handleIncomingIntent(intent)
+        if (savedInstanceState == null) {
+            handleIncomingIntent(intent)
+        }
         setContent { PortaApp(controller) }
     }
 
@@ -48,24 +50,36 @@ class MainActivity : ComponentActivity() {
         if (intent == null) return
         when (intent.action) {
             Intent.ACTION_VIEW -> controller.callback(intent.dataString)
-            Intent.ACTION_SEND -> {
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-                val uri = getStreamUri(intent, Intent.EXTRA_STREAM)
-                if (!text.isNullOrBlank() || uri != null) {
-                    controller.importSharedContent(text, uri)
-                }
-            }
-            Intent.ACTION_SEND_MULTIPLE -> {
-                val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-                val uri = getStreamUriList(intent)?.firstOrNull()
-                if (!text.isNullOrBlank() || uri != null) {
-                    controller.importSharedContent(text, uri)
+            Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> {
+                if (!intent.getBooleanExtra("porta_share_consumed", false)) {
+                    intent.putExtra("porta_share_consumed", true)
+                    val text = intent.getStringExtra(Intent.EXTRA_TEXT)
+                    val uris = LinkedHashSet<Uri>()
+                    if (intent.action == Intent.ACTION_SEND) {
+                        getStreamUri(intent, Intent.EXTRA_STREAM)?.let { uris.add(it) }
+                    } else {
+                        getStreamUriList(intent)?.let { uris.addAll(it) }
+                    }
+                    collectClipUris(intent, uris)
+                    intent.removeExtra(Intent.EXTRA_TEXT)
+                    intent.removeExtra(Intent.EXTRA_STREAM)
+                    intent.clipData = null
+                    if (!text.isNullOrBlank() || uris.isNotEmpty()) {
+                        controller.importSharedImages(text, ArrayList(uris))
+                    }
                 }
             }
         }
         if (intent.getStringExtra("porta_action") == "new_chat") {
             intent.removeExtra("porta_action")
             controller.newChat()
+        }
+    }
+
+    private fun collectClipUris(intent: Intent, sink: MutableSet<Uri>) {
+        val clip = intent.clipData ?: return
+        for (i in 0 until clip.itemCount.coerceAtMost(48)) {
+            clip.getItemAt(i)?.uri?.let { sink.add(it) }
         }
     }
 

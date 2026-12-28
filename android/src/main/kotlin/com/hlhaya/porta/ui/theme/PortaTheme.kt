@@ -109,7 +109,7 @@ fun PortaTheme(
 ) {
     val context = LocalContext.current
     remember(context) { PortaThemeStore.ensureLoaded(context) }
-    val extra by PortaThemeStore.state.collectAsState()
+    val extra = PortaThemeStore.current
     val systemDark = isSystemInDarkTheme()
     val useDark = when (prefs.theme) {
         2 -> true

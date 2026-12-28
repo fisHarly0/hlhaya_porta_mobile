@@ -293,21 +293,21 @@ class FloatingOverlayService : Service() {
             onCollapse = { hideMenu() },
             onCloseService = { hideMenu(); OverlayPrefs.setOverlayEnabled(this, false); stopSelf() },
         )
-        box.setOnTouchListener { _, ev ->
-            if (ev.action == MotionEvent.ACTION_OUTSIDE) { hideMenu(); true } else false
-        }
-
-        val estW = dp(236)
-        val estH = dp(176)
+        val menuW = dp(FloatingQuickMenu.MENU_WIDTH_DP)
+        val menuH = dp(FloatingQuickMenu.MENU_HEIGHT_DP)
+        val ballHalf = dp(26)
+        val (mx, my) = OverlayMath.clampRadialMenuOrigin(
+            orbCenterX = bp.x + ballHalf, orbCenterY = bp.y + ballHalf,
+            menuWidth = menuW, menuHeight = menuH,
+            ringCenterX = dp(FloatingQuickMenu.RING_CENTER_X_DP), ringCenterY = dp(FloatingQuickMenu.RING_CENTER_Y_DP),
+            screenWidth = dm.widthPixels, screenHeight = dm.heightPixels,
+            marginX = dp(10), topInset = dp(44), bottomInset = dp(64),
+        )
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            menuW, menuH, overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
             PixelFormat.TRANSLUCENT,
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            x = if (bp.x > dm.widthPixels / 2) (dm.widthPixels - estW - dp(12)).coerceAtLeast(dp(12)) else dp(12)
-            y = OverlayMath.clampY(bp.y - estH / 3, dm.heightPixels, estH, dp(48), dp(72))
-        }
+        ).apply { gravity = Gravity.TOP or Gravity.START; x = mx; y = my }
         ballView?.visibility = View.INVISIBLE
         runCatching { wm.addView(box, params); menuView = box }
     }

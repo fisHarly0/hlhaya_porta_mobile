@@ -36,6 +36,32 @@ final class PortaControllerSupport {
         return root;
     }
 
+    static JSONObject preferences(Spaces spaces) throws org.json.JSONException {
+        JSONObject s = look(spaces);
+        return new JSONObject()
+            .put("theme", s.optInt("theme", 1))
+            .put("contrast", s.optDouble("contrast", 1))
+            .put("speed", s.optDouble("speed", 1))
+            .put("glass", s.optBoolean("glass", true))
+            .put("terminalDark", s.optBoolean("terminalDark"))
+            .put("intro", s.optBoolean("intro", true))
+            .put("introSeen", s.optBoolean("introSeen"))
+            .put("stream", spaces.active.optBoolean("stream", true));
+    }
+
+    static JSONArray versions(JSONArray history) throws org.json.JSONException {
+        JSONArray out = new JSONArray();
+        for (int i = 1; i < history.length(); i += 2) {
+            JSONObject row = history.getJSONObject(i);
+            JSONArray others = row.optJSONArray("otherAnswers");
+            out.put(new JSONObject()
+                .put("line", i)
+                .put("count", 1 + (others == null ? 0 : others.length()))
+                .put("selected", row.optInt("answerIndex")));
+        }
+        return out;
+    }
+
     static boolean containsModel(JSONArray models, String model) {
         if (models == null || model == null || model.isEmpty()) return false;
         for (int i = 0; i < models.length(); i++) {
@@ -81,9 +107,11 @@ final class PortaControllerSupport {
         }
     }
 
-    static void decodeBitmap(Bitmap bmp, Consumer<PhotoData> onOk, Consumer<String> onErr) {
+    static void decodeBitmap(
+        Bitmap bmp, boolean recycleSrc, Consumer<PhotoData> onOk, Consumer<String> onErr
+    ) {
         try {
-            PhotoData d = PhotoData.fromBitmap(bmp);
+            PhotoData d = PhotoData.fromOwnedBitmap(bmp, recycleSrc);
             onOk.accept(d);
         } catch (Exception e) {
             onErr.accept("图片处理失败，请重试。");
@@ -92,7 +120,7 @@ final class PortaControllerSupport {
 
     static void handleUriResult(
         Context ctx, int code, Uri uri, JSONObject exportCopy, String scope, String secret,
-        Consumer<PhotoData> onPhoto, Consumer<ProjectArchive.Import> onImport,
+        Consumer<ProjectArchive.Import> onImport,
         Consumer<String> onNotice, Consumer<String> onError
     ) {
         try {
@@ -103,25 +131,52 @@ final class PortaControllerSupport {
                 }
                 onNotice.accept("项目已导出。");
             } else try (InputStream in = ctx.getContentResolver().openInputStream(uri)) {
-                if (code == 78) {
-                    onPhoto.accept(PhotoData.read(in));
-                } else {
-                    onImport.accept(ProjectArchive.read(PhotoData.bytes(in, 32 * 1024 * 1024), scope, secret));
-                }
+                onImport.accept(ProjectArchive.read(PhotoData.bytes(in, 32 * 1024 * 1024), scope, secret));
             }
         } catch (Exception error) {
             onError.accept("文件处理失败。");
         }
     }
 
-    static void decodeSharedImage(
-        Context ctx, Uri uri, Consumer<PhotoData> onOk, Consumer<String> onErr
-    ) {
-        try (InputStream in = ctx.getContentResolver().openInputStream(uri)) {
-            onOk.accept(PhotoData.read(in));
-        } catch (Exception e) {
-            onErr.accept("无法读取分享的图片。");
+    static final class DecodedBatch {
+        final java.util.List<PhotoData> photos;
+        final boolean truncatedByLimit;
+        final int failedCount;
+        DecodedBatch(java.util.List<PhotoData> photos, boolean truncatedByLimit, int failedCount) {
+            this.photos = photos;
+            this.truncatedByLimit = truncatedByLimit;
+            this.failedCount = failedCount;
         }
+    }
+
+    static DecodedBatch decodeUriBatch(Context ctx, java.util.List<Uri> uris, int maxSlots) {
+        return decodeUriBatch(ctx, uris, maxSlots, 0);
+    }
+
+    static DecodedBatch decodeUriBatch(Context ctx, java.util.List<Uri> uris, int maxSlots, int existingCount) {
+        int cap = Math.max(0, maxSlots);
+        java.util.List<PhotoData> out = new java.util.ArrayList<>(Math.min(uris.size(), cap));
+        boolean batchCompact = (existingCount + uris.size()) > 6;
+        boolean truncated = false;
+        int failed = 0;
+        for (Uri uri : uris) {
+            if (uri == null || !"content".equals(uri.getScheme())) continue;
+            if (out.size() >= cap) {
+                truncated = true;
+                break;
+            }
+            try (InputStream in = ctx.getContentResolver().openInputStream(uri)) {
+                if (in == null) {
+                    failed++;
+                } else {
+                    boolean compact = batchCompact || (existingCount + out.size()) >= 5;
+                    out.add(PhotoData.read(in, compact));
+                }
+            } catch (Exception err) {
+                failed++;
+            }
+        }
+        return new DecodedBatch(out, truncated, failed);
     }
 
     static String appendDraft(String current, String incoming) {

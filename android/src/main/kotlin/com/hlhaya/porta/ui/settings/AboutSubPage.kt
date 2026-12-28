@@ -109,7 +109,7 @@ internal fun AboutSubPage(
     val view = LocalView.current
     val uriHandler = LocalUriHandler.current
     remember(context) { PortaThemeStore.ensureLoaded(context) }
-    val extra by PortaThemeStore.state.collectAsState()
+    val extra = PortaThemeStore.current
 
     var showLicense by remember { mutableStateOf(false) }
     var showCredits by remember { mutableStateOf(false) }

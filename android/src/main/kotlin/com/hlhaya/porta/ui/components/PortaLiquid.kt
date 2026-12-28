@@ -382,7 +382,6 @@ fun <T> PortaSlidingSegment(
             .then(
                 if (hasPrimaryOutline) Modifier.border(1.dp, colors.outline, shapes.button) else Modifier
             )
-            .portaSheen(selectedIdx)
             .pointerInput(options.size) {
                 val slop = viewConfig.touchSlop
                 awaitEachGesture {

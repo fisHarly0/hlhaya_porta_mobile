@@ -1,5 +1,6 @@
 package com.hlhaya.porta.overlay
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -13,33 +14,46 @@ import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
+import android.view.animation.DecelerateInterpolator
+import android.view.animation.OvershootInterpolator
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Floating shortcut styling modeled after ReveriePaint's QuickActionWindow (Morandi dark frosted
- * GRID_3 card) combined with an iOS AssistiveTouch-style edge-docking translucent dot.
+ * Apple / iOS AssistiveTouch-inspired circular radial ring floating shortcut menu
+ * paired with an edge-docking translucent orb that dims when idle and wakes on touch.
  */
 internal object FloatingQuickMenu {
-    // ReveriePaint MorandiDarkColors + Porta emerald accent
-    val PANEL_BG: Int = Color.parseColor("#F21E1E22")
-    val TILE_BG: Int = Color.parseColor("#B82A2A2E")
-    val HAIRLINE: Int = Color.parseColor("#2EFFFFFF")
+    const val MENU_WIDTH_DP = 256
+    const val MENU_HEIGHT_DP = 288
+    const val RING_CENTER_X_DP = 128
+    const val RING_CENTER_Y_DP = 126
+    private const val DISC_RADIUS_DP = 122f
+    private const val ORBIT_RADIUS_DP = 80f
+    private const val SATELLITE_SIZE_DP = 60f
+    private const val HUB_SIZE_DP = 52f
+
+    val PANEL_BG: Int = Color.parseColor("#EB181A1F")
+    val TILE_BG: Int = Color.parseColor("#D9262930")
+    val HERO_TILE_BG: Int = Color.parseColor("#DF1C2B27")
+    val HAIRLINE: Int = Color.parseColor("#2BFFFFFF")
     val TEXT_PRIMARY: Int = Color.parseColor("#FFF5F5F7")
-    val TEXT_SUB: Int = Color.parseColor("#FF8E8E93")
-    val ICON_COLOR: Int = Color.parseColor("#FFE4E4E8")
+    val TEXT_SUB: Int = Color.parseColor("#FFA0A0A8")
+    val ICON_COLOR: Int = Color.parseColor("#FFE6E6EA")
     val ACCENT: Int = Color.parseColor("#FF10B981")
 
     enum class Action(val label: String) {
         SCREEN_ASK("识屏问答"),
         CAMERA_ASK("拍照识图"),
         CLIPBOARD_ASK("剪贴板"),
-        QUICK_CHAT("悬浮快问"),
-        NEW_CHAT("新建对话"),
         OPEN_MAIN("主界面"),
+        NEW_CHAT("新建对话"),
+        QUICK_CHAT("悬浮快问"),
     }
 
     private fun dp(ctx: Context, v: Float): Float =
@@ -87,8 +101,10 @@ internal object FloatingQuickMenu {
     }
 
     /**
-     * ReveriePaint QuickActionWindow-style GRID_3 frosted card with header (collapse dash,
-     * title, circular close button) and 3x2 rounded action tiles.
+     * Circular 360-degree radial ring menu around a central collapse core:
+     * - 6 orbital circular buttons evenly spaced every 60 degrees around the center hub
+     * - Tap center hub (or outside disc) to collapse back to the floating orb
+     * - Subtle detached micro-capsule below the ring (or long-press center hub) to turn off the floating ball
      */
     @SuppressLint("ClickableViewAccessibility")
     fun createQuickMenuView(
@@ -97,127 +113,246 @@ internal object FloatingQuickMenu {
         onCollapse: () -> Unit,
         onCloseService: () -> Unit,
     ): View {
-        val card = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(PANEL_BG)
-                cornerRadius = dp(ctx, 20f)
-                setStroke(dpInt(ctx, 1f).coerceAtLeast(1), HAIRLINE)
-            }
-            elevation = dp(ctx, 14f)
-            val pad = dpInt(ctx, 10f)
-            setPadding(pad, dpInt(ctx, 8f), pad, pad)
+        val totalW = dpInt(ctx, MENU_WIDTH_DP.toFloat())
+        val totalH = dpInt(ctx, MENU_HEIGHT_DP.toFloat())
+        val cx = dp(ctx, RING_CENTER_X_DP.toFloat())
+        val cy = dp(ctx, RING_CENTER_Y_DP.toFloat())
+        val discR = dp(ctx, DISC_RADIUS_DP)
+        val orbitR = dp(ctx, ORBIT_RADIUS_DP)
+        val animate = ValueAnimator.areAnimatorsEnabled()
+
+        val root = FrameLayout(ctx).apply {
+            clipChildren = false
+            clipToPadding = false
+            layoutParams = FrameLayout.LayoutParams(totalW, totalH)
         }
 
-        // Top control bar (RP QuickActionWindow header style)
-        val header = LinearLayout(ctx).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dpInt(ctx, 2f), 0, dpInt(ctx, 2f), dpInt(ctx, 8f))
-        }
-
-        val collapseBtn = FrameLayout(ctx).apply {
-            val size = dpInt(ctx, 24f)
-            layoutParams = LinearLayout.LayoutParams(size, size)
-            contentDescription = "收起为快捷球"
-            val dash = View(ctx).apply {
-                background = GradientDrawable().apply {
-                    setColor(TEXT_SUB)
-                    cornerRadius = dp(ctx, 2f)
-                }
-            }
-            addView(dash, FrameLayout.LayoutParams(dpInt(ctx, 12f), dpInt(ctx, 2.5f).coerceAtLeast(2), Gravity.CENTER))
-            setOnClickListener {
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                onCollapse()
-            }
-        }
-        val title = TextView(ctx).apply {
-            text = "Porta 快捷"
-            setTextColor(TEXT_SUB)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            setPadding(dpInt(ctx, 4f), 0, 0, 0)
-        }
-        val closeBtn = object : View(ctx) {
-            private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#33FFFFFF") }
-            private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = TEXT_SUB
+        val discSize = (discR * 2f).roundToInt()
+        val discView = object : View(ctx) {
+            private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PANEL_BG }
+            private val rim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = dp(ctx, 1.5f)
-                strokeCap = Paint.Cap.ROUND
+                strokeWidth = dp(ctx, 1f)
+                color = HAIRLINE
             }
+            private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = dp(ctx, 0.9f)
+                color = Color.parseColor("#14FFFFFF")
+            }
+            private val aura = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.FILL
+                color = Color.parseColor("#1610B981")
+            }
+
             override fun onDraw(c: Canvas) {
-                val cx = width / 2f
-                val cy = height / 2f
-                c.drawCircle(cx, cy, minOf(width, height) / 2f - dp(ctx, 1f), bg)
-                val d = dp(ctx, 3.6f)
-                c.drawLine(cx - d, cy - d, cx + d, cy + d, stroke)
-                c.drawLine(cx + d, cy - d, cx - d, cy + d, stroke)
+                val r = minOf(width, height) / 2f - dp(ctx, 1f)
+                val mx = width / 2f
+                val my = height / 2f
+                c.drawCircle(mx, my, r, fill)
+                c.drawCircle(mx, my, orbitR, track)
+                c.drawCircle(mx, my, dp(ctx, 31f), aura)
+                c.drawCircle(mx, my, r, rim)
             }
         }.apply {
-            val size = dpInt(ctx, 22f)
-            layoutParams = LinearLayout.LayoutParams(size, size)
+            elevation = dp(ctx, 10f)
+        }
+        root.addView(
+            discView,
+            FrameLayout.LayoutParams(discSize, discSize).apply {
+                leftMargin = (cx - discR).roundToInt()
+                topMargin = (cy - discR).roundToInt()
+            },
+        )
+
+        root.setOnTouchListener { _, ev ->
+            if (ev.action == MotionEvent.ACTION_OUTSIDE) {
+                onCollapse()
+                true
+            } else if (ev.action == MotionEvent.ACTION_UP) {
+                val dist = hypot((ev.x - cx).toDouble(), (ev.y - cy).toDouble())
+                if (dist > discR) {
+                    onCollapse()
+                    true
+                } else false
+            } else true
+        }
+
+        // 6 radial action satellites evenly distributed around the ring
+        val actions = Action.entries
+        val satSize = dpInt(ctx, SATELLITE_SIZE_DP)
+        val positions = OverlayMath.radialRingPositions(cx, cy, orbitR, actions.size, startAngleDeg = -90f)
+        val satellites = ArrayList<Pair<View, Pair<Float, Float>>>(actions.size)
+        actions.forEachIndexed { idx, action ->
+            val (sx, sy) = positions[idx]
+            val sat = createRadialSatellite(ctx, action) { onAction(action) }.apply {
+                elevation = dp(ctx, 12f)
+            }
+            root.addView(
+                sat,
+                FrameLayout.LayoutParams(satSize, satSize).apply {
+                    leftMargin = (sx - satSize / 2f).roundToInt()
+                    topMargin = (sy - satSize / 2f).roundToInt()
+                },
+            )
+            satellites.add(sat to ((cx - sx) to (cy - sy)))
+        }
+
+        // Center collapse hub (tap to collapse, long-press to turn off floating ball)
+        val hubSize = dpInt(ctx, HUB_SIZE_DP)
+        val hubView = createCenterHubView(ctx, onCollapse = onCollapse, onCloseService = onCloseService).apply {
+            elevation = dp(ctx, 13f)
+        }
+        root.addView(
+            hubView,
+            FrameLayout.LayoutParams(hubSize, hubSize).apply {
+                leftMargin = (cx - hubSize / 2f).roundToInt()
+                topMargin = (cy - hubSize / 2f).roundToInt()
+            },
+        )
+
+        // Subtle detached micro-capsule beneath the circular ring for 1-tap service shutdown
+        val closePill = TextView(ctx).apply {
+            text = "× 关闭悬浮球"
+            setTextColor(TEXT_SUB)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#DC181A1F"))
+                cornerRadius = dp(ctx, 14f)
+                setStroke(dpInt(ctx, 0.9f).coerceAtLeast(1), Color.parseColor("#24FFFFFF"))
+            }
+            elevation = dp(ctx, 10f)
             contentDescription = "关闭悬浮快捷球"
+            setPadding(dpInt(ctx, 12f), 0, dpInt(ctx, 12f), 0)
             setOnClickListener {
                 performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                 onCloseService()
             }
         }
-        header.addView(collapseBtn)
-        header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        header.addView(closeBtn)
-        card.addView(header)
+        val pillW = dpInt(ctx, 98f)
+        val pillH = dpInt(ctx, 26f)
+        root.addView(
+            closePill,
+            FrameLayout.LayoutParams(pillW, pillH).apply {
+                leftMargin = (cx - pillW / 2f).roundToInt()
+                topMargin = (cy + discR + dp(ctx, 8f)).roundToInt()
+            },
+        )
 
-        // 3x2 GRID_3 action tiles
-        val rows = Action.entries.chunked(3)
-        val gap = dpInt(ctx, 6f)
-        rows.forEachIndexed { rowIdx, rowActions ->
-            val row = LinearLayout(ctx).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER
+        if (animate) {
+            discView.alpha = 0f
+            discView.scaleX = 0.68f
+            discView.scaleY = 0.68f
+            discView.animate().alpha(1f).scaleX(1f).scaleY(1f)
+                .setDuration(170L).setInterpolator(DecelerateInterpolator()).start()
+
+            closePill.alpha = 0f
+            closePill.animate().alpha(1f).setStartDelay(50L).setDuration(150L).start()
+
+            val bloomInterp = OvershootInterpolator(0.82f)
+            satellites.forEachIndexed { idx, (view, delta) ->
+                view.translationX = delta.first * 0.72f
+                view.translationY = delta.second * 0.72f
+                view.scaleX = 0.38f
+                view.scaleY = 0.38f
+                view.alpha = 0f
+                view.animate()
+                    .translationX(0f)
+                    .translationY(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setStartDelay(idx * 10L)
+                    .setDuration(200L)
+                    .setInterpolator(bloomInterp)
+                    .start()
             }
-            rowActions.forEachIndexed { colIdx, action ->
-                val tile = createTile(ctx, action) {
-                    onAction(action)
-                }
-                val lp = LinearLayout.LayoutParams(dpInt(ctx, 68f), dpInt(ctx, 60f))
-                if (colIdx > 0) lp.leftMargin = gap
-                row.addView(tile, lp)
-            }
-            val rlp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-            if (rowIdx > 0) rlp.topMargin = gap
-            card.addView(row, rlp)
         }
-        return card
+        return root
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun createTile(ctx: Context, action: Action, onClick: () -> Unit): LinearLayout {
+    private fun createCenterHubView(
+        ctx: Context,
+        onCollapse: () -> Unit,
+        onCloseService: () -> Unit,
+    ): View = object : View(ctx) {
+        private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F520242B") }
+        private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(ctx, 1.6f)
+            color = Color.parseColor("#8C10B981")
+        }
+        private val glyph = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = dp(ctx, 1.8f)
+            strokeCap = Paint.Cap.ROUND
+            color = ICON_COLOR
+        }
+
+        override fun onDraw(c: Canvas) {
+            val mx = width / 2f
+            val my = height / 2f
+            val r = minOf(width, height) / 2f - dp(ctx, 1.5f)
+            c.drawCircle(mx, my, r, bg)
+            c.drawCircle(mx, my, r, ring)
+            val d = dp(ctx, 4.8f)
+            c.drawLine(mx - d, my - d, mx + d, my + d, glyph)
+            c.drawLine(mx + d, my - d, mx - d, my + d, glyph)
+        }
+    }.apply {
+        contentDescription = "收起环形快捷菜单"
+        setOnTouchListener { v, ev ->
+            when (ev.action) {
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.90f).scaleY(0.90f).setDuration(75L).start()
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(120L).start()
+            }
+            false
+        }
+        setOnClickListener {
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            onCollapse()
+        }
+        setOnLongClickListener {
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            onCloseService()
+            true
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun createRadialSatellite(ctx: Context, action: Action, onClick: () -> Unit): LinearLayout {
+        val isHero = action == Action.SCREEN_ASK
         val tile = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            contentDescription = action.label
             background = GradientDrawable().apply {
-                setColor(TILE_BG)
-                cornerRadius = dp(ctx, 12f)
-                setStroke(dpInt(ctx, 0.8f).coerceAtLeast(1), Color.parseColor("#1AFFFFFF"))
+                shape = GradientDrawable.OVAL
+                setColor(if (isHero) HERO_TILE_BG else TILE_BG)
+                setStroke(
+                    dpInt(ctx, 1f).coerceAtLeast(1),
+                    if (isHero) Color.parseColor("#5910B981") else Color.parseColor("#24FFFFFF"),
+                )
             }
-            setPadding(dpInt(ctx, 4f), dpInt(ctx, 7f), dpInt(ctx, 4f), dpInt(ctx, 6f))
+            setPadding(dpInt(ctx, 3f), dpInt(ctx, 5f), dpInt(ctx, 3f), dpInt(ctx, 4f))
         }
         val icon = createIconView(ctx, action)
-        tile.addView(icon, LinearLayout.LayoutParams(dpInt(ctx, 22f), dpInt(ctx, 22f)))
+        tile.addView(icon, LinearLayout.LayoutParams(dpInt(ctx, 20f), dpInt(ctx, 20f)))
         val label = TextView(ctx).apply {
             text = action.label
             setTextColor(TEXT_PRIMARY)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 9.8f)
             gravity = Gravity.CENTER
             setSingleLine(true)
-            setPadding(0, dpInt(ctx, 4f), 0, 0)
+            setPadding(0, dpInt(ctx, 2.5f), 0, 0)
         }
         tile.addView(label)
 
         tile.setOnTouchListener { v, ev ->
             when (ev.action) {
-                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.90f).scaleY(0.90f).setDuration(80L).start()
+                MotionEvent.ACTION_DOWN -> v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(75L).start()
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> v.animate().scaleX(1f).scaleY(1f).setDuration(130L).start()
             }
             false

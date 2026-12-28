@@ -10,7 +10,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -62,9 +64,15 @@ fun ChatScreen(
 ) {
     val colors = LocalPortaColors.current
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val hazeState = remember { HazeState() }
     val listState = remember(snapshot.space, snapshot.index) { LazyListState() }
+    val statusTopDp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
+    val navBottomDp = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val imeBottomDp = WindowInsets.ime.asPaddingValues().calculateBottomPadding()
+    var measuredTopBarDp by remember { mutableStateOf(0.dp) }
+    var measuredComposerDp by remember { mutableStateOf(0.dp) }
 
     // Local draft synchronized cleanly by (space, index) to avoid IME composition stutter.
     // While a new turn is in-flight (pendingPrompt non-empty), the composer visually clears immediately
@@ -113,9 +121,24 @@ fun ChatScreen(
         snapshot.stream.isNotEmpty() ||
         snapshot.thought.isNotEmpty() ||
         snapshot.runtime.interrupted != null
-    val showJumpLatest by remember(listState) {
+    val jumpThresholdPx = with(density) { 28.dp.toPx() }
+    val showJumpLatest by remember(listState, jumpThresholdPx) {
         derivedStateOf {
-            listState.layoutInfo.totalItemsCount > 1 && listState.canScrollForward
+            val info = listState.layoutInfo
+            val lastContentIndex = info.totalItemsCount - 2
+            if (lastContentIndex < 0 || !listState.canScrollForward) {
+                false
+            } else {
+                val lastVisible = info.visibleItemsInfo.lastOrNull { it.index <= lastContentIndex }
+                if (lastVisible == null) {
+                    true
+                } else if (lastVisible.index < lastContentIndex) {
+                    true
+                } else {
+                    val contentEnd = info.viewportEndOffset - info.afterContentPadding
+                    (lastVisible.offset + lastVisible.size) > (contentEnd + jumpThresholdPx)
+                }
+            }
         }
     }
     var hasUnreadBelow by remember(snapshot.space, snapshot.index) { mutableStateOf(false) }
@@ -135,8 +158,11 @@ fun ChatScreen(
         label = "chrome_recede",
     )
 
-    val activePhotoPreview = remember(snapshot.photoSeq, snapshot.hasPhoto) {
-        if (snapshot.hasPhoto) controller.photoPreview()?.asImageBitmap() else null
+    val activePhotoPreviews = remember(snapshot.photoSeq, snapshot.hasPhoto, snapshot.photoCount) {
+        if (snapshot.hasPhoto) controller.photoPreviews().map { it.asImageBitmap() } else emptyList()
+    }
+    val pendingPhotoPreviews = remember(snapshot.photoSeq, snapshot.pendingHasPhoto, snapshot.pendingPhotoCount) {
+        if (snapshot.pendingHasPhoto) controller.pendingPhotoPreviews().map { it.asImageBitmap() } else emptyList()
     }
     Box(modifier = modifier.fillMaxSize().background(colors.bg)) {
         // Only engage Haze offscreen source capture when messages actually scroll under frosted islands
@@ -156,14 +182,18 @@ fun ChatScreen(
                     onAnchorBounds = onAnchorBounds,
                 )
             } else {
+                val minTopPad = statusTopDp + (if (snapshot.currentProject != null) 88.dp else 68.dp)
+                val composerAboveImeDp = (measuredComposerDp - imeBottomDp).coerceAtLeast(0.dp)
+                val effectiveNavDp = (navBottomDp - imeBottomDp).coerceAtLeast(0.dp)
+                val minBottomPad = effectiveNavDp + (if (snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty()) 192.dp else 132.dp)
                 TranscriptList(
                     snapshot = snapshot,
                     listState = listState,
                     topPadding = PaddingValues(
-                        top = if (snapshot.currentProject != null) 104.dp else 84.dp,
-                        bottom = 148.dp,
+                        top = maxOf(minTopPad, measuredTopBarDp + 14.dp),
+                        bottom = maxOf(minBottomPad, composerAboveImeDp + 20.dp),
                     ),
-                    pendingPhoto = if (snapshot.pendingHasPhoto) activePhotoPreview else null,
+                    pendingPhotos = pendingPhotoPreviews,
                     loadSentPhoto = { id -> controller.sentPhoto(id) },
                     onOpenCodeViewer = { lang, code -> codeViewer = lang to code },
                     onSelectText = { selectTextContent = it },
@@ -204,13 +234,21 @@ fun ChatScreen(
                 controller.newChat()
             },
             onOpenProject = onOpenProject,
-            modifier = Modifier.align(Alignment.TopCenter).graphicsLayer {
-                translationY = -6.dp.toPx() * chromeRecede
-                alpha = 1f - 0.12f * chromeRecede
-            },
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .onSizeChanged { measuredTopBarDp = with(density) { it.height.toDp() } }
+                .graphicsLayer {
+                    translationY = -6.dp.toPx() * chromeRecede
+                    alpha = 1f - 0.12f * chromeRecede
+                },
         )
 
-        // 40dp circular "Jump to latest" button centered 12dp above floating composer (DESIGN.md §7.2)
+        // 40dp circular "Jump to latest" button centered cleanly above the live floating composer height
+        val jumpBottomPad = if (measuredComposerDp > 0.dp) {
+            measuredComposerDp + 8.dp
+        } else {
+            maxOf(navBottomDp, imeBottomDp) + (if (snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty()) 164.dp else 112.dp)
+        }
         JumpToLatestPill(
             visible = hasConversation && showJumpLatest,
             hazeState = activeHaze,
@@ -224,9 +262,7 @@ fun ChatScreen(
             },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(bottom = if (snapshot.hasPhoto) 164.dp else 104.dp),
+                .padding(bottom = jumpBottomPad),
         )
 
         // Floating frosted 2-tier composer
@@ -236,12 +272,16 @@ fun ChatScreen(
             hint = "给 Porta 发消息",
             generating = snapshot.generating,
             hasPhoto = snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty(),
-            photoPreview = activePhotoPreview,
+            photoPreview = activePhotoPreviews.firstOrNull(),
+            photoCount = snapshot.photoCount,
+            photoPreviews = activePhotoPreviews,
             reasoningEffort = snapshot.reasoningEffort,
             extended = snapshot.extended,
             extract = snapshot.extract,
             hazeState = activeHaze,
             onRemovePhoto = { controller.removePhoto() },
+            onRemovePhotoAt = { controller.removePhotoAt(it) },
+            onAddMorePhotos = { controller.pickPhoto() },
             onOpenTools = { showTools = true },
             onOpenThinkingEffort = { showThinkingDialog = true },
             onOpenFullScreen = { showFullComposer = true },
@@ -263,13 +303,16 @@ fun ChatScreen(
             onRemoveQueued = { controller.removeQueued(it) },
             onResumeQueued = { controller.resumeQueued() },
             onClearQueued = { controller.clearQueued() },
-            modifier = Modifier.align(Alignment.BottomCenter).graphicsLayer {
-                val c = chromeRecede
-                translationY = 10.dp.toPx() * c
-                scaleX = 1f - 0.025f * c
-                scaleY = 1f - 0.025f * c
-                alpha = 1f - 0.1f * c
-            },
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .onSizeChanged { measuredComposerDp = with(density) { it.height.toDp() } }
+                .graphicsLayer {
+                    val c = chromeRecede
+                    translationY = 10.dp.toPx() * c
+                    scaleX = 1f - 0.025f * c
+                    scaleY = 1f - 0.025f * c
+                    alpha = 1f - 0.1f * c
+                },
         )
     }
 
@@ -332,6 +375,7 @@ fun ChatScreen(
             draft = localDraft,
             onDraftChange = ::updateDraft,
             hasPhoto = snapshot.hasPhoto && snapshot.pendingPrompt.isEmpty(),
+            photoCount = snapshot.photoCount,
             onImportDocument = { controller.document() },
             onDictate = { controller.dictate() },
             onSend = {

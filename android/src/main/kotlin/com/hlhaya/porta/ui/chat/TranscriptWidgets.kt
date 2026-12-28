@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +28,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
@@ -41,8 +39,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaMarkStatic
 import com.hlhaya.porta.ui.components.CursorMark
-import com.hlhaya.porta.ui.components.PortaButton
-import com.hlhaya.porta.ui.components.StudioDialog
 import com.hlhaya.porta.ui.components.portaPressScale
 import com.hlhaya.porta.ui.plaza.ModelCatalog
 import com.hlhaya.porta.ui.theme.LocalPortaColors
@@ -315,44 +311,20 @@ internal fun ReplyActionChip(
     }
 }
 
+private val PURE_MULTI_PHOTO_RE = Regex("""^\[图片] 识别 \d+ 张图片$""")
+
 fun formatUserBubbleText(rawContent: String, hasDisplayedPhoto: Boolean): String {
     if (!hasDisplayedPhoto) return rawContent
-    if (rawContent == "[图片] 识别图片") return ""
+    if (rawContent == "[图片] 识别图片" || PURE_MULTI_PHOTO_RE.matches(rawContent)) return ""
     return if (rawContent.startsWith("[图片] ")) rawContent.removePrefix("[图片] ").trim() else rawContent
 }
 
 @Composable
-internal fun SentPhotoPreviewDialog(
-    bitmap: ImageBitmap,
-    onDismiss: () -> Unit,
+internal fun PendingUserTurnBubble(
+    content: String,
+    photo: ImageBitmap? = null,
+    photos: List<ImageBitmap> = listOfNotNull(photo),
 ) {
-    val colors = LocalPortaColors.current
-    val shapes = LocalPortaShapes.current
-    StudioDialog(onDismiss = onDismiss) {
-        Text("图片预览", color = colors.text, style = PortaType.titleMedium)
-        Spacer(Modifier.height(12.dp))
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 140.dp, max = 420.dp)
-                .clip(shapes.m)
-                .background(colors.surfaceContainer),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = "已发送图片大图预览",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        PortaButton("关闭", modifier = Modifier.fillMaxWidth(), onClick = onDismiss)
-    }
-}
-
-@Composable
-internal fun PendingUserTurnBubble(content: String, photo: ImageBitmap? = null) {
     val colors = LocalPortaColors.current
     val shapes = LocalPortaShapes.current
     val motion = LocalPortaMotion.current
@@ -386,18 +358,9 @@ internal fun PendingUserTurnBubble(content: String, photo: ImageBitmap? = null) 
     ) {
         val maxBubbleWidth = maxWidth * 0.80f
         Column(horizontalAlignment = Alignment.End) {
-            if (photo != null) {
+            if (photos.isNotEmpty()) {
                 val caption = formatUserBubbleText(content, true)
-                Image(
-                    bitmap = photo,
-                    contentDescription = "正在发送的图片",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .widthIn(max = 220.dp)
-                        .heightIn(min = 96.dp, max = 220.dp)
-                        .clip(shapes.s)
-                        .border(1.dp, colors.outline, shapes.s),
-                )
+                MessagePhotoGrid(photos = photos, interactive = false)
                 if (caption.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Box(

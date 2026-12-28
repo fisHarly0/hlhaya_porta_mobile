@@ -22,7 +22,12 @@ data class ChatMsg(
     val reasoningSummary: String = "",
     val reasoningContent: String = "",
     val photoId: String = "",
-)
+    val photoIds: List<String> = emptyList(),
+    val model: String = "",
+) {
+    val allPhotoIds: List<String>
+        get() = if (photoIds.isNotEmpty()) photoIds else if (photoId.isNotEmpty()) listOf(photoId) else emptyList()
+}
 
 data class VersionMeta(val line: Int, val count: Int, val selected: Int)
 
@@ -237,11 +242,13 @@ data class PortaSnapshot(
     val draft: String = "",
     val pendingPrompt: String = "",
     val pendingHasPhoto: Boolean = false,
+    val pendingPhotoCount: Int = 0,
     val messages: List<ChatMsg> = emptyList(),
     val versions: Map<Int, VersionMeta> = emptyMap(),
     val stream: String = "",
     val thought: String = "",
     val hasPhoto: Boolean = false,
+    val photoCount: Int = 0,
     val photoSeq: Int = 0,
     val isPlaza: Boolean = false,
     val model: String = "",
@@ -291,6 +298,16 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
     val messages = buildList(msgsArr.length()) {
         for (i in 0 until msgsArr.length()) {
             val row = msgsArr.optJSONObject(i) ?: continue
+            val singleId = row.optString("photoId", "")
+            val idArr = row.optJSONArray("photoIds")
+            val multiIds = if (idArr != null && idArr.length() > 0) {
+                buildList(idArr.length()) {
+                    for (j in 0 until idArr.length()) {
+                        val pid = idArr.optString(j, "")
+                        if (pid.isNotBlank()) add(pid)
+                    }
+                }
+            } else if (singleId.isNotBlank()) listOf(singleId) else emptyList()
             add(
                 ChatMsg(
                     line = i,
@@ -298,7 +315,9 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
                     content = row.optString("content", ""),
                     reasoningSummary = row.optString("reasoning_summary", ""),
                     reasoningContent = row.optString("reasoning_content", ""),
-                    photoId = row.optString("photoId", ""),
+                    photoId = singleId.ifBlank { multiIds.firstOrNull().orEmpty() },
+                    photoIds = multiIds,
+                    model = row.optString("model", ""),
                 )
             )
         }
@@ -441,11 +460,13 @@ fun parseSnapshot(state: PortaUiState): PortaSnapshot {
         draft = root.optString("draft", ""),
         pendingPrompt = root.optString("pendingPrompt", ""),
         pendingHasPhoto = root.optBoolean("pendingHasPhoto", false),
+        pendingPhotoCount = root.optInt("pendingPhotoCount", if (root.optBoolean("pendingHasPhoto", false)) 1 else 0),
         messages = messages,
         versions = versions,
         stream = root.optString("stream", ""),
         thought = root.optString("thought", ""),
         hasPhoto = root.optBoolean("hasPhoto", false),
+        photoCount = root.optInt("photoCount", if (root.optBoolean("hasPhoto", false)) 1 else 0),
         photoSeq = root.optInt("photoSeq", 0),
         isPlaza = root.optBoolean("isPlaza", false),
         model = root.optString("model", ""),

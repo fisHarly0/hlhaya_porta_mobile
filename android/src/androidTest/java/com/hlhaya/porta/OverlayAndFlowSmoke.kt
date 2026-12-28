@@ -16,7 +16,11 @@ import com.hlhaya.porta.ui.personal.parseCardClaim
 import com.hlhaya.porta.ui.personal.parseLotteryBundle
 import com.hlhaya.porta.ui.personal.resolveCheckInModalCards
 import com.hlhaya.porta.ui.personal.summarizePoolTopOdds
+import com.hlhaya.porta.ui.theme.PortaSnapshot
+import com.hlhaya.porta.ui.theme.parseSnapshot
 import kotlin.math.abs
+import kotlin.math.hypot
+import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Test
 
@@ -80,6 +84,83 @@ class OverlayAndFlowSmoke {
         val normal = IntArray(400) { if (it % 2 == 0) Color.WHITE else Color.rgb(40, 120, 80) }
         check(OverlayMath.isLikelyBlackFrame(black))
         check(!OverlayMath.isLikelyBlackFrame(normal))
+
+        // Radial 6-item ring geometry & screen-edge clamping (Apple AssistiveTouch-style ring)
+        val ring = OverlayMath.radialRingPositions(128f, 126f, 80f, 6)
+        check(ring.size == 6)
+        // Top item (-90 deg) sits directly above center; bottom item (+90 deg) sits directly below center
+        check(abs(ring[0].first - 128f) < 0.05f && abs(ring[0].second - 46f) < 0.05f)
+        check(abs(ring[3].first - 128f) < 0.05f && abs(ring[3].second - 206f) < 0.05f)
+        for (i in ring.indices) {
+            val a = ring[i]
+            val b = ring[(i + 1) % ring.size]
+            val dist = hypot((a.first - b.first).toDouble(), (a.second - b.second).toDouble())
+            check(dist in 79.5..80.5) { "adjacent satellites must keep 80dp chord spacing, got $dist" }
+        }
+        val (rightClampX, rightClampY) = OverlayMath.clampRadialMenuOrigin(
+            orbCenterX = 1050, orbCenterY = 90,
+            menuWidth = 768, menuHeight = 864,
+            ringCenterX = 384, ringCenterY = 378,
+            screenWidth = 1080, screenHeight = 2400,
+            marginX = 30, topInset = 132, bottomInset = 192,
+        )
+        check(rightClampX == 1080 - 768 - 30)
+        check(rightClampY == 132)
+    }
+
+    @Test fun unifiedSingleAccountPlazaAndChannelConversationInheritance() {
+        val root = JSONObject()
+        val spaces = Spaces(root)
+        val grant = JSONObject()
+            .put("token_type", "Bearer")
+            .put("scope", Plaza.SCOPE)
+            .put("sub", "47")
+            .put("access_token", "TEST-0123456789abcdefghijklmnopqrstuvwx")
+            .put("expires_in", 600)
+        val groups = JSONArray()
+            .put(JSONObject().put("id", 1L).put("name", "广场组A").put("rate_multiplier", 1.0)
+                .put("models", JSONArray().put(JSONObject().put("name", "deepseek-v4.1-flash")).put(JSONObject().put("name", "deepseek-r1"))))
+            .put(JSONObject().put("id", 2L).put("name", "广场组B").put("rate_multiplier", 1.5)
+                .put("models", JSONArray().put(JSONObject().put("name", "claude-sonnet-4"))))
+        val catalog = JSONObject().put("sub", "47").put("groups", groups)
+        val plaza = Plaza.adopt({ path, _, _ ->
+            if (path == "/api/v1/porta/model-plaza") catalog else JSONObject()
+        }, grant, System.nanoTime())
+
+        // 1. Start conversation in Plaza on DeepSeek V4.1 Flash
+        spaces.select(plaza, 1L, "deepseek-v4.1-flash")
+        val initialSpace = spaces.active
+        val book = ChatBook(initialSpace)
+        book.completePhotos(0, "后颈抽筋怎么办", "建议先停止低头并温和热敷。", null, emptyList(), "deepseek-v4.1-flash")
+
+        // 2. Switch to another Plaza group/model (Claude Sonnet 4) -> exact same active space & chat
+        spaces.select(plaza, 2L, "claude-sonnet-4")
+        check(spaces.active === initialSpace && ChatBook(spaces.active).messages(0).length() == 2)
+
+        // 3. Switch from Plaza to an API Key channel of the SAME account (uid:47) -> exact same active space & chat!
+        spaces.connect("sk-vision-key-47", arrayOf("gpt-4o", "claude-sonnet-4"), "uid:47", listOf("sk-vision-key-47"))
+        check(spaces.active === initialSpace) { "Plaza -> Channel Key switch in same account must keep identical space" }
+        check(spaces.plaza == null && spaces.key() == "sk-vision-key-47")
+        book.completePhotos(0, "[图片] 帮我看下颈椎片", "从图像看生理曲度稍变直。", null, listOf("0011223344556677"), "gpt-4o")
+
+        // 4. Switch right back from Channel Key to Plaza -> exact same active space & all 4 messages preserved!
+        spaces.select(plaza, 1L, "deepseek-r1")
+        check(spaces.active === initialSpace) { "Channel Key -> Plaza switch in same account must keep identical space" }
+        check(spaces.plaza === plaza && ChatBook(spaces.active).messages(0).length() == 4)
+
+        // 5. Verify per-turn model attribution is parsed for UI headers while NEVER leaking into upstream chat payloads
+        val uiJson = JSONObject().put("messages", book.messages(0)).put("model", "deepseek-r1")
+        val parsed: PortaSnapshot = parseSnapshot(PortaUiState(true, false, "OFFICIAL", uiJson.toString(), ""))
+        check(parsed.messages[1].model == "deepseek-v4.1-flash")
+        check(parsed.messages[3].model == "gpt-4o")
+
+        val ctx = ChatContext.plan(book.messages(0), book.messages(0).length(), "接下来怎么康复训练？", false)
+        val wire = Relay.payloadPhotos("deepseek-r1", book.messages(0), "接下来怎么康复训练？", true, emptyList(), ctx)
+        val wireMsgs = wire.getJSONArray("messages")
+        check(wireMsgs.length() == 5)
+        for (i in 0 until wireMsgs.length()) {
+            check(!wireMsgs.getJSONObject(i).has("model")) { "local model attribution must never leak into message items" }
+        }
     }
 
     @Test fun cropRectPersistenceAndQuickAnswerContract() {

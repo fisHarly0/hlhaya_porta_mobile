@@ -77,7 +77,7 @@ internal fun AppearanceSubPage(
     val context = LocalContext.current
     val systemDark = isSystemInDarkTheme()
     remember(context) { PortaThemeStore.ensureLoaded(context) }
-    val extra by PortaThemeStore.state.collectAsState()
+    val extra = PortaThemeStore.current
     val activeMode = resolveActiveMode(prefs, extra, systemDark)
     val showTerminalOption = extra.terminalUnlocked || prefs.terminalDark
 

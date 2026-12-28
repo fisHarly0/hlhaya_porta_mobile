@@ -5,7 +5,9 @@ import android.content.SharedPreferences
 import android.graphics.Color
 import android.provider.Settings
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Preferences for the floating overlay plugin, MediaProjection screen capture (Plan B),
@@ -167,5 +169,46 @@ object OverlayMath {
             vals[i] = v
         }
         return clampCropRect(vals[0], vals[1], vals[2], vals[3])
+    }
+
+    /** Computes evenly spaced clockwise orbital centers (starting at 12 o'clock / -90 deg by default). */
+    fun radialRingPositions(
+        centerX: Float,
+        centerY: Float,
+        radius: Float,
+        count: Int,
+        startAngleDeg: Float = -90f,
+    ): List<Pair<Float, Float>> {
+        if (count <= 0) return emptyList()
+        val step = 360.0 / count.toDouble()
+        return List(count) { idx ->
+            val rad = Math.toRadians(startAngleDeg.toDouble() + step * idx)
+            val x = centerX + (radius * cos(rad)).toFloat()
+            val y = centerY + (radius * sin(rad)).toFloat()
+            x to y
+        }
+    }
+
+    /** Places the radial ring centered on the orb while clamping all ring items safely inside screen bounds. */
+    fun clampRadialMenuOrigin(
+        orbCenterX: Int,
+        orbCenterY: Int,
+        menuWidth: Int,
+        menuHeight: Int,
+        ringCenterX: Int,
+        ringCenterY: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        marginX: Int,
+        topInset: Int,
+        bottomInset: Int,
+    ): Pair<Int, Int> {
+        val minX = marginX.coerceAtLeast(0)
+        val maxX = (screenWidth - menuWidth - minX).coerceAtLeast(minX)
+        val minY = topInset.coerceAtLeast(0)
+        val maxY = (screenHeight - menuHeight - bottomInset).coerceAtLeast(minY)
+        val clampedX = (orbCenterX - ringCenterX).coerceIn(minX, maxX)
+        val clampedY = (orbCenterY - ringCenterY).coerceIn(minY, maxY)
+        return clampedX to clampedY
     }
 }

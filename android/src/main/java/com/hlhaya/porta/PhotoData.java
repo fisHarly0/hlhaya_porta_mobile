@@ -16,7 +16,14 @@ final class PhotoData {
     private PhotoData(Bitmap bitmap,byte[] jpeg) {
         int edge=Math.max(bitmap.getWidth(),bitmap.getHeight());
         float scale=Math.min(1f,360f/edge);
-        preview=resize(bitmap,scale);
+        Bitmap scaled=resize(bitmap,scale);
+        if(scaled==bitmap) {
+            Bitmap.Config cfg=bitmap.getConfig()!=null?bitmap.getConfig():Bitmap.Config.ARGB_8888;
+            Bitmap copy=bitmap.copy(cfg,false);
+            preview=copy!=null?copy:scaled;
+        } else {
+            preview=scaled;
+        }
         this.jpeg=jpeg;
         url="data:image/jpeg;base64,"+Base64.getEncoder().encodeToString(jpeg);
     }
@@ -25,6 +32,9 @@ final class PhotoData {
                 Math.max(1,Math.round(b.getHeight()*factor)),true);
     }
     static PhotoData read(InputStream in) throws IOException {
+        return read(in,false);
+    }
+    static PhotoData read(InputStream in,boolean compact) throws IOException {
         byte[] bytes=bytes(in,12*1024*1024);
         BitmapFactory.Options opts=new BitmapFactory.Options();
         opts.inJustDecodeBounds=true;
@@ -33,7 +43,8 @@ final class PhotoData {
         if(w<=0 || h<=0 || (long)w*h>64000000 || Math.max(w,h)>32768) throw new IOException();
         opts.inJustDecodeBounds=false;
         opts.inSampleSize=1;
-        while(Math.max(w,h)/opts.inSampleSize>2048) opts.inSampleSize*=2;
+        int sampleCap=compact?1600:2048;
+        while(Math.max(w,h)/opts.inSampleSize>sampleCap) opts.inSampleSize*=2;
         Bitmap image=BitmapFactory.decodeByteArray(bytes,0,bytes.length,opts);
         if(image==null) throw new IOException();
         int orientation=new ExifInterface(new ByteArrayInputStream(bytes))
@@ -48,8 +59,8 @@ final class PhotoData {
             case 7: transform.setRotate(90); transform.postScale(1,-1); break;
             case 8: transform.setRotate(270); break;
         }
-        int edge=Math.max(image.getWidth(),image.getHeight());
-        if(edge>1600) transform.postScale(1600f/edge,1600f/edge);
+        int edge=Math.max(image.getWidth(),image.getHeight()), maxEdge=compact?1280:1600;
+        if(edge>maxEdge) transform.postScale((float)maxEdge/edge,(float)maxEdge/edge);
         Bitmap fixed=Bitmap.createBitmap(image,0,0,image.getWidth(),image.getHeight(),transform,true);
         if(fixed!=image) image.recycle();
         if(fixed.hasAlpha()) {
@@ -61,35 +72,55 @@ final class PhotoData {
             fixed=white;
         }
         ByteArrayOutputStream out=new ByteArrayOutputStream();
-        if(!fixed.compress(Bitmap.CompressFormat.JPEG,84,out) || out.size()>2097152) throw new IOException();
+        boolean ok=fixed.compress(Bitmap.CompressFormat.JPEG,compact?76:84,out);
+        if(ok && out.size()>2097152) {
+            out.reset();
+            ok=fixed.compress(Bitmap.CompressFormat.JPEG,68,out);
+        }
+        if(!ok || out.size()>2097152) {
+            fixed.recycle();
+            throw new IOException();
+        }
         PhotoData photo=new PhotoData(fixed,out.toByteArray());
         if(fixed!=photo.preview) fixed.recycle();
         return photo;
     }
 
     static PhotoData fromBitmap(Bitmap src) throws IOException {
+        return fromOwnedBitmap(src,false);
+    }
+
+    static PhotoData fromOwnedBitmap(Bitmap src,boolean recycleSrc) throws IOException {
         if(src==null || src.isRecycled() || src.getWidth()<=0 || src.getHeight()<=0) throw new IOException("empty bitmap");
-        int edge=Math.max(src.getWidth(),src.getHeight());
-        Matrix m=new Matrix();
-        if(edge>1600) m.postScale(1600f/edge,1600f/edge);
-        Bitmap fixed=Bitmap.createBitmap(src,0,0,src.getWidth(),src.getHeight(),m,true);
-        boolean owned=fixed!=src;
-        if(fixed.hasAlpha()) {
-            Bitmap white=Bitmap.createBitmap(fixed.getWidth(),fixed.getHeight(),Bitmap.Config.ARGB_8888);
-            Canvas canvas=new Canvas(white);
-            canvas.drawColor(Color.WHITE);
-            canvas.drawBitmap(fixed,0,0,null);
-            if(owned) fixed.recycle();
-            fixed=white; owned=true;
+        Bitmap fixed=null;
+        boolean owned=false;
+        try {
+            int edge=Math.max(src.getWidth(),src.getHeight());
+            Matrix m=new Matrix();
+            if(edge>1600) m.postScale(1600f/edge,1600f/edge);
+            fixed=Bitmap.createBitmap(src,0,0,src.getWidth(),src.getHeight(),m,true);
+            owned=fixed!=src;
+            if(fixed.hasAlpha()) {
+                Bitmap white=Bitmap.createBitmap(fixed.getWidth(),fixed.getHeight(),Bitmap.Config.ARGB_8888);
+                Canvas canvas=new Canvas(white);
+                canvas.drawColor(Color.WHITE);
+                canvas.drawBitmap(fixed,0,0,null);
+                if(owned) fixed.recycle();
+                fixed=white; owned=true;
+            }
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            if(!fixed.compress(Bitmap.CompressFormat.JPEG,84,out) || out.size()>2097152) {
+                throw new IOException("bitmap encode limit");
+            }
+            PhotoData photo=new PhotoData(fixed,out.toByteArray());
+            if(owned && fixed!=photo.preview) { fixed.recycle(); fixed=null; }
+            if(recycleSrc && src!=photo.preview && !src.isRecycled()) src.recycle();
+            return photo;
+        } catch(IOException | RuntimeException err) {
+            if(owned && fixed!=null && !fixed.isRecycled()) fixed.recycle();
+            if(recycleSrc && !src.isRecycled()) src.recycle();
+            throw err;
         }
-        ByteArrayOutputStream out=new ByteArrayOutputStream();
-        if(!fixed.compress(Bitmap.CompressFormat.JPEG,84,out) || out.size()>2097152) {
-            if(owned) fixed.recycle();
-            throw new IOException("bitmap encode limit");
-        }
-        PhotoData photo=new PhotoData(fixed,out.toByteArray());
-        if(owned && fixed!=photo.preview) fixed.recycle();
-        return photo;
     }
 
     static byte[] bytes(InputStream stream,int limit) throws IOException {

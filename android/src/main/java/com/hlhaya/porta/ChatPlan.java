@@ -45,7 +45,11 @@ final class ChatPlan {
         return new ChatPlan(selection.window,model,project==null?"":project.getString("id"),memory,system.toString(),prompt,selection);
     }
     JSONObject payload(boolean stream,String photo) throws JSONException {
-        JSONObject body=Relay.payload(model,history,prompt,stream,photo,new ChatContext(0,history.length(),window.bytes,window.extended));
+        java.util.List<String> list=photo==null||photo.isEmpty()?java.util.Collections.emptyList():java.util.Collections.singletonList(photo);
+        return payloadPhotos(stream,list);
+    }
+    JSONObject payloadPhotos(boolean stream,java.util.List<String> photos) throws JSONException {
+        JSONObject body=Relay.payloadPhotos(model,history,prompt,stream,photos,new ChatContext(0,history.length(),window.bytes,window.extended));
         if(!prefix.isEmpty()) {
             JSONArray original=body.getJSONArray("messages");
             JSONArray messages=new JSONArray().put(Relay.message("system",prefix));

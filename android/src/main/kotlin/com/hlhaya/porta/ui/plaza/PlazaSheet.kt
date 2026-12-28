@@ -50,17 +50,47 @@ fun PlazaSheet(
     val balanceHeadline = ModelCatalog.resolveBalanceHeadline(snapshot)
     val parsedBalance = remember(balanceHeadline) { ModelCatalog.parseBalance(balanceHeadline) }
 
-    var connectedTab by remember(snapshot.isOfficial, account.signedIn, snapshot.groups.isNotEmpty()) { mutableIntStateOf(0) }
+    val hasPlazaCatalog = snapshot.groups.isNotEmpty()
+    val hasChannelModels = snapshot.isOfficial && !snapshot.isPlaza
+    val tabOptions = remember(account.signedIn, snapshot.isOfficial, hasPlazaCatalog, hasChannelModels, snapshot.models.size) {
+        when {
+            !account.signedIn && snapshot.isOfficial -> listOf(
+                0 to "官方模型 (${snapshot.models.size})",
+                1 to "账号与通道",
+            )
+            !account.signedIn -> emptyList()
+            hasChannelModels && hasPlazaCatalog -> listOf(
+                0 to "通道模型 (${snapshot.models.size})",
+                1 to "模型广场",
+                2 to "账号与通道",
+            )
+            hasPlazaCatalog -> listOf(
+                0 to "模型广场",
+                1 to "账号与通道",
+            )
+            snapshot.isOfficial -> listOf(
+                0 to "官方模型 (${snapshot.models.size})",
+                1 to "账号与通道",
+            )
+            else -> emptyList()
+        }
+    }
+    val accountTabIndex = if (hasChannelModels && hasPlazaCatalog) 2 else 1
+
+    var connectedTab by remember(snapshot.isOfficial, snapshot.isPlaza, account.signedIn, hasPlazaCatalog) {
+        mutableIntStateOf(0)
+    }
     var lastActiveKeyId by remember { mutableLongStateOf(account.activeKeyId) }
-    LaunchedEffect(account.activeKeyId, snapshot.isOfficial) {
-        if (snapshot.isOfficial && account.activeKeyId != 0L && account.activeKeyId != lastActiveKeyId) {
+    LaunchedEffect(account.activeKeyId, snapshot.isOfficial, snapshot.isPlaza) {
+        if (snapshot.isOfficial && !snapshot.isPlaza && account.activeKeyId != 0L && account.activeKeyId != lastActiveKeyId) {
             connectedTab = 0
         }
         lastActiveKeyId = account.activeKeyId
     }
     var pendingPick by remember { mutableStateOf<Pair<PlazaGroup, PlazaModel>?>(null) }
     var showRedeemDialog by remember { mutableStateOf(false) }
-    val showingAccountCard = account.signedIn && (connectedTab == 1 || (!snapshot.isOfficial && snapshot.groups.isEmpty()))
+    val showingAccountCard = (tabOptions.isNotEmpty() && connectedTab == accountTabIndex) ||
+        (account.signedIn && !snapshot.isOfficial && !hasPlazaCatalog)
 
     LaunchedEffect(hasSession) {
         if (!hasSession && !account.agreement.loaded) {
@@ -72,8 +102,10 @@ fun PlazaSheet(
 
     val headerTitle = when {
         !hasSession -> "账号与连接"
-        snapshot.groups.isNotEmpty() -> if (connectedTab == 1) "账号与余额" else "官方模型广场"
-        snapshot.isOfficial -> if (connectedTab == 1) "账号与通道" else "选择模型"
+        showingAccountCard -> "账号与通道"
+        hasChannelModels && connectedTab == 0 -> "选择通道模型"
+        hasPlazaCatalog -> "官方模型广场"
+        snapshot.isOfficial -> "选择模型"
         else -> "账号与通道"
     }
 
@@ -97,7 +129,7 @@ fun PlazaSheet(
                 largeTitle = false,
                 trailing = {
                     if (hasSession) {
-                        if (parsedBalance.available && connectedTab == 0 && (snapshot.isOfficial || snapshot.groups.isNotEmpty())) {
+                        if (parsedBalance.available && !showingAccountCard && (snapshot.isOfficial || hasPlazaCatalog)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -106,9 +138,9 @@ fun PlazaSheet(
                                     .clip(shapes.button)
                                     .background(colors.surface)
                                     .border(1.dp, colors.outline, shapes.button)
-                                    .clickable(enabled = account.signedIn || snapshot.groups.isNotEmpty()) {
+                                    .clickable(enabled = account.signedIn || hasPlazaCatalog) {
                                         PortaHaptics.tick(view)
-                                        connectedTab = 1
+                                        connectedTab = accountTabIndex
                                     }
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                             ) {
@@ -173,13 +205,10 @@ fun PlazaSheet(
                 }
             }
 
-            if (account.signedIn && (snapshot.isOfficial || snapshot.groups.isNotEmpty())) {
+            if (tabOptions.isNotEmpty()) {
                 PortaSlidingSegment(
-                    options = listOf(
-                        0 to if (snapshot.groups.isNotEmpty()) "模型广场" else "官方模型 (${snapshot.models.size})",
-                        1 to if (snapshot.groups.isNotEmpty()) "账号与余额" else "账号与通道",
-                    ),
-                    selected = connectedTab,
+                    options = tabOptions,
+                    selected = connectedTab.coerceIn(0, tabOptions.lastIndex),
                     compact = true,
                     onSelect = { connectedTab = it },
                     modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.space4, vertical = PortaSpacing.space2),
@@ -188,64 +217,7 @@ fun PlazaSheet(
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    snapshot.groups.isNotEmpty() -> {
-                        if (connectedTab == 1 && account.signedIn) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                            ) {
-                                AccountWalletCard(
-                                    snapshot = snapshot,
-                                    balanceHeadline = balanceHeadline,
-                                    onRefresh = { controller.refresh() },
-                                    onLogout = { controller.logout() },
-                                    footerActions = {
-                                        PortaButton("兑换码充值", modifier = Modifier.weight(1f)) {
-                                            showRedeemDialog = true
-                                        }
-                                        PortaButton("模型广场", variant = PortaButtonVariant.OUTLINED, onClick = { connectedTab = 0 })
-                                    },
-                                )
-                            }
-                        } else {
-                            PlazaGroupsPickerBody(
-                                snapshot = snapshot,
-                                onPickModel = { g, m -> pendingPick = g to m },
-                            )
-                        }
-                    }
-
-                    snapshot.isOfficial -> {
-                        if (connectedTab == 1 && account.signedIn) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                                    .padding(bottom = 24.dp),
-                            ) {
-                                AccountKeysManagerSection(
-                                    snapshot = snapshot,
-                                    balanceHeadline = balanceHeadline,
-                                    controller = controller,
-                                    onConnected = { connectedTab = 0 },
-                                )
-                            }
-                        } else {
-                            OfficialModelPickerBody(
-                                snapshot = snapshot,
-                                onSelectModel = { model ->
-                                    controller.selectModel(model)
-                                    onDismiss()
-                                },
-                                onSwitchChannel = if (account.signedIn) ({ connectedTab = 1 }) else null,
-                            )
-                        }
-                    }
-
-                    account.signedIn -> {
+                    showingAccountCard -> {
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -253,13 +225,44 @@ fun PlazaSheet(
                                 .padding(horizontal = 16.dp, vertical = 8.dp)
                                 .padding(bottom = 24.dp),
                         ) {
-                            AccountKeysManagerSection(
-                                snapshot = snapshot,
-                                balanceHeadline = balanceHeadline,
-                                controller = controller,
-                                onConnected = onDismiss,
-                            )
+                            if (account.signedIn) {
+                                AccountKeysManagerSection(
+                                    snapshot = snapshot,
+                                    balanceHeadline = balanceHeadline,
+                                    controller = controller,
+                                    onConnected = {
+                                        if (snapshot.isOfficial) connectedTab = 0 else onDismiss()
+                                    },
+                                )
+                            } else {
+                                NativeLoginSection(snapshot = snapshot, controller = controller)
+                            }
                         }
+                    }
+
+                    hasChannelModels && (!hasPlazaCatalog || connectedTab == 0) -> {
+                        OfficialModelPickerBody(
+                            snapshot = snapshot,
+                            onSelectModel = { model ->
+                                controller.selectModel(model)
+                                onDismiss()
+                            },
+                            onSwitchChannel = if (tabOptions.isNotEmpty()) ({ connectedTab = accountTabIndex }) else null,
+                        )
+                    }
+
+                    hasPlazaCatalog -> {
+                        PlazaGroupsPickerBody(
+                            snapshot = snapshot,
+                            onPickModel = { g, m ->
+                                if (snapshot.isPlaza && g.id == snapshot.groupId) {
+                                    controller.selectModel(m.name)
+                                    onDismiss()
+                                } else {
+                                    pendingPick = g to m
+                                }
+                            },
+                        )
                     }
 
                     else -> {
@@ -306,7 +309,7 @@ fun PlazaSheet(
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PortaButton("取消", variant = PortaButtonVariant.OUTLINED, modifier = Modifier.weight(1f)) { pendingPick = null }
-                PortaButton("确认进入", modifier = Modifier.weight(1f)) {
+                PortaButton(if (snapshot.messages.isNotEmpty()) "切换并继续" else "确认进入", modifier = Modifier.weight(1f)) {
                     controller.selectGroup(group.id, model.name)
                     pendingPick = null
                     onDismiss()

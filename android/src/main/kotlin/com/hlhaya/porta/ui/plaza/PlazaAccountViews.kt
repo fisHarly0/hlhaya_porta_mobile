@@ -382,7 +382,7 @@ internal fun AccountKeysManagerSection(
     } else {
         LinkedGroup {
             account.keys.forEachIndexed { idx, key ->
-                val active = key.active && isOfficialConnected
+                val active = key.active && isOfficialConnected && !snapshot.isPlaza
                 val rowSrc = remember { MutableInteractionSource() }
                 Row(
                     modifier = Modifier

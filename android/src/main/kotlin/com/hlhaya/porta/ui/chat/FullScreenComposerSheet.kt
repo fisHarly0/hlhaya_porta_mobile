@@ -44,6 +44,7 @@ fun FullScreenComposerSheet(
     draft: String,
     onDraftChange: (String) -> Unit,
     hasPhoto: Boolean = false,
+    photoCount: Int = if (hasPhoto) 1 else 0,
     onImportDocument: () -> Unit,
     onDictate: () -> Unit,
     onSend: () -> Unit,
@@ -95,8 +96,9 @@ fun FullScreenComposerSheet(
                 }
 
                 val lines = (draft.count { it == '\n' } + 1).coerceAtLeast(1)
+                val photoNote = if (hasPhoto && photoCount > 0) "已附 $photoCount 图 · " else ""
                 Text(
-                    text = "$lines 行 · ${draft.length} 字",
+                    text = "${photoNote}$lines 行 · ${draft.length} 字",
                     color = colors.subText,
                     style = PortaType.caption.tnum(),
                     fontWeight = FontWeight.Medium,

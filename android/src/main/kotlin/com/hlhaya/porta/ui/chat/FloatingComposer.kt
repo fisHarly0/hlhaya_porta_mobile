@@ -7,7 +7,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -37,15 +35,10 @@ import androidx.compose.ui.unit.dp
 import com.hlhaya.porta.ui.PortaTags
 import com.hlhaya.porta.ui.components.PortaLiquidIndication
 import com.hlhaya.porta.ui.components.StudioBadge
-import com.hlhaya.porta.ui.components.StudioDialog
-import com.hlhaya.porta.ui.components.StudioPillButton
 import com.hlhaya.porta.ui.components.portaPressScale
-import com.hlhaya.porta.ui.theme.LocalPortaColors
 import com.hlhaya.porta.ui.theme.LocalPortaMotion
-import com.hlhaya.porta.ui.theme.LocalPortaShapes
 import com.hlhaya.porta.ui.theme.LocalPortaThemeSpec
 import com.hlhaya.porta.ui.theme.PortaHaptics
-import com.hlhaya.porta.ui.theme.PortaSpacing
 import com.hlhaya.porta.ui.theme.PortaType
 import com.hlhaya.porta.ui.theme.portaGlassSurface
 import dev.chrisbanes.haze.HazeState
@@ -66,11 +59,15 @@ fun FloatingComposer(
     generating: Boolean,
     hasPhoto: Boolean,
     photoPreview: ImageBitmap? = null,
+    photoCount: Int = if (hasPhoto) 1 else 0,
+    photoPreviews: List<ImageBitmap> = listOfNotNull(photoPreview),
     reasoningEffort: String,
     extended: Boolean,
     extract: Boolean,
     hazeState: HazeState?,
     onRemovePhoto: () -> Unit,
+    onRemovePhotoAt: (Int) -> Unit = { onRemovePhoto() },
+    onAddMorePhotos: () -> Unit = {},
     onOpenTools: () -> Unit,
     onOpenThinkingEffort: () -> Unit,
     onOpenFullScreen: () -> Unit,
@@ -92,10 +89,15 @@ fun FloatingComposer(
     val motion = LocalPortaMotion.current
     val view = LocalView.current
     var lineCount by remember { mutableIntStateOf(1) }
-    var showPhotoDialog by remember(hasPhoto) { mutableStateOf(false) }
+    var previewPhotoIndex by remember(hasPhoto) { mutableStateOf<Int?>(null) }
+    val effectivePhotoCount = if (!hasPhoto) 0 else maxOf(photoCount, photoPreviews.size, 1)
     val showExpand = lineCount >= 3 || draft.contains('\n') || draft.length >= 48
     val canSend = (draft.isNotBlank() || hasPhoto) && !generating
-    val placeholderText = if (hasPhoto && draft.isEmpty()) "输入问题，或直接发送图片" else hint
+    val placeholderText = when {
+        hasPhoto && draft.isEmpty() && effectivePhotoCount > 1 -> "已选 $effectivePhotoCount 张图片，输入问题或直接发送"
+        hasPhoto && draft.isEmpty() -> "输入问题，或直接发送图片"
+        else -> hint
+    }
     val hasPrimaryOutline = colors.primaryFillBorder != Color.Transparent
 
     Column(
@@ -128,59 +130,22 @@ fun FloatingComposer(
                 onClear = onClearQueued,
             )
 
-            // Attachment preview inside top of island (56dp thumbnail)
+            // Multi-image attachment strip inside top of island (56dp thumbnails + inline `+` append tile)
             AnimatedVisibility(
                 visible = hasPhoto,
                 enter = fadeIn(motion.enterSpring()) + expandVertically(motion.enterSpring()),
                 exit = fadeOut(motion.exitTween()) + shrinkVertically(motion.exitTween()),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(modifier = Modifier.size(60.dp)) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .size(56.dp)
-                                .clip(shapes.s)
-                                .background(colors.surfaceContainer)
-                                .border(1.dp, colors.outline, shapes.s)
-                                .clickable(role = Role.Button) {
-                                    PortaHaptics.tick(view)
-                                    showPhotoDialog = true
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            if (photoPreview != null) {
-                                Image(
-                                    bitmap = photoPreview,
-                                    contentDescription = "已选图片预览",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            } else {
-                                Icon(Icons.Rounded.Image, "已选图片", tint = colors.primary, modifier = Modifier.size(22.dp))
-                            }
-                        }
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(20.dp)
-                                .clip(CircleShape)
-                                .background(colors.text)
-                                .clickable(role = Role.Button) {
-                                    PortaHaptics.tick(view)
-                                    showPhotoDialog = false
-                                    onRemovePhoto()
-                                },
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(Icons.Rounded.Close, "移除图片", tint = colors.bg, modifier = Modifier.size(12.dp))
-                        }
-                    }
-                }
+                ComposerPhotoStrip(
+                    previews = photoPreviews,
+                    photoCount = effectivePhotoCount,
+                    onPreviewAt = { idx -> previewPhotoIndex = idx },
+                    onRemoveAt = { idx ->
+                        if (effectivePhotoCount <= 1) previewPhotoIndex = null
+                        onRemovePhotoAt(idx)
+                    },
+                    onAddMore = onAddMorePhotos,
+                )
             }
 
             // Primary input capsule row: [+] [Input] [Expand?] [Queue?] [Send/Stop]
@@ -410,39 +375,13 @@ fun FloatingComposer(
         }
     }
 
-    if (showPhotoDialog && hasPhoto) {
-        StudioDialog(onDismiss = { showPhotoDialog = false }) {
-            Text("图片预览", color = colors.text, style = PortaType.titleMedium)
-            Spacer(Modifier.height(12.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 120.dp, max = 280.dp)
-                    .clip(shapes.m)
-                    .background(colors.surfaceContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (photoPreview != null) {
-                    Image(
-                        bitmap = photoPreview,
-                        contentDescription = "已选图片大图预览",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = 280.dp),
-                    )
-                } else {
-                    Icon(Icons.Rounded.Image, "已选图片", tint = colors.primary, modifier = Modifier.size(36.dp))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StudioPillButton("移除图片", primary = false, outlined = true, modifier = Modifier.weight(1f)) {
-                    showPhotoDialog = false
-                    onRemovePhoto()
-                }
-                StudioPillButton("完成", primary = true, modifier = Modifier.weight(1f)) {
-                    showPhotoDialog = false
-                }
-            }
-        }
+    val activeIdx = previewPhotoIndex
+    if (activeIdx != null && hasPhoto && photoPreviews.isNotEmpty()) {
+        MultiPhotoPreviewDialog(
+            bitmaps = photoPreviews,
+            initialIndex = activeIdx,
+            onRemoveAt = { idx -> onRemovePhotoAt(idx) },
+            onDismiss = { previewPhotoIndex = null },
+        )
     }
 }

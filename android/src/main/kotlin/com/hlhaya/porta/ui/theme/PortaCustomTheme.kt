@@ -2,6 +2,9 @@ package com.hlhaya.porta.ui.theme
 
 import android.content.Context
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -63,27 +66,35 @@ object PortaThemeStore {
 
     private val _state = MutableStateFlow(ThemeExtraPrefs())
     val state: StateFlow<ThemeExtraPrefs> = _state.asStateFlow()
+    var current: ThemeExtraPrefs by mutableStateOf(ThemeExtraPrefs())
+        private set
     private var initialized = false
+
+    private fun commitState(next: ThemeExtraPrefs) {
+        current = next
+        _state.value = next
+    }
 
     fun ensureLoaded(context: Context): ThemeExtraPrefs {
         if (!initialized) {
             val sp = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            _state.value = ThemeExtraPrefs(
-                customEnabled = sp.getBoolean(KEY_CUSTOM_ENABLED, false),
-                customHex = normalizeHex(sp.getString(KEY_CUSTOM_HEX, "#002FA7") ?: "#002FA7") ?: "#002FA7",
-                customDark = sp.getBoolean(KEY_CUSTOM_DARK, false),
-                terminalUnlocked = sp.getBoolean(KEY_TERMINAL_UNLOCKED, false),
+            commitState(
+                ThemeExtraPrefs(
+                    customEnabled = sp.getBoolean(KEY_CUSTOM_ENABLED, false),
+                    customHex = normalizeHex(sp.getString(KEY_CUSTOM_HEX, "#002FA7") ?: "#002FA7") ?: "#002FA7",
+                    customDark = sp.getBoolean(KEY_CUSTOM_DARK, false),
+                    terminalUnlocked = sp.getBoolean(KEY_TERMINAL_UNLOCKED, false),
+                )
             )
             initialized = true
         }
-        return _state.value
+        return current
     }
 
     fun selectBuiltin(context: Context) {
         ensureLoaded(context)
-        if (!_state.value.customEnabled) return
-        val next = _state.value.copy(customEnabled = false)
-        _state.value = next
+        if (!current.customEnabled) return
+        commitState(current.copy(customEnabled = false))
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_CUSTOM_ENABLED, false).apply()
     }
@@ -91,13 +102,12 @@ object PortaThemeStore {
     fun updateCustom(
         context: Context,
         enabled: Boolean = true,
-        hex: String = _state.value.customHex,
-        dark: Boolean = _state.value.customDark,
+        hex: String = current.customHex,
+        dark: Boolean = current.customDark,
     ) {
         ensureLoaded(context)
-        val cleanHex = normalizeHex(hex) ?: _state.value.customHex
-        val next = _state.value.copy(customEnabled = enabled, customHex = cleanHex, customDark = dark)
-        _state.value = next
+        val cleanHex = normalizeHex(hex) ?: current.customHex
+        commitState(current.copy(customEnabled = enabled, customHex = cleanHex, customDark = dark))
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putBoolean(KEY_CUSTOM_ENABLED, enabled)
@@ -108,8 +118,7 @@ object PortaThemeStore {
 
     fun setTerminalUnlocked(context: Context, unlocked: Boolean) {
         ensureLoaded(context)
-        val next = _state.value.copy(terminalUnlocked = unlocked)
-        _state.value = next
+        commitState(current.copy(terminalUnlocked = unlocked))
         context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit().putBoolean(KEY_TERMINAL_UNLOCKED, unlocked).apply()
     }

@@ -2,7 +2,6 @@ package com.hlhaya.porta.ui.chat
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,7 +23,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
@@ -58,6 +56,7 @@ fun TranscriptList(
     listState: LazyListState,
     topPadding: PaddingValues,
     pendingPhoto: ImageBitmap? = null,
+    pendingPhotos: List<ImageBitmap> = listOfNotNull(pendingPhoto),
     loadSentPhoto: (String) -> Bitmap? = { null },
     onOpenCodeViewer: (String, String) -> Unit,
     onSelectText: (String) -> Unit,
@@ -78,7 +77,7 @@ fun TranscriptList(
 
     var userMenuMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
     var editMsg by remember(snapshot.space, snapshot.index) { mutableStateOf<ChatMsg?>(null) }
-    var zoomedPhoto by remember(snapshot.space, snapshot.index) { mutableStateOf<ImageBitmap?>(null) }
+    var zoomedGallery by remember(snapshot.space, snapshot.index) { mutableStateOf<Pair<List<ImageBitmap>, Int>?>(null) }
     var autoFollow by remember(snapshot.space, snapshot.index) { mutableStateOf(true) }
     var userDragging by remember(listState) { mutableStateOf(false) }
 
@@ -161,7 +160,7 @@ fun TranscriptList(
                         msg = msg,
                         turnMark = turnMark,
                         loadSentPhoto = loadSentPhoto,
-                        onZoomPhoto = { zoomedPhoto = it },
+                        onZoomPhotos = { list, idx -> zoomedGallery = list to idx },
                         onLongPress = {
                             PortaHaptics.hold(view)
                             userMenuMsg = msg
@@ -178,7 +177,7 @@ fun TranscriptList(
                 ) {
                     AssistantTurnBlock(
                         msg = msg,
-                        modelName = snapshot.model,
+                        modelName = msg.model.ifBlank { snapshot.model },
                         version = snapshot.versions[msg.line],
                         busy = snapshot.generating,
                         onOpenCodeViewer = onOpenCodeViewer,
@@ -197,7 +196,7 @@ fun TranscriptList(
 
         if (showPendingUser) {
             item(key = "pending_user_${snapshot.space}_${snapshot.index}") {
-                PendingUserTurnBubble(content = snapshot.pendingPrompt, photo = pendingPhoto)
+                PendingUserTurnBubble(content = snapshot.pendingPrompt, photos = pendingPhotos)
             }
         }
 
@@ -256,8 +255,12 @@ fun TranscriptList(
         )
     }
 
-    zoomedPhoto?.let { bmp ->
-        SentPhotoPreviewDialog(bitmap = bmp, onDismiss = { zoomedPhoto = null })
+    zoomedGallery?.let { (bitmaps, idx) ->
+        MultiPhotoPreviewDialog(
+            bitmaps = bitmaps,
+            initialIndex = idx,
+            onDismiss = { zoomedGallery = null },
+        )
     }
 }
 
@@ -267,16 +270,17 @@ private fun UserTurnBubble(
     msg: ChatMsg,
     turnMark: String,
     loadSentPhoto: (String) -> Bitmap?,
-    onZoomPhoto: (ImageBitmap) -> Unit,
+    onZoomPhotos: (List<ImageBitmap>, Int) -> Unit,
     onLongPress: () -> Unit,
 ) {
     val colors = LocalPortaColors.current
     val shapes = LocalPortaShapes.current
     val hasBorder = colors.primaryFillBorder != Color.Transparent
-    val photoBmp by produceState<ImageBitmap?>(initialValue = null, key1 = msg.photoId) {
-        value = if (msg.photoId.isNotEmpty()) {
-            withContext(Dispatchers.IO) { loadSentPhoto(msg.photoId)?.asImageBitmap() }
-        } else null
+    val ids = msg.allPhotoIds
+    val photoBmps by produceState<List<ImageBitmap>>(initialValue = emptyList(), key1 = ids) {
+        value = if (ids.isNotEmpty()) {
+            withContext(Dispatchers.IO) { ids.mapNotNull { id -> loadSentPhoto(id)?.asImageBitmap() } }
+        } else emptyList()
     }
     BoxWithConstraints(
         modifier = Modifier.fillMaxWidth().padding(horizontal = PortaSpacing.gutter),
@@ -292,18 +296,12 @@ private fun UserTurnBubble(
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
             }
-            val bmp = photoBmp
-            if (bmp != null) {
-                Image(
-                    bitmap = bmp,
-                    contentDescription = "已发送图片",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .widthIn(max = 220.dp)
-                        .heightIn(min = 96.dp, max = 220.dp)
-                        .clip(shapes.s)
-                        .border(1.dp, colors.outline, shapes.s)
-                        .combinedClickable(onClick = { onZoomPhoto(bmp) }, onLongClick = onLongPress),
+            if (photoBmps.isNotEmpty()) {
+                MessagePhotoGrid(
+                    photos = photoBmps,
+                    interactive = true,
+                    onZoomAt = { idx -> onZoomPhotos(photoBmps, idx) },
+                    onLongPress = onLongPress,
                 )
                 val caption = formatUserBubbleText(msg.content, true)
                 if (caption.isNotBlank()) {

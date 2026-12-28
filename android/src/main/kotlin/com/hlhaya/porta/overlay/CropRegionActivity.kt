@@ -122,6 +122,9 @@ class CropRegionActivity : ComponentActivity() {
         }
         val px = OverlayMath.computeCropPixels(normRect, bmp.width, bmp.height)
         val cropped = runCatching { Bitmap.createBitmap(bmp, px[0], px[1], px[2], px[3]) }.getOrDefault(bmp)
+        if (cropped === loadedBitmap) {
+            loadedBitmap = null
+        }
         cleanupSource()
         val ctrl = PortaApplication.controller(this)
         ctrl.attachBitmap(cropped, prompt, true)

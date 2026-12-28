@@ -335,7 +335,7 @@ final class OfficialAccount {
         try {
             PortaGrant grant = exchangePortaSession();
             Plaza plaza = Plaza.adopt(Plaza.HTTPS, grant.json, grant.startNanos);
-            refreshProfileSilent();
+            try { refreshAccountData(); } catch (Exception ignored) { refreshProfileSilent(); }
             return plaza;
         } catch (PortaUnavailable unavailable) {
             refreshAccountData();

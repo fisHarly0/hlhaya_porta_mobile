@@ -23,6 +23,9 @@ final class Spaces {
     String key() { return plaza!=null?plaza.token():linked()?secret:local.optString("key",""); }
     String backupScope() throws Exception {
         if(plaza!=null) return "plaza:"+plaza.accountScope();
+        if(linked() && accountScope.startsWith("uid:") && accountScope.length()>4) {
+            return "plaza:"+Plaza.hash(Plaza.ISSUER+"\n"+accountScope.substring(4));
+        }
         String id=linked() && !accountScope.isEmpty()?"account:"+accountScope:key();
         return ChatArchive.scope(linked(),base(),id);
     }
@@ -32,15 +35,24 @@ final class Spaces {
         if(accounts==null) local.put("plaza",accounts=new JSONObject());
         String scope=grant.accountScope();
         JSONObject space=accounts.optJSONObject(scope);
+        JSONObject officialProfiles=local.optJSONObject("official");
+        String officialUidScope=!grant.subject().isEmpty()?scopeHash("account:uid:"+grant.subject()):"";
+        if(space==null && officialProfiles!=null && !officialUidScope.isEmpty()) {
+            JSONObject moved=officialProfiles.optJSONObject(officialUidScope);
+            if(moved!=null) {
+                officialProfiles.remove(officialUidScope);
+                space=moved;
+                accounts.put(scope,space);
+            }
+        }
         if(space==null) {
             space=new JSONObject().put("theme",active.optInt("theme",1)).put("stream",active.optBoolean("stream",true));
             accounts.put(scope,space);
         }
         String legacyGroup=grant.scope(id);
         if(!scope.equals(legacyGroup)) migrate(space,accounts,legacyGroup);
-        JSONObject officialProfiles=local.optJSONObject("official");
-        if(officialProfiles!=null && !grant.subject().isEmpty()) {
-            migrate(space,officialProfiles,scopeHash("account:uid:"+grant.subject()));
+        if(officialProfiles!=null && !officialUidScope.isEmpty()) {
+            migrate(space,officialProfiles,officialUidScope);
         }
         space.put("model",model).put("models",models);
         secret=""; accountScope=""; active=space; group=id; plaza=grant;
@@ -53,17 +65,31 @@ final class Spaces {
     }
 
     void connect(String key,String[] ids,String accountKey,Collection<String> legacyHints) throws Exception {
-        if(plaza!=null) throw new Relay.Denied();
+        String cleanedAccount=accountKey==null?"":accountKey.trim();
+        if(plaza!=null && cleanedAccount.isEmpty()) throw new Relay.Denied();
         Relay.checkKey(key);
         if(ids.length==0) throw new Relay.Problem("没有可用的官方模型。");
-        String cleanedAccount=accountKey==null?"":accountKey.trim();
         String scope=cleanedAccount.isEmpty()?scopeHash(key):scopeHash("account:"+cleanedAccount);
         JSONObject profiles=local.optJSONObject("official");
         if(profiles==null) local.put("official",profiles=new JSONObject());
         JSONObject space=profiles.optJSONObject(scope);
+        JSONObject plazaAccounts=local.optJSONObject("plaza");
+        String plazaUidScope=cleanedAccount.startsWith("uid:") && cleanedAccount.length()>4
+                ? Plaza.hash(Plaza.ISSUER+"\n"+cleanedAccount.substring(4)) : "";
+        if(space==null && plazaAccounts!=null && !plazaUidScope.isEmpty()) {
+            JSONObject moved=plazaAccounts.optJSONObject(plazaUidScope);
+            if(moved!=null) {
+                plazaAccounts.remove(plazaUidScope);
+                space=moved;
+                profiles.put(scope,space);
+            }
+        }
         if(space==null) {
             space=new JSONObject().put("theme",active.optInt("theme",1)).put("stream",active.optBoolean("stream",true));
             profiles.put(scope,space);
+        }
+        if(plazaAccounts!=null && !plazaUidScope.isEmpty()) {
+            migrate(space,plazaAccounts,plazaUidScope);
         }
         if(!cleanedAccount.isEmpty()) {
             migrate(space,profiles,scopeHash(key));
@@ -78,7 +104,7 @@ final class Spaces {
         String selected=space.optString("model");
         if(!Arrays.asList(ids).contains(selected)) selected=ids[0];
         space.put("models",new JSONArray(Arrays.asList(ids))).put("model",selected);
-        report=null; end=null; secret=key; accountScope=cleanedAccount; active=space;
+        plaza=null; group=0; report=null; end=null; secret=key; accountScope=cleanedAccount; active=space;
     }
     void leave() { plaza=null; group=0; accountScope=""; active=local; secret=""; report=null; end=null; }
 

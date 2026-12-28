@@ -129,22 +129,33 @@ final class Relay {
     }
 
     static JSONObject payload(String model, JSONArray history, String prompt, boolean stream) throws JSONException {
-        return payload(model,history,prompt,stream,null);
+        return payload(model,history,prompt,stream,(String)null);
     }
     static JSONObject payload(String model,JSONArray history,String prompt,boolean stream,String photo) throws JSONException {
         return payload(model,history,prompt,stream,photo,ChatContext.plan(history,history.length(),prompt,false));
     }
     static JSONObject payload(String model,JSONArray history,String prompt,boolean stream,String photo,
                               ChatContext context) throws JSONException {
+        java.util.List<String> list=photo==null||photo.isEmpty()?java.util.Collections.emptyList():java.util.Collections.singletonList(photo);
+        return payloadPhotos(model,history,prompt,stream,list,context);
+    }
+    static JSONObject payloadPhotos(String model,JSONArray history,String prompt,boolean stream,java.util.List<String> photos,
+                                    ChatContext context) throws JSONException {
         JSONArray messages = new JSONArray();
         for(int i=context.first;i<context.end;i++) {
             JSONObject line=history.getJSONObject(i);
             messages.put(message(line.getString("role"),line.getString("content")));
         }
         JSONObject current=message("user",prompt);
-        if(photo!=null) current.put("content",new JSONArray()
-                .put(new JSONObject().put("type","text").put("text",prompt))
-                .put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",photo))));
+        if(photos!=null && !photos.isEmpty()) {
+            JSONArray parts=new JSONArray().put(new JSONObject().put("type","text").put("text",prompt));
+            for(String url:photos) {
+                if(url!=null && !url.isEmpty()) {
+                    parts.put(new JSONObject().put("type","image_url").put("image_url",new JSONObject().put("url",url)));
+                }
+            }
+            if(parts.length()>1) current.put("content",parts);
+        }
         messages.put(current);
         return new JSONObject().put("model", model).put("stream", stream).put("messages", messages);
     }

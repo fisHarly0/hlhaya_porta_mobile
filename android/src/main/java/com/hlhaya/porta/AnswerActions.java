@@ -123,7 +123,7 @@ final class AnswerActions {
                 try {
                     valid();
                     if(!model.equals(space.optString("model"))) throw new AnswerVersions.Rejected(AnswerVersions.Issue.STALE);
-                    result=versions.complete(Relay.answer(data),Thought.read(Relay.responseMessage(data)));
+                    result=versions.complete(Relay.answer(data),Thought.read(Relay.responseMessage(data)),payload.optString("model",model));
                     call.log.observe(data.optJSONObject("usage"));
                     call.log.finish(RequestLog.Outcome.COMPLETED);
                     if(!temporary) spaces.record(data);

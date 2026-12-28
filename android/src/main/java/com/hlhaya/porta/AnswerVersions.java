@@ -15,18 +15,20 @@ final class AnswerVersions {
     }
 
     static final class Answer {
-        final String text;
+        final String text, model;
         final Thought thought;
-        Answer(String value,Thought note) { text=value; thought=note; }
+        Answer(String value,Thought note) { this(value,note,""); }
+        Answer(String value,Thought note,String mdl) { text=value; thought=note; model=mdl==null?"":mdl; }
         private static Answer read(JSONObject message) throws Rejected {
             if(message==null || !(message.opt("content") instanceof String)) throw new Rejected(Issue.INVALID);
             String text=message.optString("content");
             if(text.trim().isEmpty()) throw new Rejected(Issue.INVALID);
-            return new Answer(text,Thought.read(message));
+            return new Answer(text,Thought.read(message),message.optString("model",""));
         }
         private JSONObject json() throws JSONException {
             JSONObject row=Relay.message("assistant",text);
             if(thought!=null) thought.save(row);
+            if(!model.isEmpty()) row.put("model",model);
             return row;
         }
         private int size() { return text.length()+(thought==null?0:thought.text.length()); }
@@ -109,10 +111,13 @@ final class AnswerVersions {
         catch(Exception invalid) { throw new Rejected(Issue.INVALID); }
     }
     int complete(String reply,Thought note) throws Exception {
+        return complete(reply,note,"");
+    }
+    int complete(String reply,Thought note,String model) throws Exception {
         canGenerate();
         if(reply==null || reply.trim().isEmpty() || reply.length()>64000) throw new Rejected(Issue.INVALID);
         List<Answer> versions=new ArrayList<>(answers);
-        versions.add(new Answer(reply,note));
+        versions.add(new Answer(reply,note,model));
         return apply(versions,versions.size()-1);
     }
     int select(int pick) throws Exception {
